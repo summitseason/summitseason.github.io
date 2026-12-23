@@ -164,9 +164,9 @@ float wood=smoothstep(-.004,.012,sat.g-sat.r)*(1.-smoothstep(.1,.3,lum));
 #endif
 float pe=texture2D(tNoise,vec2(p.x+p.y*.6,vW.y*1.6+p.y*.4)*.16).r;float rock=smoothstep(.31,.54,steep)*smoothstep(.34,.56,pe+steep*.18),seen=smoothstep(.12,.42,lum+(n2.r-.5)*.16);
 // la nieve se queda antes donde la foto de invierno la enseña y en lo llano
-float cover=smoothstep(3.,20.,dep+(seen-.6)*16.*(1.-smoothstep(25.,60.,dep)*.8)+(n2.r-.5)*20.+(n3.r-.5)*12.-steep*20.);
+float cover=smoothstep(3.,20.,dep+(seen-.6)*16.*(1.-smoothstep(25.,60.,dep)*.8)+(n2.r-.5)*20.+(n3.r-.5)*12.-steep*10.);
 cover=max(cover,smoothstep(.04,.4,sn.g+(n3.r-.5)*.12)*(1.-rock*.5))*smoothstep(0.,7.,dep);
-float snow=cover*(1.-rock*mix(.62,.3,smoothstep(40.,110.,dep)));
+float snow=cover*(1.-rock*mix(.4,.2,smoothstep(40.,110.,dep)));
 vec3 stone=mix(vec3(.105,.098,.092),vec3(.3,.285,.265),n3.r*.6+n2.g*.4)*(.7+n1.r*.6);
 vec3 soil=mix(ver*(.72+.3*n3.r+.28*n4.r),stone*.8+ver*.25,rock*.75);
 vec3 white=vec3(.68,.735,.81)*(.9+.1*n2.r)*mix(1.,clamp(lum*1.35,.8,1.04),.4);white*=mix(vec3(1.),vec3(.84,.86,.87),smoothstep(.3,.9,sn.b));white=mix(white,vec3(.5,.62,.72),smoothstep(.4,.9,sn.a)*smoothstep(.5,.75,n2.g*.5+n3.r*.5)*.6);
@@ -204,7 +204,7 @@ vec2 vu=(p-vec2(-50.,78.))/96.;if(vu.x>0.&&vu.x<1.&&vu.y>0.&&vu.y<1.){vec4 vt=te
 #ifdef NEAR
 if(uFlat>0.){float sl=length(wn.xz)/max(wn.y,.05);float okf=1.-smoothstep(uFlat*.82,uFlat*1.05,sl);alb=mix(alb*vec3(.72,.66,.68),mix(alb,vec3(.1,.55,.25),.62),okf);}
 #endif
-diffuseColor.rgb=alb*mix(1.,vAO,.6+.4*snow)*mix(1.,.93+.14*n1.g,snow);
+diffuseColor.rgb=alb*mix(1.,vAO,.6-.35*snow)*mix(1.,.93+.14*n1.g,snow);
 `;
 V.uRide = { value: 0 }; V.flat = { value: 0 }; // pendiente máxima de lo que se está colocando: tiñe de verde el terreno que sirve
 function terrainMat(near, sat, ver) {
