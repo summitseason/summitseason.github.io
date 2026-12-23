@@ -109,31 +109,31 @@ const DIFF = [
   { k: 'verde', color: '#1f9d55' }, { k: 'azul', color: '#1769d2' }, { k: 'roja', color: '#dc2430' }, { k: 'negra', color: '#17171c' }];
 // cls: suelo, silla, cabina, vaiven (dos coches que suben y bajan a la vez). wind: a qué ritmo sigue con ventisca. w: semanas de obra.
 const LIFTS = {
-  telecuerda: { n: 'Telecuerda', g: 'De arrastre', d: 'Una cuerda y a sujetarse. Lo más barato para el jardín de nieve.', base: 1200, per: 30, sp: 2.6, gap: 2.6, cap: 1, up: 50, max: 26, grad: .3, star: 1, cls: 'suelo', y: .3, inv: 1, wind: .6 },
-  cinta: { n: 'Cinta', g: 'De arrastre', d: 'Para debutantes. Corta y cómoda.', base: 3000, per: 55, sp: 2.8, gap: 3, cap: 1, up: 110, max: 48, grad: .3, star: 1, cls: 'suelo', y: 0, inv: 1, wind: .6 },
+  telecuerda: { n: 'Telecuerda', g: 'De arrastre', d: 'Una cuerda y a sujetarse. Lo más barato para el jardín de nieve.', base: 1200, per: 30, sp: 2.6, gap: 2.6, cap: 1, up: 50, max: 26, grad: .3, star: 1, cls: 'suelo', y: .3, w: 1, inv: 1, wind: .6 },
+  cinta: { n: 'Cinta', g: 'De arrastre', d: 'Para debutantes. Corta y cómoda.', base: 3000, per: 55, sp: 2.8, gap: 3, cap: 1, up: 110, max: 48, grad: .3, star: 1, cls: 'suelo', y: 0, w: 2, inv: 1, wind: .6 },
   telesqui: { n: 'Telesquí de plato', g: 'De arrastre', d: 'Arrastra uno a uno. A los debutantes no les gusta.', base: 6500, per: 80, sp: 4.6, gap: 5, cap: 1, up: 240, max: 125, grad: .6, star: 1, cls: 'suelo', y: .95, w: 3, wind: .6, joy: -.05 },
   ancla: { n: 'Telesquí de ancla', g: 'De arrastre', d: 'Arrastra de dos en dos: el doble de gente que el de plato.', base: 9000, per: 95, sp: 4.8, gap: 5, cap: 2, up: 300, max: 135, grad: .55, star: 1, cls: 'suelo', y: 1, w: 3, wind: .6, joy: -.05 },
-  biplaza: { n: 'Telesilla biplaza', g: 'Telesillas', d: 'Antiguo y tranquilo, pero llega a donde no llega un telesquí.', base: 14000, per: 140, sp: 4.6, gap: 7, cap: 2, up: 420, max: 170, grad: 2, star: 1, cls: 'silla', y: 1.5, w: 5, wind: .5 },
-  telesilla: { n: 'Telesilla triplaza', g: 'Telesillas', d: 'Pinza fija y tres plazas.', base: 20000, per: 190, sp: 5.4, gap: 8.5, cap: 3, up: 620, max: 190, grad: 2, star: 2, cls: 'silla', y: 1.6, w: 6, wind: .55 },
-  cuatro: { n: 'Telesilla cuatriplaza', g: 'Telesillas', d: 'El caballo de batalla de cualquier estación.', base: 26000, per: 220, sp: 5.6, gap: 8.5, cap: 4, up: 740, max: 210, grad: 2, star: 2, cls: 'silla', y: 1.6, w: 7, wind: .6, joy: .1 },
-  rapido: { n: 'Telesilla desembragable', g: 'Telesillas', d: 'Seis plazas y el doble de veloz.', base: 48000, per: 320, sp: 9.5, gap: 13, cap: 6, up: 1150, max: 250, grad: 2, star: 3, cls: 'silla', y: 1.6, w: 8, wind: .65, joy: .3, fair: 1 },
-  burbuja: { n: 'Telesilla con burbuja', g: 'Telesillas', d: 'Ocho plazas con cubierta y asiento caliente. Encanta los días de frío.', base: 72000, per: 400, sp: 11, gap: 15, cap: 8, up: 1500, max: 280, grad: 2, star: 4, cls: 'silla', y: 1.7, w: 9, wind: .85, joy: .5, warm: 1, fair: 1.8 },
-  telemix: { n: 'Telemix', g: 'Cabinas', d: 'Mezcla sillas y cabinas en el mismo cable: cada cual elige.', base: 80000, per: 420, sp: 10.5, gap: 14, cap: 8, up: 1600, max: 290, grad: 2.2, star: 4, cls: 'silla', y: 1.9, w: 9, wind: .75, joy: .5, warm: .5, fair: 2 },
-  cabina: { n: 'Telecabina', g: 'Cabinas', d: 'Diez plazas a cubierto: gusta aunque haga frío.', base: 95000, per: 460, sp: 11, gap: 19, cap: 10, up: 1900, max: 340, grad: 3, star: 3, cls: 'cabina', y: 2.2, w: 10, wind: 1, joy: .5, warm: 1, fair: 2.5 },
-  tricable: { n: 'Telecabina tricable', g: 'Cabinas', d: 'Cabinas de 28 plazas sobre tres cables. Salva valles enteros y no la para el viento.', base: 240000, per: 700, sp: 15, gap: 36, cap: 28, up: 3400, max: 480, grad: 3, star: 5, cls: 'cabina', y: 3.4, w: 13, wind: 1, joy: .8, warm: 1, fair: 5 },
+  biplaza: { n: 'Telesilla biplaza', g: 'Telesillas', d: 'Antiguo y tranquilo, pero llega a donde no llega un telesquí.', base: 14000, per: 140, sp: 4.6, gap: 7, cap: 2, up: 420, max: 170, grad: 1, star: 1, cls: 'silla', y: 1.5, w: 5, wind: .5 },
+  telesilla: { n: 'Telesilla triplaza', g: 'Telesillas', d: 'Pinza fija y tres plazas.', base: 20000, per: 190, sp: 5.4, gap: 8.5, cap: 3, up: 620, max: 190, grad: 1, star: 2, cls: 'silla', y: 1.6, w: 6, wind: .55 },
+  cuatro: { n: 'Telesilla cuatriplaza', g: 'Telesillas', d: 'El caballo de batalla de cualquier estación.', base: 26000, per: 220, sp: 5.6, gap: 8.5, cap: 4, up: 740, max: 210, grad: 1, star: 2, cls: 'silla', y: 1.6, w: 7, wind: .6, joy: .1 },
+  rapido: { n: 'Telesilla desembragable', g: 'Telesillas', d: 'Seis plazas y el doble de veloz.', base: 48000, per: 320, sp: 9.5, gap: 13, cap: 6, up: 1150, max: 250, grad: 1, star: 3, cls: 'silla', y: 1.6, w: 8, wind: .65, joy: .3, fair: 1 },
+  burbuja: { n: 'Telesilla con burbuja', g: 'Telesillas', d: 'Ocho plazas con cubierta y asiento caliente. Encanta los días de frío.', base: 72000, per: 400, sp: 11, gap: 15, cap: 8, up: 1500, max: 280, grad: 1, star: 4, cls: 'silla', y: 1.7, w: 9, wind: .85, joy: .5, warm: 1, fair: 1.8 },
+  telemix: { n: 'Telemix', g: 'Cabinas', d: 'Mezcla sillas y cabinas en el mismo cable: cada cual elige.', base: 80000, per: 420, sp: 10.5, gap: 14, cap: 8, up: 1600, max: 290, grad: 1.1, star: 4, cls: 'silla', y: 1.9, w: 9, wind: .75, joy: .5, warm: .5, fair: 2 },
+  cabina: { n: 'Telecabina', g: 'Cabinas', d: 'Diez plazas a cubierto: gusta aunque haga frío.', base: 95000, per: 460, sp: 11, gap: 19, cap: 10, up: 1900, max: 340, grad: 1.1, star: 3, cls: 'cabina', y: 2.2, w: 10, wind: 1, joy: .5, warm: 1, fair: 2.5 },
+  tricable: { n: 'Telecabina tricable', g: 'Cabinas', d: 'Cabinas de 28 plazas sobre tres cables. Salva valles enteros y no la para el viento.', base: 240000, per: 700, sp: 15, gap: 36, cap: 28, up: 3400, max: 480, grad: 1.1, star: 5, cls: 'cabina', y: 3.4, w: 13, wind: 1, joy: .8, warm: 1, fair: 5 },
   funicular: { fuera: 1, n: 'Funicular', g: 'Grandes obras', d: 'Dos trenes sobre raíles. Ni el viento ni la niebla lo detienen.', base: 110000, per: 380, sp: 13, cap: 60, dwell: 5, up: 1700, max: 220, grad: .9, star: 3, cls: 'tren', y: .2, w: 12, wind: 1, joy: .5, warm: 1, fair: 2.5 },
-  teleferico: { n: 'Teleférico', g: 'Grandes obras', d: 'Dos cabinas de 45 plazas y casi sin torres. Con ventisca no funciona.', base: 160000, per: 300, sp: 17, cap: 45, dwell: 6, up: 2300, max: 460, grad: 3, star: 4, cls: 'vaiven', y: 3.6, w: 12, wind: 0, joy: .9, warm: 1, fair: 4 }
+  teleferico: { n: 'Teleférico', g: 'Grandes obras', d: 'Dos cabinas de 45 plazas y casi sin torres. Con ventisca no funciona.', base: 160000, per: 300, sp: 17, cap: 45, dwell: 6, up: 2300, max: 460, grad: 1.2, star: 4, cls: 'vaiven', y: 3.6, w: 12, wind: 0, joy: .9, warm: 1, fair: 4 }
 };
 const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.max *= ESC; T.per /= ESC; T.sp *= RIT; if (T.gap) T.gap *= RIT; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
 S.rate = (t, L) => { const T = LIFTS[t]; return T.dwell ? T.cap / (L / T.sp + T.dwell) : T.cap * T.sp / T.gap; }; // personas por segundo de juego
 const BLDS = {
-  cafe: { n: 'Cafetería', d: 'Quita el hambre.', cost: 5000, up: 70, r: 1.6, cap: 14, need: 'hun', pay: 8, joy: 4, star: 1, inv: 1 },
-  aseos: { n: 'Aseos', d: 'Nadie los pide hasta que faltan.', cost: 1800, up: 20, r: 1.1, cap: 8, need: 'wc', pay: 0, joy: 2, star: 1, inv: 1 },
-  alquiler: { n: 'Alquiler de esquís', d: 'Cuatro de cada diez vienen sin material.', cost: 6500, up: 80, r: 1.6, cap: 20, need: 'gear', pay: 15, joy: 5, star: 1, inv: 1 },
+  cafe: { n: 'Cafetería', d: 'Quita el hambre.', cost: 5000, up: 70, r: 1.6, cap: 14, need: 'hun', pay: 8, joy: 4, star: 1, w: 2, inv: 1 },
+  aseos: { n: 'Aseos', d: 'Nadie los pide hasta que faltan.', cost: 1800, up: 20, r: 1.1, cap: 8, need: 'wc', pay: 0, joy: 2, star: 1, w: 1, inv: 1 },
+  alquiler: { n: 'Alquiler de esquís', d: 'Cuatro de cada diez vienen sin material.', cost: 6500, up: 80, r: 1.6, cap: 20, need: 'gear', pay: 15, joy: 5, star: 1, w: 2, inv: 1 },
   acceso: { n: 'Acceso por carretera', d: 'Carretera, aparcamiento y taquilla en otro punto de la montaña. Reparte a la gente y caben 90 visitantes más.', cost: 9000, per: 60, up: 60, r: 4.4, park: 90, star: 1, w: 5, flat: .31 },
   parking: { n: 'Aparcamiento', d: 'Caben 60 visitantes más.', cost: 4000, up: 20, r: 3.3, park: 60, star: 1, w: 3, flat: .27 },
   escuela: { n: 'Escuela de esquí', d: 'Los debutantes aprenden y se atreven con más.', cost: 9000, up: 130, r: 1.7, cap: 12, need: 'learn', pay: 24, joy: 10, star: 2, w: 4 },
-  socorro: { n: 'Puesto de socorro', d: 'Los rescates tardan la mitad.', cost: 6000, up: 60, r: 1.4, star: 2, inv: 1 },
+  socorro: { n: 'Puesto de socorro', d: 'Los rescates tardan la mitad.', cost: 6000, up: 60, r: 1.4, star: 2, w: 2, inv: 1 },
   canon: { n: 'Cañón suelto', d: 'Fabrica nieve para las pistas que tenga al lado cuando hiela.', cost: 3200, up: 45, r: .5, star: 2, range: 40, inv: 1, flat: .9 },
   restaurante: { n: 'Restaurante', d: 'Comida de verdad, mejor aún con vistas.', cost: 16000, up: 220, r: 2, cap: 34, need: 'hun', pay: 19, joy: 10, star: 3, w: 6 },
   terraza: { n: 'Terraza con música', d: 'Descanso y buen humor.', cost: 12000, up: 150, r: 1.9, cap: 26, need: 'tir', pay: 9, joy: 11, star: 3, w: 4 },
@@ -198,9 +198,9 @@ S.date = d => { const t = fecha(d); return MAP.sur ? new Date(t.getFullYear(), t
 const weekend = () => S.date().getDay() % 6 == 0;
 // En el modo sandbox nada cuesta dinero, todo está desbloqueado y se construye al momento en cualquier época.
 const pay = (n, k) => { if (G.sand) { if (n > 0 && k != 'obras') G.fin[k] += n; return; } G.money += n; G.fin[k] += n; };
-const libre = () => !!(R.quiet || G.sand);
-S.abierto = inv => !!(G.sum || inv || libre()); S.cabe = w => !w || !G.sum || libre() || w <= S.left();
-S.sandbox = map => { const g = S.fresh(map); return Object.assign(g, { sand: 1, corta: 0, money: 1e9, stars: 5, rep: 60, res: 2, water: S.WATER[2], staff: { pisa: 14, soc: 4, mec: 10 } }); };
+const libre = () => !!(R.quiet || G.sand && !G.real); // en el sandbox, con obras realistas, no cuesta dinero pero sí tiempo
+S.abierto = inv => !!(G.sum || inv || libre()); S.cabe = (w, o) => !w || !G.sum || libre() || S.prevision(o, { w, W: w }).fin <= SUMMER; S.libreObra = libre;
+S.sandbox = (map, real = 1) => { const g = S.fresh(map); return Object.assign(g, { sand: 1, real, sum: { w: real ? 9 : 26 }, corta: 0, money: 1e9, stars: 5, rep: 60, res: 2, water: S.WATER[2], staff: { pisa: 14, soc: 4, mec: 10 } }); };
 S.pay = pay;
 const star = () => G.stars;
 
@@ -259,7 +259,7 @@ S.works = () => { // obras grandes que se pueden encargar: devuelve opciones por
 };
 S.upCost = (l, t) => Math.round(Math.max(.4 * liftCost(t, l), liftCost(t, l) - .5 * liftCost(l.t, l)) / 100) * 100;
 const liftCost = (t, l) => LIFTS[t].base + LIFTS[t].per * dist(l.ax, l.az, l.bx, l.bz);
-S.canUp = (l, t) => { const T = LIFTS[t], L = dist(l.ax, l.az, l.bx, l.bz); return t != l.t && !T.fuera && LIFTS[t].base > LIFTS[l.t].base && S.libre(t) && L <= T.max && L >= 10 && Math.abs(height(l.bx, l.bz) - height(l.ax, l.az)) / L <= T.grad; };
+S.canUp = (l, t) => { const T = LIFTS[t], L = dist(l.ax, l.az, l.bx, l.bz); return t != l.t && !T.fuera && LIFTS[t].base > LIFTS[l.t].base && S.libre(t) && L <= T.max && L >= 10 && Math.abs(height(l.bx, l.bz) - height(l.ax, l.az)) / L <= T.grad && sostiene(t, l); };
 S.LV = [null, { n: '' }, { cap: 1.5, joy: 1.25, up: 1.4 }, { cap: 2.1, joy: 1.5, up: 1.9 }];
 const lv = b => S.LV[b.lv || 1], capOf = b => Math.round(BLDS[b.t].cap * (lv(b).cap || 1)); S.capOf = capOf;
 S.jobs = o => { // obras posibles sobre un remonte, un edificio o una pista
@@ -272,8 +272,8 @@ S.jobs = o => { // obras posibles sobre un remonte, un edificio o una pista
   return j;
 };
 S.order = (o, j) => { // encarga una obra
-  if (late(j.w)) return late(j.w); if (G.money < j.c) return tx('No te llega el dinero'); pay(-j.c, 'obras');
-  const w = { k: j.k, w: j.w, W: j.w, to: j.to, t: j.t, c: j.c }; if (o && !S.abierto()) { o.prox = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.on('work'); return; } if (!o && !S.abierto()) w.plan = 1; if (o) { o.ob = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.rebuild(); } else G.obg.push(w); if (G.sand) { w.w = 0; workWeeks(0); } S.on('work');
+  const va = S.abierto() && S.cabe(j.w, o); if (G.money < j.c) return tx('No te llega el dinero'); pay(-j.c, 'obras');
+  const w = { k: j.k, w: j.w, W: j.w, to: j.to, t: j.t, c: j.c }; if (o && !va) { o.prox = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.on('work'); return; } if (!o && !va) w.plan = 1; if (o) { o.ob = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.rebuild(); } else G.obg.push(w); if (libre()) { w.w = 0; workWeeks(0); } S.on('work');
 };
 S.gunCost = p => Math.round(p.len * (G.sum ? 2.1 : 3)) * 10;
 S.addGuns = p => { // cañones fijos a lo largo de toda la pista: también se pueden poner en invierno, algo más caros
@@ -285,8 +285,22 @@ S.pending = () => [...G.obg.map(w => [null, w]), ...['lifts', 'pistes', 'blds'].
 function empieza() { for (const [, w] of S.pending()) delete w.plan; for (const k of ['lifts', 'pistes', 'blds']) for (const o of [...G[k]]) if (o.prox) { const w = o.prox; o.prox = null; if (w.k == 'del') S.remove(k, o); else o.ob = w; } }
 S.cancela = (kind, o) => { // un encargo que aún no ha empezado se anula sin coste
   if (o.prox) { pay(o.prox.c || 0, 'obras'); o.cost -= Math.round((o.prox.c || 0) * .5); o.prox = null; S.on('work'); } else if (o.ob?.plan) S.remove(kind, o, true); };
+/* La nieve manda en las obras: abajo se empieza antes que arriba */
+const SUCIO = 12, CORTA = 45, TOPE = 15; // cm con los que no se empieza, cm con los que se para una obra en marcha y semana en la que las máquinas ya abren paso
+S.cotas = o => o?.pts ? [o.pts[o.pts.length - 1], o.pts[0]].map(q => height(...q)) : o?.ax != null ? [height(o.ax, o.az), height(o.bx, o.bz)] : o?.x != null ? [height(o.x, o.z), height(o.x, o.z)] : [H0, H0]; // suelo de la parte baja y de la alta
+S.hecho = w => clamp(1 - w.w / w.W + (G.sum && !w.nv && !w.plan ? (G.sum.f || 0) / w.W : 0), 0, .995); // de 0 a 1, contando la semana en curso
+const frena = (w, W, d, sem) => { const p = 1 - w / W; return (p > 0 ? d[p < .35 ? 0 : 1] > CORTA && sem > TOPE : sem < TOPE && d[0] > SUCIO) || p < .35 + .001 && 1 - (w - 1) / W > .35 && sem < TOPE && d[1] > SUCIO; };
+function avanza(o, w) { if (!G.sum) return !!w.inv; const [a, b] = S.cotas(o); w.nv = +frena(w.w, w.W, [S.depth(a), S.depth(b)], G.sum.w); return !w.nv; }
+S.prevision = (o, w) => { // en qué semana del verano empezará y acabará, con el tiempo normal de esa montaña
+  const c = S.cotas(o), d = c.map(y => S.depth(y)), w0 = G.sum ? G.sum.w + (G.sum.f || 0) : 0; let q = w.w, ini = w.w < w.W ? 0 : null, s = Math.floor(w0);
+  for (; s < 90 && q > .01; s++) { if (s >= SUMMER) { q -= 1; continue; } if (!frena(q, w.W, d, s)) { if (ini == null) ini = Math.max(w0, s); q -= 1; }
+    const m = new Date(2026, 3, 8 + s * 7).getMonth(); d.forEach((v, i) => { const t = seasonT(m) - (metres(c[i]) - 1500) * .0065 + MAP.t * .5; d[i] = Math.max(0, v - 48 * .16 * Math.max(0, t) * 1.1 - 2 + (t < 1 && m > 8 ? (m > 9 ? 11 : 6) : 0)); }); }
+  return { ini: ini ?? s, fin: s + q, tarde: s + q > SUMMER };
+};
+S.fechaSem = w => { const t = new Date(2026 + G.season - 1, 3, 1 + Math.round(w * 7)); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
+S.realista = on => { G.real = on ? 1 : 0; if (on) return; for (const [, w] of S.pending()) { w.w = 0; delete w.plan; } for (const k of ['lifts', 'pistes', 'blds']) for (const o of [...G[k]]) if (o.prox) { const w = o.prox; o.prox = null; if (w.k == 'del') S.remove(k, o); else { w.w = 0; o.ob = w; } } workWeeks(0); S.on('work'); }; // sandbox: obras con sus semanas o al momento
 function workWeeks(n) {
-  let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan) continue; if ((w.w -= n) > 0) continue; ch = 1; const name = o ? nom(o) : '';
+  let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan || n && !avanza(o, w)) continue; if ((w.w -= n) > .01) continue; ch = 1; const name = o ? nom(o) : '';
     if (o) o.ob = null; else G.obg = G.obg.filter(q => q != w);
     if (w.k == 'mod') { const auto = L.ids.some(i => o.name.startsWith(i == 'es' ? LIFTS[o.t].n : L.dict[i]?.[LIFTS[o.t].n] || '\n')); o.t = w.to; o.cond = 1; o.over = 1; if (auto) o.name = tx(LIFTS[o.t].n) + ' ' + o.id; delete R.lift[o.id]; }
     if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
@@ -307,7 +321,8 @@ function summerWeek() {
   for (let k = 0; k < 8; k++) snowStep(6, w, k % 4 * 6 + 2);
   const beds = G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)), 0), up = G.lifts.filter(l => !off(l) && LIFTS[l.t].cls != 'suelo').length;
   if (m > 4 && m < 9) { if (beds) pay(Math.round(beds * 38), 'hotel'); if (up) pay(Math.min(up, 6) * 260, 'verano'); } pay(-Math.round(20 * Object.values(G.staff).reduce((a, b) => a + b, 0)), 'personal'); if (G.loan) pay(-Math.round(G.loan * .002), 'otros');
-  workWeeks(1); S.on('snow'); S.on('week');
+  workWeeks(1); if (g.w == SUMMER - 5) for (const [o, w] of S.pending()) if (o && !w.av && S.prevision(o, w).tarde) { w.av = 1; say(tx`${nom(o)} no llegará a tiempo: quedará a medias hasta el próximo verano.`, 'bad', o.pts ? o.pts[0] : [o.x ?? o.ax, o.z ?? o.az]); }
+  S.on('snow'); S.on('week');
   if (g.w >= SUMMER) { // empieza la temporada
     G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) { G.first = 1; G.season = 1; } G.day = 0; G.h = OPEN; G.evDay = 4; G.fc = []; while (G.fc.length < 4) G.fc.push(weather(G.fc.length, G.fc[G.fc.length - 1])); if (G.fc[0].k == 'lluvia') G.fc[0] = { k: 'sol', t: -3, s: 0, c: cotaOf(-3), a: 9, b: 12, dc: 0 };
     const old = G.snow; newSnow(); for (let b = 0; b < B; b++) G.snow.d[b] = Math.max(G.snow.d[b] * (.8 + Math.random() * .1), old.d[b]); for (const p of G.pistes) { p.sec = secs(p).map(y => Math.max(36, S.depth(y) * .85 + 12)); p.sn = Math.min(...p.sec); p.q = 95; p.warn = 0; } G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); S.on('newday'); S.on('winter');
@@ -343,7 +358,7 @@ S.pisteInfo = pts => {
 };
 const inside = (x, z) => S.dentro(x, z) > 14;
 S.left = () => G.sum ? SUMMER - Math.floor(G.sum.w) : 0;
-const late = w => G.sum && !libre() && w > S.left() && tx`Necesita ${w} semanas de obra y quedan ${S.left()} hasta diciembre`;
+const late = (w, o) => w && !S.cabe(w, o) && tx`Son ${w} semanas de obra y no acabaría antes de la temporada`;
 S.checkPiste = pts => {
   if (pts.length < 9) return tx('Sigue arrastrando cuesta abajo');
   const i = S.pisteInfo(pts);
@@ -358,13 +373,12 @@ S.checkPiste = pts => {
 };
 S.liftInfo = (t, ax, az, bx, bz) => {
   if (height(ax, az) > height(bx, bz)) [ax, az, bx, bz] = [bx, bz, ax, az];
-  let name; if (!R.quiet) for (const q of MAP.real) if (dist(ax, az, q[2], q[3]) < 11 && dist(bx, bz, q[4], q[5]) < 11) { [name, , ax, az, bx, bz] = q; break; }
+  let name; if (!R.quiet && G.ready) for (const q of MAP.real) if (dist(ax, az, q[2], q[3]) < 11 && dist(bx, bz, q[4], q[5]) < 11) { [name, , ax, az, bx, bz] = q; break; }
   const T = LIFTS[t], len = dist(ax, az, bx, bz), rise = height(bx, bz) - height(ax, az);
   return { name, ax, az, bx, bz, len, rise, cost: Math.round((T.base * (G.alm.some(a => a.t == t) ? .3 : 1) + T.per * len) / 100) * 100, alm: G.alm.some(a => a.t == t) };
 };
 S.checkLift = (t, i) => {
   const T = LIFTS[t];
-  if (late(T.w)) return late(T.w);
   if (i.len < 10) return tx('Demasiado corto');
   if (i.len > T.max) return tx`Máximo ${mt(T.max).toLocaleString(L.loc[L.id])} m para ${L.low(tx(T.n))}`;
   if (!inside(i.ax, i.az) || !inside(i.bx, i.bz)) return tx('Se sale de la montaña');
@@ -379,11 +393,11 @@ S.checkLift = (t, i) => {
   const real = n => MAP.real.some(q => q[0] == n);
   if (!R.quiet) for (const l of G.lifts) if (!(i.name && real(l.name))) { if (cruza([i.ax, i.az], [i.bx, i.bz], [l.ax, l.az], [l.bx, l.bz])) return tx('Se cruza con otro remonte'); for (let f = 0; f <= i.len; f += 2) if (segDist(...en(f), l.ax, l.az, l.bx, l.bz) < 1.7) return tx('Va pegado a otro remonte'); }
   for (const l of G.lifts) for (const [x, z] of [[l.ax, l.az], [l.bx, l.bz]]) if (dist(x, z, i.ax, i.az) < 2.4 || dist(x, z, i.bx, i.bz) < 2.4) return tx('Demasiado cerca de otro remonte');
+  if (!R.quiet && !sostiene(t, i)) return tx('Aquí el cable no se sostiene: harían falta torres demasiado altas. Prueba otro trazado u otro remonte');
   if (G.money < i.cost) return tx('No te llega el dinero');
 };
 S.checkBld = (t, x, z) => {
   const T = BLDS[t];
-  if (late(T.w)) return late(T.w);
   if (!inside(x, z)) return tx('Fuera de la estación');
   if (relieve(x, z, T.r) > (T.flat || .34)) return T.park ? tx('Demasiada pendiente para un aparcamiento') : tx('Demasiada pendiente');
   for (const [dx, dz] of DECOR) if (dist(x, z, dx, dz) < T.r + 1.7) return tx('Ahí ya hay una casa del pueblo');
@@ -407,28 +421,56 @@ function segDist(x, z, ax, az, bx, bz) {
 S.segDist = segDist;
 // Torres y altura del cable
 S.estY = t => ({ cabina: .87, telemix: .87, tricable: 1.4, teleferico: 2.3, telecuerda: .3, cinta: 0, funicular: .2 })[t] ?? (LIFTS[t].cls == 'silla' ? .8 : Math.min(LIFTS[t].y, 1.15)); // altura del cable en las estaciones: el asiento queda a medio metro de la nieve
-S.liftPath = l => {
-  const T = LIFTS[l.t], L = dist(l.ax, l.az, l.bx, l.bz), ground = T.cls == 'suelo' || T.cls == 'tren', n = Math.max(1, Math.round(L / ({ cinta: 3, telecuerda: 5, tricable: 44, teleferico: 90, cabina: 13, funicular: 3 }[l.t] || 9)));
-  const at = f => height(l.ax + (l.bx - l.ax) * f, l.az + (l.bz - l.az) * f);
-  const base = T.y, y = [], big = l.t == 'teleferico' || l.t == 'tricable', clear = big ? 1.9 : 1.05, sag = ground ? .02 : l.t == 'teleferico' ? L / n * .035 : l.t == 'tricable' ? L / n * .02 : .1;
-  for (let i = 0; i <= n; i++) y.push(at(i / n) + (i == 0 || i == n ? S.estY(l.t) : base));
-  // dentro de la estación el cable va a nivel; e: parte del primer y del último vano que ocupa
-  const e = ground ? 0 : Math.min(.45, ({ rapido: 2.7, burbuja: 3, telemix: 3.2, cabina: 3.2, tricable: 4.6, teleferico: .9 }[l.t] || 1.4) * n / L), tr = (i, u) => { if (i == 0) u = Math.max(0, u - e) / (1 - e); if (i == n - 1) u = Math.min(1, u / (1 - e)); return u; };
-  const recta = f => { const k = clamp(f, 0, 1) * n, i = Math.min(n - 1, Math.floor(k)), u = n == 1 && e ? smooth(clamp((k - e) / (1 - 2 * e), 0, 1)) : tr(i, k - i); return y[i] * (1 - u) + y[i + 1] * u - Math.sin(u * Math.PI) * sag; };
-  const rq = ground ? .25 : big ? .9 : .5, cable = f => { const k = clamp(f, 0, 1) * n, i = Math.round(k), q = Math.min(.3, rq * n / L), t = (k - i) / q; if (i < 1 || i >= n || Math.abs(t) >= 1) return recta(f); const u = (t + 1) / 2; return recta((i - q) / n) * (1 - u) * (1 - u) + 2 * u * (1 - u) * y[i] + recta((i + q) / n) * u * u; }; // en cada torre el cable se curva sobre el tren de poleas
-  if (T.cls == 'tren') for (let k = 0; k < 40; k++) for (let i = 1; i < n; i++) y[i] = Math.max(at(i / n) + .12, (y[i - 1] + y[i + 1]) / 2 * .5 + y[i] * .5); // la vía suaviza la cuesta y va sobre un viaducto donde haga falta
-  if (!ground) for (let k = 0; k < 12; k++) for (let i = 0; i < n; i++) for (let s = 1; s < (big ? 24 : 6); s++) {
-    const f = s / (big ? 24 : 6), q = tr(i, f), c = y[i] * (1 - q) + y[i + 1] * q, miss = at((i + f) / n) + clear + (big ? sag * Math.sin(f * Math.PI) : 0) - c;
-    if (miss > 0) { if (i > 0) y[i] += miss * .7; if (i + 1 < n) y[i + 1] += miss * .7; }
-  }
-  return { L, n, y, cable };
+// Lo que admite cada familia: torre más baja y más alta, vano habitual y máximo, cuánto puede alejarse del suelo, inclinación del cable y cuánto hueco pide debajo
+const LINEA = {
+  suelo: { lo: .95, hi: 1.7, v: 9, max: 15, aire: 2.2, g: .75, cl: .55, up: .14, sag: .0012 },
+  silla: { lo: 1.4, hi: 3.2, v: 9, max: 24, aire: 5, g: 1.05, cl: 1.05, up: .1, sag: .0011 },
+  cabina: { lo: 1.8, hi: 4.4, v: 13, max: 34, aire: 9, g: 1.15, cl: 1.2, up: .08, sag: .0009 },
+  tricable: { lo: 2.8, hi: 7, v: 70, max: 230, aire: 60, g: 1.15, cl: 1.7, up: 0, sag: 0, sl: .022 },
+  teleferico: { lo: 2.6, hi: 6.5, v: 150, max: 460, aire: 90, g: 1.3, cl: 1.7, up: 0, sag: 0, sl: .028 }
 };
+const HUECO = { rapido: 2.7, burbuja: 3, telemix: 3.2, cabina: 3.2, tricable: 4.6, teleferico: .9 }; S.LINEA = LINEA; const lineaDe = t => LINEA[t] || LINEA[t == 'telemix' ? 'cabina' : LIFTS[t].cls] || LINEA.silla;
+// Reparte las torres por el terreno: busca el trazado con menos torres y más bajas que libra el suelo, y que no deja ninguna tirando del cable hacia abajo.
+// ok: hay un trazado creíble. Sin él se devuelve el menos malo, para las partidas que ya lo tenían.
+function tendido(l, L, at, E0) { // E0: lo que ocupa cada estación, donde el cable va a nivel
+  const Q = lineaDe(l.t), N = Math.max(4, Math.round(L / Math.max(1, L / 150))), d = L / N, big = !Q.sag, sl = Q.sl || 0, sagOf = v => big ? v * sl : v * v * Q.sag, h0 = at(0), hN = at(1), tala = x => Math.max(0, x - E0 - .8) * 1.3, g = Array.from({ length: N + 1 }, (_, i) => Math.min(at(i / N), h0 + tala(i * d), hN + tala((N - i) * d))); // junto a las estaciones se excava
+  const niv = [0, .3, .62, 1].map(k => Q.lo + (Q.hi - Q.lo) * k), e0 = S.estY(l.t), minV = big ? 18 : 4.5, paso = big ? 3 : 1, libreE = Math.max(1, Math.ceil((E0 + 1.6) / d));
+  for (const malo of [0, 1]) { // segunda vuelta: sin límites, con castigo
+    const best = []; let fin = null; best[0] = [{ c: 0, y: g[0] + e0, s: null, p: null, i: 0 }];
+    for (let j = 1; j <= N; j++) { best[j] = []; const last = j == N; if (!last && j % paso) continue; for (const h of last ? [e0] : niv) { const y = g[j] + h; let w = null;
+      for (let i = j - 1; i >= 0; i--) { const v = (j - i) * d; if (v > Q.max * (malo ? 1.5 : 1) && !(malo && i == j - 1)) break; if (v < minV && !(i == 0 && last)) continue;
+        for (const a of best[i]) { const p0 = i == 0 ? Math.min(E0, v * .45) : 0, p1 = last ? Math.min(E0, v * .45) : 0, V = v - p0 - p1, s = (y - a.y) / V, sag = sagOf(v); let c = a.c; if (Math.abs(s) > Q.g) { if (!malo) continue; c += 40; }
+          let falta = 0, aire = 0; for (let k = i + 1; k < j; k++) { const u = clamp(((k - i) * d - p0) / V, 0, 1), q = a.y + (y - a.y) * u - sag * 4 * u * (1 - u) - g[k]; const pide = i == 0 && k <= libreE || last && j - k <= libreE ? Math.min(Q.cl, e0 * .6) : Q.cl; if (q < pide) falta = Math.max(falta, pide - q); if (q > aire) aire = q; }
+          if (falta > .02) { if (!malo) continue; c += 60 * falta; } if (aire > Q.aire) { if (!malo) continue; c += 10 * (aire - Q.aire); }
+          // el cable tiene que apoyarse en la torre: si después sube más de lo que venía subiendo, la levantaría
+          const s0 = s - 4 * sag / V, s1 = s + 4 * sag / V; if (a.s != null) { const tira = s0 - a.s; if (tira > Q.up) { if (!malo) continue; c += 30 * tira; } else if (tira > 0) c += tira * 8; }
+          c += last ? 0 : (big ? 14 : 1) + (h - Q.lo) * (big ? 1.2 : .5); c += big ? 0 : ((v - Q.v) / Q.v) ** 2 * .7; if (!w || c < w.c) w = { c, y, s: s1, p: a, i: j }; } }
+      if (w) best[j].push(w); } }
+    fin = best[N][0]; if (!fin) continue; const T = []; for (let q = fin; q; q = q.p) T.unshift(q); return { ok: !malo, f: T.map(q => q.i / N), y: T.map(q => q.y), sagOf };
+  }
+  return { ok: false, f: [0, 1], y: [g[0] + e0, g[N] + e0], sagOf };
+}
+S.liftPath = l => {
+  const T = LIFTS[l.t], L = dist(l.ax, l.az, l.bx, l.bz), ground = T.cls == 'suelo' || T.cls == 'tren', big = l.t == 'teleferico' || l.t == 'tricable', at = f => height(l.ax + (l.bx - l.ax) * f, l.az + (l.bz - l.az) * f), rio = l.t == 'telecuerda' || l.t == 'cinta' || T.cls == 'tren';
+  // dentro de la estación el cable va a nivel; e: fracción de la línea que ocupa
+  const e = ground ? 0 : Math.min(.2, (HUECO[l.t] || 1.4) / L);
+  let F, y, ok = true, sagOf;
+  if (rio) { const n = Math.max(1, Math.round(L / ({ telecuerda: 5 }[l.t] || 3))); F = Array.from({ length: n + 1 }, (_, i) => i / n); y = F.map((f, i) => at(f) + (i == 0 || i == n ? S.estY(l.t) : T.y)); sagOf = () => .02;
+    if (T.cls == 'tren') for (let k = 0; k < 40; k++) for (let i = 1; i < n; i++) y[i] = Math.max(at(i / n) + .12, (y[i - 1] + y[i + 1]) / 2 * .5 + y[i] * .5); // la vía suaviza la cuesta y va sobre un viaducto donde haga falta
+  } else ({ f: F, y, ok, sagOf } = tendido(l, L, at, e * L));
+  const n = F.length - 1, sag = F.map((f, i) => i < n ? sagOf((F[i + 1] - f) * L) : 0);
+  const vano = f => { let a = 0, b = n; while (b - a > 1) { const m = a + b >> 1; F[m] <= f ? a = m : b = m; } return a; };
+  const recta = f => { f = clamp(f, 0, 1); const i = vano(f); let a = F[i], b = F[i + 1]; if (i == 0) a = Math.min(e, b * .45); if (i == n - 1) b = Math.max(1 - e, 1 - (1 - F[i]) * .45); const u = clamp((f - a) / (b - a), 0, 1); return y[i] * (1 - u) + y[i + 1] * u - 4 * u * (1 - u) * sag[i]; };
+  const rq = (ground ? .25 : big ? .9 : .5) / L, cable = f => { f = clamp(f, 0, 1); const i = vano(f), k = f - F[i] < F[i + 1] - f ? i : i + 1; if (k < 1 || k >= n) return recta(f); const q = Math.min(rq, (F[k] - F[k - 1]) * .3, (F[k + 1] - F[k]) * .3), t = (f - F[k]) / q; if (Math.abs(t) >= 1) return recta(f); const u = (t + 1) / 2; return recta(F[k] - q) * (1 - u) * (1 - u) + 2 * u * (1 - u) * y[k] + recta(F[k] + q) * u * u; }; // en cada torre el cable se curva sobre el tren de poleas
+  return { L, n, f: F, y, ok, cable };
+};
+const LIN = new Map(), trazo = S.trazo = (t, q) => { const k = [t, q.ax, q.az, q.bx, q.bz].map(v => v.toFixed ? v.toFixed(1) : v).join(); if (!LIN.has(k)) { if (LIN.size > 400) LIN.clear(); LIN.set(k, S.liftPath({ t, ax: q.ax, az: q.az, bx: q.bx, bz: q.bz })); } return LIN.get(k); }, sostiene = (t, q) => trazo(t, q).ok; // ¿hay un trazado de torres creíble?
 
 /* ---------- Red: qué conecta con qué ---------- */
 S.rebuild = () => {
   HM.set(HM0); RD.set(RD0); for (const b of G.blds) if (b.t != 'canon') level(b.x, b.z, (BLDS[b.t]?.r || 1.6));
   for (const b of G.blds) if (b.road) carve(b.road, roadH(b.road), 3.4, 2.2);
-  for (const l of G.lifts) { const r = { suelo: 1.3, vaiven: 2.6 }[LIFTS[l.t].cls] || 1.9; if (l.t != 'telecuerda' && l.t != 'cinta') { const L = dist(l.ax, l.az, l.bx, l.bz) || 1, y = height(l.ax, l.az), k = r + .3; level(l.ax - (l.bx - l.ax) / L * k, l.az - (l.bz - l.az) / L * k, r * .8, y); level(l.ax, l.az, r, y); level(l.bx, l.bz, r); } }
+  for (const l of G.lifts) { const r = { suelo: 1.3, vaiven: 2.6 }[LIFTS[l.t].cls] || 1.9; if (l.t != 'telecuerda' && l.t != 'cinta') { const L = dist(l.ax, l.az, l.bx, l.bz) || 1, y = height(l.ax, l.az), k = r + .3; level(l.ax - (l.bx - l.ax) / L * k, l.az - (l.bz - l.az) / L * k, r * .8, y); level(l.ax, l.az, r, y); level(l.bx, l.bz, r); const E = HUECO[l.t] || 0, y2 = height(l.bx, l.bz), ux = (l.bx - l.ax) / L, uz = (l.bz - l.az) / L; for (let s = 1; s < Math.min(E + .8, L * .3); s++) { level(l.ax + ux * s, l.az + uz * s, 1.5, y); level(l.bx - ux * s, l.bz - uz * s, 1.5, y2); } } }
   for (const p of G.pistes) if (!p.len) Object.assign(p, S.pisteInfo(p.pts));
   const near = (p, x, z, r) => { let b = -1, m = r; p.pts.forEach((q, i) => { const d = dist(q[0], q[1], x, z); if (d < m) { m = d; b = i; } }); return b; };
   for (const l of G.lifts) {
@@ -467,14 +509,14 @@ S.linked = p => G.lifts.some(l => R.lift[l.id].out.some(o => o.p == p)) || G.pis
 S.exits = p => { const e = p.pts[p.pts.length - 1]; return dist(e[0], e[1], HUB.x, HUB.z) < S.CERCA || G.blds.some(b => b.road && dist(e[0], e[1], b.x, b.z) < REACH) || G.lifts.some(l => dist(l.ax, l.az, e[0], e[1]) < REACH) || R.pj[p.id].end.length > 0; };
 
 /* ---------- Construir ---------- */
-const obra = w => w && !libre() ? { k: 'nueva', w, W: w, ...(G.sum ? {} : { plan: 1 }) } : null; // en invierno queda encargada y empieza en abril
+const obra = (w, inv, o) => w && !libre() ? { k: 'nueva', w, W: w, ...(inv ? { inv } : {}), ...(inv || G.sum && S.cabe(w, o) ? {} : { plan: 1 }) } : null; // lo que no da tiempo a acabar antes del invierno, y lo grande si ya es invierno, queda encargado; lo pequeño se hace también con nieve
 function built(kind, o, cost) { G[kind].push(o); pay(-cost, 'obras'); o.cost = cost; o.day = G.day; if (!R.quiet || kind == 'blds') S.rebuild(); S.on('built', { kind, o }); return o; }
 S.addPiste = (pts) => {
   const i = S.pisteInfo(pts), used = G.pistes.map(p => p.name);
-  return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...i, ...snowFor(pts), q: 90, ob: obra(2) }, i.cost);
+  return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...i, ...snowFor(pts), q: 90, ob: obra(2, 0, { pts }) }, i.cost);
 };
-S.addLift = (t, i) => built('lifts', { id: G.nid++, t, ...(i.alm ? { alm: G.alm.splice(G.alm.findIndex(a => a.t == t), 1)[0] } : {}), ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost);
-S.addBld = (t, x, z, a, via) => built('blds', { id: G.nid++, t, x, z, a, use: 0, earn: 0, ob: obra(BLDS[t].w), ...(via ? { road: via.road, main: via.main } : {}) }, via ? via.cost : BLDS[t].cost);
+S.addLift = (t, i) => built('lifts', { id: G.nid++, t, ...(i.alm ? { alm: G.alm.splice(G.alm.findIndex(a => a.t == t), 1)[0] } : {}), ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w, LIFTS[t].inv, i), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost);
+S.addBld = (t, x, z, a, via) => built('blds', { id: G.nid++, t, x, z, a, use: 0, earn: 0, ob: obra(BLDS[t].w, BLDS[t].inv, { x, z }), ...(via ? { road: via.road, main: via.main } : {}) }, via ? via.cost : BLDS[t].cost);
 S.remove = (kind, o, full) => {
   if (!full && !S.canDel(kind, o)) { o.prox = { k: 'del', c: 0 }; S.on('work'); return; } // en invierno queda apuntado para abril
   G[kind] = G[kind].filter(q => q != o); S.rebuild();
@@ -486,11 +528,11 @@ S.remove = (kind, o, full) => {
 S.vende = i => { const a = G.alm.splice(i, 1)[0]; if (a) pay(Math.round(a.v * .4), 'obras'); S.on('work'); }; // vender un remonte guardado
 const sin = (k, o, f) => { const l = G[k]; G[k] = l.filter(q => q != o); const e = f(); G[k] = l; return e; };
 S.retrazaCost = (p, pts) => { const n = S.pisteInfo(pts), g = p.gun ? Math.max(0, n.len - p.len) * 21 : 0; return Math.round((Math.max(n.cost * .35, n.cost - S.pisteInfo(p.pts).cost * .65) + g) / 10) * 10; };
-S.checkRetraza = (p, pts) => { if (!S.abierto()) return tx('Esta obra solo se puede hacer en verano'); const m = G.money, c = S.retrazaCost(p, pts); if (m < c) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('pistes', p, () => S.checkPiste(pts)); G.money = m; return e || late(2) || undefined; };
+S.checkRetraza = (p, pts) => { if (!S.abierto()) return tx('Esta obra solo se puede hacer en verano'); const m = G.money, c = S.retrazaCost(p, pts); if (m < c) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('pistes', p, () => S.checkPiste(pts)); G.money = m; return e || late(2, p) || undefined; };
 S.retraza = (p, pts) => { const c = S.retrazaCost(p, pts); pay(-c, 'obras'); Object.assign(p, { pts, ...S.pisteInfo(pts), ...snowFor(pts), cost: (p.cost || 0) + Math.round(c * .5), ob: libre() ? null : { k: 'retraza', w: 2, W: 2, t: 'Nuevo trazado' } }); delete G.best[p.id]; S.rebuild(); S.on('work'); }; // conserva nombre, cañones y ancho
 S.mueveCost = b => Math.round(BLDS[b.t].cost * .35 / 100) * 100;
-S.checkMueve = (b, x, z) => { if (b.t == 'taquilla' || b.t == 'acceso') return tx('Fuera de la estación'); if (!S.abierto(BLDS[b.t].inv)) return tx('Esta obra solo se puede hacer en verano'); const m = G.money; if (m < S.mueveCost(b)) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('blds', b, () => S.checkBld(b.t, x, z)); G.money = m; return e; };
-S.mueve = (b, x, z, a) => { pay(-S.mueveCost(b), 'obras'); const w = Math.ceil((BLDS[b.t].w || 0) / 2); Object.assign(b, { x, z, a, ob: w && !libre() ? { k: 'mueve', w, W: w, t: 'Traslado' } : null }); S.rebuild(); S.on('work'); };
+S.checkMueve = (b, x, z) => { if (b.t == 'taquilla' || b.t == 'acceso') return tx('Fuera de la estación'); if (!S.abierto(BLDS[b.t].inv)) return tx('Esta obra solo se puede hacer en verano'); const m = G.money; if (m < S.mueveCost(b)) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('blds', b, () => S.checkBld(b.t, x, z)); G.money = m; return e || !BLDS[b.t].inv && late(Math.ceil((BLDS[b.t].w || 0) / 2), { x, z }) || undefined; };
+S.mueve = (b, x, z, a) => { pay(-S.mueveCost(b), 'obras'); const w = Math.ceil((BLDS[b.t].w || 0) / 2); Object.assign(b, { x, z, a, ob: w && !libre() ? { k: 'mueve', w, W: w, t: 'Traslado', ...(BLDS[b.t].inv ? { inv: 1 } : {}) } : null }); S.rebuild(); S.on('work'); };
 
 /* ---------- Accesos por carretera ---------- */
 S.useful = b => !b.ob && G.lifts.some(l => !off(l) && dist(l.ax, l.az, b.x, b.z) < 46 * ESC && (R.lift[l.id]?.out.length || R.lift[l.id]?.links.length)); // solo viene gente si hay un remonte al lado

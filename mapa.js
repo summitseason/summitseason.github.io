@@ -49,8 +49,8 @@ M.draw = () => {
 // El plano siempre sale nevado, también en verano: se pone nieve un momento y se devuelve todo como estaba.
 M.nevado = () => {
   const G = S.G, { sum, snow } = G, sec = G.pistes.map(p => p.sec), n = snow.d.length, lleno = v => Array(n).fill(v);
-  V.planos(false); try { if (sum) { G.sum = null; G.snow = { d: lleno(90), f: lleno(12), w: lleno(0), i: lleno(0) }; G.pistes.forEach(p => p.sec = p.sec.map(() => 60)); V.paint(); V.snow(true); } return M.draw(); }
-  finally { V.planos(true); if (sum) { G.sum = sum; G.snow = snow; G.pistes.forEach((p, i) => p.sec = sec[i]); V.paint(); V.snow(true); V.frame(0); } }
+  const verde = V.flat.value; V.flat.value = 0; V.planos(false); try { if (sum) { G.sum = null; G.snow = { d: lleno(90), f: lleno(12), w: lleno(0), i: lleno(0) }; G.pistes.forEach(p => p.sec = p.sec.map(() => 60)); V.paint(); V.snow(true); } return M.draw(); }
+  finally { V.flat.value = verde; V.planos(true); if (sum) { G.sum = sum; G.snow = snow; G.pistes.forEach((p, i) => p.sec = sec[i]); V.paint(); V.snow(true); V.frame(0); } }
 };
 M.share = () => new Promise(k => M.nevado().toBlob(async b => {
   const f = new File([b], (S.G.name || 'summit-season').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-') + '.jpg', { type: 'image/jpeg' });
