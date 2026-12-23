@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Summit Season</title>
+<meta name="description" content="Build and run your own ski resort on the real terrain of the Pyrenees. Free 3D game in your browser, in English, Spanish, French and German.">
+<link rel="canonical" href="https://summitseason.github.io/">
+<meta property="og:type" content="website"><meta property="og:title" content="Summit Season"><meta property="og:description" content="Build and run your own ski resort on the real terrain of the Pyrenees. Free 3D game in your browser, in English, Spanish, French and German.">
+<meta property="og:url" content="https://summitseason.github.io/"><meta property="og:image" content="https://summitseason.github.io/img/portada.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#141a21"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<canvas id="c" aria-label="Montaña de la estación"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<header id="top" hidden>
+  <div id="who"><b id="rname"></b><span id="stars"></span></div>
+  <dl id="nums">
+    <div><dt data-i>Caja</dt><dd id="money"></dd></div>
+    <div><dt data-i>Hoy</dt><dd id="ppl"></dd></div>
+    <div><dt data-i>Fama</dt><dd id="rep"></dd></div>
+    <div id="wx"><dt id="wxn"></dt><dd id="wxt"></dd></div>
+  </dl>
+  <div id="time"><div><b id="clock"></b><span id="date"></span></div>
+    <div id="speed" role="group" aria-label="Velocidad"><button data-v="0" aria-label="Pausa"><i class="pa"></i></button><button data-v="1" aria-label="Normal">1×</button><button data-v="2" aria-label="Doble">2×</button><button data-v="5" aria-label="Muy rápido">5×</button></div></div>
+</header>
+<aside id="goal" hidden></aside>
+<div id="event" hidden></div>
+<section id="sheet" hidden></section>
+<div id="season" hidden><span></span><button data-s="works" data-i>Obras</button><button class="go" data-s="open" data-i>Abrir temporada</button></div>
+<nav id="dock" hidden></nav>
+<div id="hint" hidden></div>
+<div id="toasts" role="status"></div>
+<div id="tip" hidden></div>
+<div id="ski" hidden>
+  <div id="skin"><b id="kmh">0</b><span>km/h</span></div><div id="skit"></div>
+  <button id="kl" aria-label="Girar a la izquierda">‹</button><button id="kr" aria-label="Girar a la derecha">›</button><button id="kb" data-i>Frenar</button><button id="kx" data-i>Salir</button>
+</div>
+<main id="title">
+  <div><div id="langs" role="group" aria-label="Idioma"></div><h1>Summit Season</h1><p data-i>Elige montaña, tiende los remontes, dibuja las pistas y haz que quieran volver.</p>
+  <div id="load" data-i>Preparando la nieve…</div>
+  <div id="start" hidden><button id="cont" class="go" hidden></button>
+    <div id="maps" role="group" aria-label="Montaña"></div><p id="mapd"></p>
+    <div class="row"><button id="new"><b data-i>Empezar de cero</b><small data-i>Montaña vacía y 60.000 €</small></button><button id="sand"><b>Sandbox</b><small data-i>Todo gratis y sin límites</small></button><button id="ready"><b data-i>Estación construida</b><small data-i>Con sus pistas y remontes reales</small></button></div><p id="warn" hidden></p></div><p class="cred"><a href="credits.html">© OpenStreetMap, Copernicus, ESA</a></p></div>
+</main>
+<script src="lib/three.min.js"></script>
+<script src="lang.js"></script><script src="lang-en.js"></script><script src="lang-fr.js"></script><script src="lang-de.js"></script><script src="maps.js"></script><script src="sim.js"></script><script src="view.js"></script><script src="ui.js"></script>
+</body></html>
