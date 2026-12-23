@@ -893,6 +893,14 @@
 "Levantando la estructura": "Rohbau wächst",
 "Cerrando los muros": "Wände werden geschlossen",
 "Montando el tejado": "Dach wird gedeckt",
-"Rematando la obra": "Letzte Arbeiten"
+"Rematando la obra": "Letzte Arbeiten",
+"Buscar otra": "Andere suchen",
+"Estación, pueblo o país": "Skigebiet, Ort oder Land",
+"Escribe el nombre de tu estación: hay más de {0} en todo el mundo.": "Gib den Namen deines Skigebiets ein: Es gibt über {0} weltweit.",
+"No encontramos ninguna estación con ese nombre. Prueba con el pueblo más cercano.": "Kein Skigebiet mit diesem Namen gefunden. Versuche es mit dem nächsten Ort.",
+"Elige una estación": "Wähle ein Skigebiet",
+"Montaña creada con el relieve, los bosques, los remontes y las pistas reales de {0}.": "Ein Berg aus echtem Gelände, echten Wäldern, Liften und Pisten von {0}.",
+"Creando la montaña: {0} %": "Berg wird erstellt: {0} %",
+"No se ha podido traer esa montaña. Comprueba la conexión y vuelve a tocarla.": "Dieser Berg konnte nicht geladen werden. Prüfe die Verbindung und tippe ihn erneut an."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { de: ["Murmeltier", "Lärchenhang", "Die Schulter", "Nordrinne", "Sonnenseite", "Eisbach", "Panorama", "Firnfeld", "Wächte", "Fuchsweg", "Wolfspass", "Der Kamin", "Balkon", "Langer Grat", "Eichhörnchen", "Gletscher", "Schneehuhn", "Hermelin", "Große Querung", "Talabfahrt", "Hochwald", "Adler", "Klamm", "Die Mulde", "Geier", "Kalter Mond", "Birkenhang", "Steilhang", "Bummelweg", "Abendsonne"] });

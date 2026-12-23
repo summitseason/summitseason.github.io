@@ -893,6 +893,14 @@
 "Levantando la estructura": "Raising the frame",
 "Cerrando los muros": "Closing the walls",
 "Montando el tejado": "Fitting the roof",
-"Rematando la obra": "Finishing touches"
+"Rematando la obra": "Finishing touches",
+"Buscar otra": "Find another",
+"Estación, pueblo o país": "Resort, town or country",
+"Escribe el nombre de tu estación: hay más de {0} en todo el mundo.": "Type the name of your resort: there are more than {0} around the world.",
+"No encontramos ninguna estación con ese nombre. Prueba con el pueblo más cercano.": "We can’t find a resort with that name. Try the nearest town.",
+"Elige una estación": "Choose a resort",
+"Montaña creada con el relieve, los bosques, los remontes y las pistas reales de {0}.": "A mountain built from the real terrain, forests, lifts and runs of {0}.",
+"Creando la montaña: {0} %": "Building the mountain: {0}%",
+"No se ha podido traer esa montaña. Comprueba la conexión y vuelve a tocarla.": "We couldn’t load that mountain. Check your connection and tap it again."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { en: ["Marmot Way", "Old Larch", "The Shoulder", "North Gully", "Sunny Side", "Frozen Creek", "Lookout", "Snowfield", "The Cornice", "Fox Trail", "Wolf Pass", "The Chimney", "The Balcony", "Long Ridge", "Squirrel Run", "The Glacier", "Ptarmigan", "Stoat Alley", "Big Traverse", "Homeward", "High Pines", "Eagle", "The Gorge", "Shovel Bowl", "Vulture", "Cold Moon", "Silver Birch", "Thunder Drop", "Easy Street", "Last Light"] });

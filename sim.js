@@ -44,8 +44,8 @@ function noise(x, z) {
 }
 const fbm = (x, z) => noise(x, z) * .55 + noise(x * 2.1 + 7, z * 2.1) * .3 + noise(x * 4.3, z * 4.3 + 3) * .15;
 // Los mapas llegan en metros reales; una unidad del juego son MAP.sc metros, también en vertical.
-const bytes = b => typeof Buffer != 'undefined' ? new Uint8Array(Buffer.from(b, 'base64')) : Uint8Array.from(atob(b), c => c.charCodeAt(0));
-const words = b => { const u = bytes(b); return new Uint16Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.length)); };
+const bytes = b => b.buffer ? b : typeof Buffer != 'undefined' ? new Uint8Array(Buffer.from(b, 'base64')) : Uint8Array.from(atob(b), c => c.charCodeAt(0));
+const words = b => { if (b.buffer) return b; const u = bytes(b); return new Uint16Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.length)); };
 const MAPS = root.MAPS || (typeof require != 'undefined' && require('./maps.js')), FM = new Float32Array((FN + 1) ** 2); let MAP;
 const RD = new Float32Array((N + 1) ** 2), RD0 = new Float32Array((N + 1) ** 2); // distancia a la carretera
 S.roadD = (x, z) => RD[clamp(Math.round(z - Z0), 0, N) * (N + 1) + clamp(Math.round(x + HALF), 0, N)];

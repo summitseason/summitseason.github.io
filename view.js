@@ -688,7 +688,9 @@ V.snow = now => { // lleva la nieve de cada altura a la textura que usan suelo, 
 let decor, shown; const imgs = {};
 const photo = f => imgs[f] || (imgs[f] = new Promise((ok, no) => new T.TextureLoader().load('img/' + f + (f.endsWith('-suelo') ? '.png' : '.jpg'), t => { t.flipY = false; t.anisotropy = f.endsWith('-suelo') ? 1 : small ? 4 : 8; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; ok(t); }, undefined, e => { delete imgs[f]; no(e); })));
 const datos = {}, ficha = id => S.MAPS[id].hm ? Promise.resolve() : datos[id] || (datos[id] = new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'maps/' + id + '.js'; e.onload = ok; e.onerror = () => { delete datos[id]; e.remove(); no(); }; document.head.append(e); }));
-V.load = id => Promise.all([ficha(id), photo(id), photo(id + '-lejos'), photo(id + '-suelo'), photo(id + '-lejos-suelo')]).then(t => { V.sat = V.sat || {}; V.sat[id] = t.slice(1); });
+const generada = (id, avisa) => MUNDO.trae(id, avisa).then(m => { // montaña creada en el navegador: sus texturas no son archivos
+  V.sat = V.sat || {}; for (const t of V.sat[id] || []) t.dispose(); V.sat[id] = m.tex.map(([d, n], i) => { const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.magFilter = T.LinearFilter; t.minFilter = i < 2 ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = i < 2; t.anisotropy = i < 2 ? small ? 4 : 8 : 1; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; return t; }); shown = null; });
+V.load = (id, avisa) => window.MUNDO?.es(id) ? generada(id, avisa) : Promise.all([ficha(id), photo(id), photo(id + '-lejos'), photo(id + '-suelo'), photo(id + '-lejos-suelo')]).then(t => { V.sat = V.sat || {}; V.sat[id] = t.slice(1); });
 // Malla por trozos que comparten vértices, para no dibujar lo que queda fuera de cámara
 function surface(n, cell, x0, z0, f, parts, lods = [1]) {
   const w = n + 1, p = new Float32Array(w * w * 3); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * w + i; p[k * 3] = i * cell + x0; p[k * 3 + 1] = f(i, j, k); p[k * 3 + 2] = j * cell + z0; }

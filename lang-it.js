@@ -893,6 +893,14 @@
 "Levantando la estructura": "Montaggio della struttura",
 "Cerrando los muros": "Chiusura dei muri",
 "Montando el tejado": "Posa del tetto",
-"Rematando la obra": "Ultime finiture"
+"Rematando la obra": "Ultime finiture",
+"Buscar otra": "Cercane un’altra",
+"Estación, pueblo o país": "Stazione, paese o nazione",
+"Escribe el nombre de tu estación: hay más de {0} en todo el mundo.": "Scrivi il nome della tua stazione: ce ne sono più di {0} in tutto il mondo.",
+"No encontramos ninguna estación con ese nombre. Prueba con el pueblo más cercano.": "Nessuna stazione con questo nome. Prova con il paese più vicino.",
+"Elige una estación": "Scegli una stazione",
+"Montaña creada con el relieve, los bosques, los remontes y las pistas reales de {0}.": "Una montagna creata con il rilievo, i boschi, gli impianti e le piste reali di {0}.",
+"Creando la montaña: {0} %": "Creazione della montagna: {0}%",
+"No se ha podido traer esa montaña. Comprueba la conexión y vuelve a tocarla.": "Impossibile caricare quella montagna. Controlla la connessione e toccala di nuovo."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { it: ["La Marmotta", "I Larici", "La Spalla", "Canalone Nord", "Il Solatio", "Rio Gelato", "Belvedere", "Il Nevaio", "La Cornice", "La Volpe", "Passo del Lupo", "Il Camino", "Il Balcone", "Cresta Lunga", "Lo Scoiattolo", "Il Ghiacciaio", "La Pernice", "L’Ermellino", "Gran Traverso", "Il Rientro", "I Pini Alti", "L’Aquila", "La Gola", "La Conca", "L’Avvoltoio", "Luna Fredda", "Le Betulle", "Il Muro", "La Passeggiata", "Ultimo Sole"] });

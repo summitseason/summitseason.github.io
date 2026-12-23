@@ -893,6 +893,14 @@
 "Levantando la estructura": "Montage de la structure",
 "Cerrando los muros": "Montage des murs",
 "Montando el tejado": "Pose du toit",
-"Rematando la obra": "Finitions"
+"Rematando la obra": "Finitions",
+"Buscar otra": "Chercher ailleurs",
+"Estación, pueblo o país": "Station, village ou pays",
+"Escribe el nombre de tu estación: hay más de {0} en todo el mundo.": "Tapez le nom de votre station : il y en a plus de {0} dans le monde.",
+"No encontramos ninguna estación con ese nombre. Prueba con el pueblo más cercano.": "Aucune station à ce nom. Essayez le village le plus proche.",
+"Elige una estación": "Choisissez une station",
+"Montaña creada con el relieve, los bosques, los remontes y las pistas reales de {0}.": "Une montagne créée à partir du relief, des forêts, des remontées et des pistes réels de {0}.",
+"Creando la montaña: {0} %": "Création de la montagne : {0} %",
+"No se ha podido traer esa montaña. Comprueba la conexión y vuelve a tocarla.": "Impossible de charger cette montagne. Vérifiez votre connexion et touchez-la à nouveau."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { fr: ["La Marmotte", "Les Mélèzes", "L’Épaule", "Couloir Nord", "L’Adret", "Ruisseau Gelé", "Le Belvédère", "Les Névés", "La Corniche", "Le Renard", "Pas du Loup", "La Cheminée", "Le Balcon", "Longue Crête", "L’Écureuil", "Le Glacier", "Le Lagopède", "L’Hermine", "Grande Traverse", "Le Retour", "Les Hauts Pins", "L’Aigle", "Les Gorges", "La Combe", "Le Vautour", "Lune Froide", "Les Bouleaux", "Le Mur", "La Promenade", "Dernier Soleil"] });

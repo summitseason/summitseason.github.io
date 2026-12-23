@@ -893,6 +893,14 @@
 "Levantando la estructura": "Erguendo a estrutura",
 "Cerrando los muros": "Fechando as paredes",
 "Montando el tejado": "Montando o telhado",
-"Rematando la obra": "Últimos acabamentos"
+"Rematando la obra": "Últimos acabamentos",
+"Buscar otra": "Procurar outra",
+"Estación, pueblo o país": "Estação, vila ou país",
+"Escribe el nombre de tu estación: hay más de {0} en todo el mundo.": "Escreva o nome da sua estação: há mais de {0} no mundo todo.",
+"No encontramos ninguna estación con ese nombre. Prueba con el pueblo más cercano.": "Não encontramos nenhuma estação com esse nome. Tente a vila mais próxima.",
+"Elige una estación": "Escolha uma estação",
+"Montaña creada con el relieve, los bosques, los remontes y las pistas reales de {0}.": "Uma montanha criada com o relevo, as florestas, os meios mecânicos e as pistas reais de {0}.",
+"Creando la montaña: {0} %": "Criando a montanha: {0}%",
+"No se ha podido traer esa montaña. Comprueba la conexión y vuelve a tocarla.": "Não foi possível carregar essa montanha. Verifique a conexão e toque nela de novo."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { pt: ["A Marmota", "Os Lariços", "O Ombro", "Canaleta Norte", "Lado do Sol", "Riacho Gelado", "O Mirante", "O Nevado", "A Cornija", "A Raposa", "Passo do Lobo", "A Chaminé", "A Varanda", "Crista Longa", "O Esquilo", "A Geleira", "A Perdiz", "O Arminho", "Grande Travessia", "A Volta", "Pinheiros Altos", "A Águia", "O Desfiladeiro", "A Concha", "O Abutre", "Lua Fria", "As Bétulas", "O Paredão", "O Passeio", "Último Sol"] });
