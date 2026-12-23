@@ -192,4 +192,9 @@ dt{font-size:12.500px}
 
 .veras{display:block;height:150px;border-radius:12px;margin-top:10px;background:#b9cfe2 center/cover}
 
+/* personal */
+.casa { border-top: 1px solid rgba(255,255,255,.12); padding: 4px 0 6px; }
+.casa .line { border: 0; }
+.casa .step { border: 0; padding-top: 0; }
+
 .cred{display:flex;flex-wrap:wrap;gap:0 18px}.cred a{color:#d3d9df;text-underline-offset:3px;display:inline-block;padding:6px 0}

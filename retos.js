@@ -10,9 +10,9 @@ const aforo = () => G.lifts.reduce((a, l) => a + (l.ob ? 0 : S.rateDe(l, S.dist(
 
 /* ---------- Prestigio: una sola barra que nunca baja ---------- */
 // Cada paso deja elegir una de las dos siguientes novedades; la otra sigue disponible en el paso siguiente.
-T.COLA = ['alquiler', 'ancla', 'biplaza', 'canon', 'escuela', 'telesilla', 'socorro', 'acceso', 'cuatro', 'restaurante', 'terraza', 'rapido', 'hotel', 'cabina', 'burbuja', 'spa', 'telemix', 'teleferico', 'tricable'];
-T.INI = ['telecuerda', 'cinta', 'telesqui', 'cafe', 'aseos', 'parking'];
-T.PASOS = [12, 30, 52, 80, 114, 152, 196, 246, 302, 366, 438, 518, 606, 702, 806, 918, 1038, 1166, 1302];
+T.COLA = ['alquiler', 'ancla', 'biplaza', 'canon', 'escuela', 'telesilla', 'acceso', 'cuatro', 'restaurante', 'terraza', 'rapido', 'hotel', 'cabina', 'burbuja', 'spa', 'telemix', 'teleferico', 'tricable'];
+T.INI = ['telecuerda', 'cinta', 'telesqui', 'cafe', 'aseos', 'parking', 'garaje', 'socorro', 'taller'];
+T.PASOS = [12, 30, 52, 80, 114, 152, 196, 246, 302, 366, 438, 518, 606, 702, 806, 918, 1038, 1166];
 T.ESTRELLA = { 3: 2, 7: 3, 12: 4, 17: 5 }; // al completar ese paso se gana la estrella
 S.libre = t => !!(G.sand || G.lib.includes(t));
 T.oferta = () => G.sand ? [] : T.COLA.filter(t => !G.lib.includes(t)).slice(0, 2);
@@ -29,7 +29,7 @@ S.consejo = t => {
 // s: 0 de unos días, 1 de temporada, 2 proyecto. ini() devuelve el objetivo o nada si ahora no tiene sentido.
 // v(o) avance, n meta, r premio, p prestigio, va(o) proyecto ya encargado (paga un anticipo).
 const dia = (t, d, ini, v, x = {}) => ({ s: 0, t, d, ini, v, p: 7, ...x }), tem = (t, d, ini, v, x = {}) => ({ s: 1, t, d, ini, v, p: 28, ...x }), pro = (t, d, ini, v, x = {}) => ({ s: 2, t, d, ini, v, p: 24, ...x });
-const eur = n => (Math.round(n)).toLocaleString(h.loc(), { useGrouping: 'always' }) + ' €', nv = () => red(clamp(Math.abs(media('inc', 4)) * .45, 1200, 15000), 100), edi = (k, t, d, c = () => 1, a = b => 1) => pro(t, d, () => libre(k) && !G.blds.some(b => b.t == k && a(b)) && c() && { n: 1, r: eu(B[k].cost * .3) }, () => +G.blds.some(b => b.t == k && !b.ob && a(b)), { va: () => G.blds.some(b => b.t == k && b.ob && a(b)), go: 'build' });
+const cob = () => Math.round(Math.min(S.PER.total('garaje'), S.PER.total('socorro')) * 100), eur = n => (Math.round(n)).toLocaleString(h.loc(), { useGrouping: 'always' }) + ' €', nv = () => red(clamp(Math.abs(media('inc', 4)) * .45, 1200, 15000), 100), edi = (k, t, d, c = () => 1, a = b => 1) => pro(t, d, () => libre(k) && !G.blds.some(b => b.t == k && a(b)) && c() && { n: 1, r: eu(B[k].cost * .3) }, () => +G.blds.some(b => b.t == k && !b.ob && a(b)), { va: () => G.blds.some(b => b.t == k && b.ob && a(b)), go: 'build' });
 const nivel = l => S.mjn(l, 'vel') + S.mjn(l, 'com') + S.mjn(l, 'fia');
 const K = T.K = {
   // Primeros pasos: van en orden
@@ -38,7 +38,7 @@ const K = T.K = {
   t3: dia(() => tx('Abre la temporada'), () => tx('Cuando lo tengas listo, pulsa «Abrir temporada». El primer invierno es corto, hasta febrero.'), 0, () => +!G.sum, { tut: 1, r: 1500 }),
   t4: dia(() => tx('Que nadie pase hambre'), () => tx('Construye una cafetería y unos aseos cerca de la taquilla.'), 0, () => +G.blds.some(b => b.t == 'cafe') + +G.blds.some(b => b.t == 'aseos'), { tut: 1, n: 2, r: 2500, go: 'build' }),
   t5: dia(() => tx('Baja tú'), () => tx('Toca una pista y pulsa «Esquiarla». Llega hasta abajo.'), 0, () => +(G.skied > 0), { tut: 1, r: 1500 }),
-  t6: dia(() => tx('Seguridad ante todo'), () => tx('Contrata un socorrista y un mecánico.'), 0, () => +(G.staff.soc > 0) + +(G.staff.mec > 0), { tut: 1, n: 2, r: 2000, go: 'staff' }),
+  t6: dia(() => tx('Seguridad ante todo'), () => tx('Construye un puesto de socorro y un taller de mantenimiento.'), 0, () => +(G.staff.soc > 0) + +(G.staff.mec > 0), { tut: 1, n: 2, r: 5000, go: 'staff' }),
   // De unos días
   gente: dia(o => tx`Un día de ${o.n} visitantes`, () => tx('Mejora el precio, la fama o la publicidad, y que haya sitio para aparcar.'), () => { const m = Math.max(media('v', 6), 20); return hist(2).length && m * 1.15 < S.capacity() && { n: red(m * 1.15 + 3, 5) }; }, () => G.today | 0),
   feliz: dia(o => tx`Que se vayan contentos: ${o.n} de satisfacción`, () => tx('Se mide al cerrar el día. En Opiniones verás de qué se quejan.'), () => { const m = media('sat'); return m && m < 80 && { n: Math.round(clamp(m + 4, 45, 84)) }; }, o => o.x || 0, { fin: (o, r) => { o.x = Math.max(o.x || 0, r.v > 15 ? r.sat || 0 : 0); } }),
@@ -63,6 +63,7 @@ const K = T.K = {
   arriba: pro(o => tx`Llega a los ${o.n.toLocaleString(h.loc(), { useGrouping: 'always' })} m`, () => tx('Más arriba hay mejor nieve y aguanta más. Enlaza un remonte con otro.'), () => { const m = techo(), M = S.metres(S.hi); return m && M - m > 150 && { n: Math.floor((m + Math.min(200, (M - m) * .5)) / 10) * 10, a: Math.round(m - 150), r: 16000 }; }, () => techo(), { va: o => G.lifts.some(l => l.ob?.k == 'nueva' && S.metres(S.height(l.bx, l.bz)) >= o.n), w: 2, go: 'lift' }),
   sitio: pro(() => tx('Sitio para todos'), () => tx('Hay gente que se da la vuelta porque no encuentra aparcamiento. Amplíalo o abre otro acceso.'), () => (G.turn || 0) > 10 && { n: S.capacity() + Math.min(180, red(G.turn, 20)), a: S.capacity() - 40, r: 5000 }, () => S.capacity(), { va: () => enc('parking') || enc('acceso') || enc('hotel'), w: 4, go: 'build' }),
   ancha: pro(o => tx`Da aire a ${o.w}`, () => tx('Es la pista con más bajadas. Ensánchala o abre una alternativa desde el mismo remonte.'), () => { const p = abiertas().filter(p => !p.wide && !p.prox && (p.last | 0) / p.len > 1.1).sort((a, b) => b.last / b.len - a.last / a.len)[0]; return p && { n: 1, id: p.id, w: p.name, q: G.pistes.length, r: eu(clamp(p.len * 12, 3000, 15000)) }; }, o => +(!!G.pistes.find(p => p.id == o.id && p.wide && !p.ob) || G.pistes.filter(p => !p.ob).length > o.q), { va: () => G.pistes.some(p => p.ob || p.prox), x: o => !G.pistes.some(p => p.id == o.id), w: 2, go: 'piste' }),
+  atendida: pro(() => tx('Una estación bien atendida'), () => tx('Que los pisapistas y los socorristas lleguen a casi todas las pistas. Pon otro edificio o amplía los que tienes.'), () => { const c = cob(); return abiertas().length > 2 && c < 80 && { n: 90, a: Math.max(0, c - 10), r: 7000 }; }, cob, { va: () => ['garaje', 'socorro'].some(t => G.blds.some(b => b.t == t && b.ob)), w: 3, go: 'staff' }),
   escuela: edi('escuela', () => tx('Una escuela para los que empiezan'), () => tx(B.escuela.d), () => G.stars > 1),
   vistas: edi('restaurante', () => tx('Comer con vistas'), () => tx('Abre un restaurante en lo alto, junto a la salida de un remonte.'), () => 1, b => S.alti(b.x, b.z) > 44),
   hotel: edi('hotel', () => tx('Noches en la nieve'), () => tx('Construye un hotel. Es obra de verano.')),
@@ -96,6 +97,7 @@ T.cierre = r => { // al acabar el día
 T.temporada = () => { G.ant = { v: G.vt | 0, net: G.nt | 0 }; const o = G.ret.s[1]; if (o) { const f = T.avance(o).f; if (f > .5) paga(eu(o.r * f * .7), o, 'parcial', Math.round(K[o.k].p * f * .5)); } G.ret.s[1] = null; if (G.ret.s[0] && !K[G.ret.s[0].k].tut) G.ret.s[0] = null; G.vt = 0; G.nt = 0; };
 T.start = g => { G = g; R = S.R; if (!g.lib) { const viejo = g.lifts.length || g.visitors || g.ready; // partidas anteriores: conserva todo lo que ya tenía desbloqueado
     g.lib = viejo ? [...new Set([...T.INI, ...Object.keys(L).filter(t => L[t].star <= g.stars), ...Object.keys(B).filter(t => B[t].star <= g.stars)])] : [...T.INI]; g.paso = viejo ? T.COLA.filter(t => g.lib.includes(t)).length : 0; g.pres = T.PASOS[g.paso - 1] || 0; g.elige = 0; }
+  if (!g.sand && !g.lib.includes('garaje')) { if (g.lib.includes('socorro') && T.COLA.some(t => !g.lib.includes(t))) g.elige = (g.elige | 0) + 1; for (const t of T.INI) if (!g.lib.includes(t)) g.lib.push(t); } // el puesto de socorro ya no gasta una novedad: se devuelve
   if (!g.ret) g.ret = { s: [null, null, null], vis: [], hechos: g.visitors ? [...TUT] : [], n: 0, pausa: [0, 0, 0] }; g.alm = g.alm || []; };
 return T; };
 })(typeof window != 'undefined' ? window : globalThis);
