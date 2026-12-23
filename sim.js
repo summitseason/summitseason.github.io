@@ -215,7 +215,7 @@ S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
   S.setMap(g.map); G = S.G = g; old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; T.start(G); PER.start(G, R);
   S.rebuild(); PER.alta();
-  S.crece(); const back = G.present | 0; G.present = 0;
+  S.crece(); VIA.arregla(); const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
     const slots = S.lots().flatMap(p => Array.from({ length: S.plazas(p) }, (_, i) => [p, i])); let car = null;
     for (let i = 0; i < back; i++) { if (i % 3 == 0) { const q = slots.shift(); car = null; if (q) { const p = S.slot(...q); car = { lot: q[0], i: q[1], n: Math.min(3, back - i), back: 0, path: lane(p[0], p[1], q[0]), s: 0, st: 'park', x: p[0], z: p[1], dir: p[2] + Math.PI, end: p[2], col: i % 8 }; R.cars.push(car); } } spawn(true, null, car); }
@@ -466,7 +466,7 @@ S.makePts = raw => { // suaviza un trazo a mano y lo reparte en puntos cada 2 un
   }
   return out.map(a => [+a[0].toFixed(2), +a[1].toFixed(2)]);
 };
-S.pisteInfo = pts => {
+S.pisteInfo = (pts, via) => { // via: lo que dice VIA.pista de las carreteras que cruza
   const n = pts.length, h = pts.map(p => height(p[0], p[1])), g = [];
   let low = h[0], rise = 0;
   for (let i = 1; i < n; i++) { low = Math.min(low, h[i]); rise = Math.max(rise, h[i] - low); }
@@ -474,20 +474,20 @@ S.pisteInfo = pts => {
   g.sort((a, b) => a - b);
   const s = g.length ? g[Math.floor(g.length * .8)] : 0, max = g.length ? g[g.length - 1] : 0, len = (n - 1) * 2;
   const diff = s < .28 ? 0 : s < .43 ? 1 : s < .6 ? 2 : 3;
-  return { len, max, drop: h[0] - h[n - 1], rise, s, diff, cost: Math.round(len / ESC * 55 / 10) * 10 };
+  return { len, max, drop: h[0] - h[n - 1], rise, s, diff, cost: Math.round(len / ESC * 55 / 10) * 10 + (via ? via.cost : 0), tun: via ? via.n : 0 };
 };
 const inside = (x, z) => S.dentro(x, z) > 14;
 S.left = () => G.sum ? SUMMER - Math.floor(G.sum.w) : 0;
 const late = (w, o) => w && !S.cabe(w, o) && tx`Son ${w} semanas de obra y no acabaría antes de la temporada`;
 S.checkPiste = pts => {
   if (pts.length < 9) return tx('Sigue arrastrando cuesta abajo');
-  const i = S.pisteInfo(pts);
+  const v = VIA.pista(pts), i = S.pisteInfo(pts, v);
   if (pts.some(p => !inside(p[0], p[1]))) return tx('Se sale de la montaña');
   if (i.drop < 4) return tx('Empieza arriba y dibuja cuesta abajo');
   if (i.rise > 6) return tx('Hay un tramo que sube demasiado');
   if (i.max > .95) return tx('Hay un cortado: nadie podría bajar por ahí');
   for (const [x, z, r] of obras()) if (pts.some(p => dist(p[0], p[1], x, z) < r + 1.4)) return tx('Choca con un edificio');
-  if (Math.min(...pts.map(p => S.roadD(p[0], p[1]))) < 2.3 || pts.some(p => [CALLE, ATRAS].some(c => p[0] > c.a && p[0] < c.b && Math.abs(p[1] - c.at(p[0])) < 2))) return tx('Una pista no puede cruzar la carretera');
+  if (v.err) return v.err; if (pts.some(p => [CALLE, ATRAS].some(c => p[0] > c.a && p[0] < c.b && Math.abs(p[1] - c.at(p[0])) < 2))) return tx('Una pista no puede cruzar la carretera');
   for (const l of G.lifts) for (const [x, z] of [[l.ax, l.az], [l.bx, l.bz]]) if (pts.some((p, k) => k > 4 && k < pts.length - 5 && dist(p[0], p[1], x, z) < 2)) return tx('Pasa por encima de la estación de un remonte');
   if (G.money < i.cost) return tx('No te llega el dinero');
 };
@@ -589,9 +589,10 @@ S.liftPath = l => {
 const LIN = new Map(), trazo = S.trazo = (t, q) => { const k = [t, q.ax, q.az, q.bx, q.bz].map(v => v.toFixed ? v.toFixed(1) : v).join(); if (!LIN.has(k)) { if (LIN.size > 400) LIN.clear(); LIN.set(k, S.liftPath({ t, ax: q.ax, az: q.az, bx: q.bx, bz: q.bz })); } return LIN.get(k); }, sostiene = (t, q) => trazo(t, q).ok; // ¿hay un trazado de torres creíble?
 
 /* ---------- Red: qué conecta con qué ---------- */
+if (!root.CARRETERAS) require('./carreteras.js'); const VIA = S.VIA = root.CARRETERAS(S, { tx, dist, segDist, height, HM, RD, N, HALF, Z0, Z1, smooth, clamp, ROAD, LIFTS, BLDS, even, slope, grad, obras: () => obras(), HUB, CALLE, ATRAS });
 S.rebuild = () => {
   HM.set(HM0); RD.set(RD0); for (const b of G.blds) if (b.t != 'canon') level(b.x, b.z, (BLDS[b.t]?.r || 1.6));
-  for (const b of G.blds) if (b.road) carve(b.road, roadH(b.road), 3.4, 2.2);
+  VIA.explana(); // carreteras, con sus túneles bajo las pistas
   for (const l of G.lifts) { const r = { suelo: 1.3, vaiven: 2.6 }[LIFTS[l.t].cls] || 1.9; if (l.t != 'telecuerda' && l.t != 'cinta') { const L = dist(l.ax, l.az, l.bx, l.bz) || 1, y = height(l.ax, l.az), k = r + .3; level(l.ax - (l.bx - l.ax) / L * k, l.az - (l.bz - l.az) / L * k, r * .8, y); level(l.ax, l.az, r, y); level(l.bx, l.bz, r); const E = HUECO[l.t] || 0, y2 = height(l.bx, l.bz), ux = (l.bx - l.ax) / L, uz = (l.bz - l.az) / L; for (let s = 1; s < Math.min(E + .8, L * .3); s++) { level(l.ax + ux * s, l.az + uz * s, 1.5, y); level(l.bx - ux * s, l.bz - uz * s, 1.5, y2); } } }
   for (const p of G.pistes) if (!p.len) Object.assign(p, S.pisteInfo(p.pts));
   const near = (p, x, z, r) => { let b = -1, m = r; p.pts.forEach((q, i) => { const d = dist(q[0], q[1], x, z); if (d < m) { m = d; b = i; } }); return b; };
@@ -634,7 +635,7 @@ S.exits = p => { const e = p.pts[p.pts.length - 1]; return dist(e[0], e[1], HUB.
 const obra = (w, inv, o) => w && !libre() ? { k: 'nueva', w, W: w, ...(inv ? { inv } : {}), ...(inv || G.sum && S.cabe(w, o) ? {} : { plan: 1 }) } : null; // lo que no da tiempo a acabar antes del invierno, y lo grande si ya es invierno, queda encargado; lo pequeño se hace también con nieve
 function built(kind, o, cost) { G[kind].push(o); pay(-cost, 'obras'); o.cost = cost; o.day = G.day; if (!R.quiet || kind == 'blds') S.rebuild(); S.on('built', { kind, o }); return o; }
 S.addPiste = (pts) => {
-  const i = S.pisteInfo(pts), used = G.pistes.map(p => p.name);
+  const i = S.pisteInfo(pts, VIA.pista(pts)), used = G.pistes.map(p => p.name);
   return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...i, ...snowFor(pts), q: 90, ob: obra(2, 0, { pts }) }, i.cost);
 };
 S.addLift = (t, i) => { const alm = i.alm ? G.alm.splice(G.alm.findIndex(a => a.t == t), 1)[0] : null; return built('lifts', { id: G.nid++, t, ...(alm ? { alm } : {}), ...(alm?.mj ? { mj: { ...alm.mj } } : {}), ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w, LIFTS[t].inv, i), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost); };
@@ -649,7 +650,7 @@ S.remove = (kind, o, full) => {
 
 S.vende = i => { const a = G.alm.splice(i, 1)[0]; if (a) pay(Math.round(a.v * .4), 'obras'); S.on('work'); }; // vender un remonte guardado
 const sin = (k, o, f) => { const l = G[k]; G[k] = l.filter(q => q != o); const e = f(); G[k] = l; return e; };
-S.retrazaCost = (p, pts) => { const n = S.pisteInfo(pts), g = p.gun ? Math.max(0, n.len - p.len) * 21 : 0; return Math.round((Math.max(n.cost * .35, n.cost - S.pisteInfo(p.pts).cost * .65) + g) / 10) * 10; };
+S.retrazaCost = (p, pts) => { const n = S.pisteInfo(pts, VIA.pista(pts)), g = p.gun ? Math.max(0, n.len - p.len) * 21 : 0; return Math.round((Math.max(n.cost * .35, n.cost - S.pisteInfo(p.pts).cost * .65) + g) / 10) * 10; };
 S.checkRetraza = (p, pts) => { if (!S.abierto()) return tx('Esta obra solo se puede hacer en verano'); const m = G.money, c = S.retrazaCost(p, pts); if (m < c) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('pistes', p, () => S.checkPiste(pts)); G.money = m; return e || late(2, p) || undefined; };
 S.retraza = (p, pts) => { const c = S.retrazaCost(p, pts); pay(-c, 'obras'); Object.assign(p, { pts, ...S.pisteInfo(pts), ...snowFor(pts), cost: (p.cost || 0) + Math.round(c * .5), ob: libre() ? null : { k: 'retraza', w: 2, W: 2, t: 'Nuevo trazado' } }); delete G.best[p.id]; S.rebuild(); S.on('work'); }; // conserva nombre, cañones y ancho
 S.mueveCost = b => b.her ? 0 : Math.round(BLDS[b.t].cost * .35 / 100) * 100;
@@ -660,30 +661,6 @@ S.mueve = (b, x, z, a) => { pay(-S.mueveCost(b), 'obras'); const w = Math.ceil((
 S.useful = b => !b.ob && G.lifts.some(l => !off(l) && dist(l.ax, l.az, b.x, b.z) < 46 * ESC && (R.lift[l.id]?.out.length || R.lift[l.id]?.links.length)); // solo viene gente si hay un remonte al lado
 S.booth = b => { const s = Math.sin(b.a || 0), k = Math.cos(b.a || 0); return [b.x + 3.1 * s, b.z + 3.1 * k]; };
 const ruta = b => { if (b.id && b._r && b._r[0] == b.road) return b._r[1]; let r = b.road; if (b.main) { let j = 0, m = 1e9; ROAD.forEach((q, i) => { const d = dist(q[0], q[1], r[0][0], r[0][1]); if (d < m) { m = d; j = i; } }); r = [...ROAD.slice(0, j), ...r]; } if (b.id) Object.defineProperty(b, '_r', { value: [b.road, r], enumerable: false, configurable: true, writable: true }); return r; };
-function roadH(p) { let h = p.map(q => height(q[0], q[1])); const a = h[0], z = h[h.length - 1]; for (let k = 0; k < 40; k++) h = h.map((v, i) => i == 0 ? a : i >= h.length - 1 ? z : (h[i - 1] + v * 2 + h[i + 1]) / 4); return h; }
-S.planAcc = (x, z) => { // busca por dónde llegaría la carretera: sin grandes cuestas, sin cortar pistas y rodeando los edificios
-  const T = BLDS.acceso, [gx, gz] = grad(x, z), a = Math.hypot(gx, gz) > .02 ? Math.atan2(gx, gz) : 0; // el aparcamiento se pone a lo largo de la ladera, con la taquilla cuesta arriba
-  const r = { x, z, a, err: S.checkBld('acceso', x, z) }; if (r.err) return r;
-  const K = 4, W = HALF * 2 / K, w1 = W + 1, n = w1 * w1, D = new Float32Array(n).fill(1e9), P = new Int32Array(n).fill(-1), done = new Uint8Array(n), no = new Uint8Array(n), goal = new Uint8Array(n), hs = new Float32Array(n), X = k => k % w1 * K - HALF, Z = k => Math.floor(k / w1) * K + Z0, id = (u, v) => clamp(Math.round((v - Z0) / K), 0, W) * w1 + clamp(Math.round((u + HALF) / K), 0, W);
-  for (let k = 0; k < n; k++) hs[k] = height(X(k), Z(k));
-  const ban = (u, v, R, t) => { const c = Math.ceil(R / K); for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) { const k = id(u + i * K, v + j * K); if (dist(X(k), Z(k), u, v) < R) no[k] = Math.max(no[k], t); } };
-  for (const p of G.pistes) for (const q of p.pts) ban(q[0], q[1], 3.4, 1); for (const [u, v, R] of obras()) ban(u, v, R + 2.4, 2); for (const l of G.lifts) { ban(l.ax, l.az, 3.4, 2); ban(l.bx, l.bz, 3.4, 2); }
-  for (const c of [CALLE, ATRAS]) for (let u = c.a; u < c.b; u += 3) ban(u, c.at(u), 3, 2); ban(HUB.x, HUB.z, 9, 2);
-  ROAD.forEach((q, i) => { if (q[1] > 118) goal[id(...q)] = 1; }); const ot = G.blds.filter(b => b.road); for (const b of ot) b.road.forEach((q, i) => { if (i < b.road.length - 5) { goal[id(...q)] = 1; } });
-  const kx = Math.cos(a), kz = -Math.sin(a), heap = [], push = (d, k) => { let i = heap.push([d, k]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= d) break; heap[i] = heap[p]; heap[p] = [d, k]; i = p; } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { let i = 0; for (; ;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= l[0]) break; heap[i] = heap[c]; i = c; } heap[i] = l; } return t; };
-  const ini = [1, -1].map(s => { const k = id(x + kx * 8.5 * s, z + kz * 8.5 * s); D[k] = 0; push(0, k); return [k, s]; }), J = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if ((i || j) && !(Math.abs(i) == 2 && j % 2 == 0) && !(Math.abs(j) == 2 && i % 2 == 0)) J.push([i, j, Math.hypot(i, j) * K]);
-  let e = -1; while (heap.length) {
-    const [d, k] = pop(); if (done[k]) continue; done[k] = 1; const i = k % w1, j = Math.floor(k / w1); if (goal[k] || i == 0 || i == W || j == W) { e = k; break; }
-    for (const [u, v, l] of J) { const p = i + u, q = j + v; if (p < 0 || p > W || q < 0 || q > W) continue; const m = q * w1 + p; if (done[m] || no[m] == 2 || no[m] == 1 && !R.quiet) continue; const g = Math.abs(hs[k] - hs[m]) / l; if (g > .3) continue; const c = d + l * (1 + (g / .1) ** 2 + (g > .15 ? 8 : 0) + Math.max(0, slope(X(m), Z(m)) - .5) * 5 + no[m] * 12) + (p == 0 || p == W || q == W ? 90 : 0); if (c < D[m]) { D[m] = c; P[m] = k; push(c, m); } }
-  }
-  if (e < 0) { r.err = tx('No hay forma de llevar una carretera hasta aquí'); return r; }
-  let o = [], k = e; for (; k >= 0; k = P[k]) { o.push([X(k), Z(k)]); if (P[k] < 0) break; } const s = (ini.find(q => q[0] == k) || [0, 1])[1];
-  let pre = null; if (goal[e]) { let m = 1e9, b0, i0; for (const b of [null, ...ot]) (b ? b.road : ROAD).forEach((q, i, l) => { const d = dist(q[0], q[1], ...o[0]); if (d < m && !(b && i > l.length - 5)) { m = d; b0 = b; i0 = i; } }); o[0] = [...(b0 ? b0.road : ROAD)[i0]]; r.main = !b0 || b0.main; if (b0) pre = b0.road.slice(0, i0); }
-  o.push([x + kx * 5.2 * s, z + kz * 5.2 * s]); for (let k = 0; k < 3; k++) { const q = [o[0]]; for (let i = 0; i < o.length - 1; i++) { const A = o[i], B = o[i + 1]; q.push([A[0] * .75 + B[0] * .25, A[1] * .75 + B[1] * .25], [A[0] * .25 + B[0] * .75, A[1] * .25 + B[1] * .75]); } q.push(o[o.length - 1]); o = q; }
-  o = even(o, 3); const h = roadH(o); r.grade = 0; for (let i = 2; i < o.length; i++) r.grade = Math.max(r.grade, Math.abs(h[i] - h[i - 2]) / dist(...o[i], ...o[i - 2]));
-  r.len = o.length * 3; r.neu = o; r.road = [...(pre || []), ...o].map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]); r.main = !!r.main; r.cost = Math.round((T.cost + T.per * r.len) / 100) * 100;
-  if (r.grade > (R.quiet ? .27 : .2)) r.err = tx('La carretera tendría demasiada cuesta'); else if (G.money < r.cost) r.err = tx('No te llega el dinero'); return r;
-};
 S.near = (x, z) => G.lifts.filter(l => dist(l.ax, l.az, x, z) < 46 * ESC).length; // remontes a los que se llega andando
 const ACC = { cerler: [[-66, -198], [-256, -398]], masella: [[-334, -20], [-296, -44]], grandvalira: [[-425, -262], [-139.94, -301.94], [144.1, 124.1]] }; // Ampriu y Castanesa; La Molina; Pas de la Casa, Grau Roig y El Tarter
 
@@ -716,15 +693,12 @@ S.ready = (map, name) => { // remontes reales más representativos y pistas apro
     const pts = S.makePts(Array.from({ length: p.length / 2 }, (_, i) => esc(p[i * 2], p[i * 2 + 1]))); G.pistes.push({ id: G.nid++, name: n || tx('Enlace') + ' ' + ++nn, pts, ...S.pisteInfo(pts), diff, ...snowFor(pts), q: 90, ob: null, day: 0 }); }
   S.rebuild(); const inutil = G.lifts.filter(l => !R.lift[l.id].out.length && !R.lift[l.id].links.length); if (inutil.length) { G.lifts = G.lifts.filter(l => !inutil.includes(l)); S.rebuild(); }
   put('cafe', 11, 88, 0); put('aseos', 13, 94, 0); put('alquiler', -9, 90, 0); for (const [x, z] of [[-24, 91], [19, 91], [-35, 91], [30, 91], ...(map == 'cerler' ? [] : [[41, 91], [-46, 91]])]) put('parking', x, z, 0); put('escuela', -14, 90, 0);
-  const bases = ACC[map] || (() => { // sin accesos apuntados a mano: junto a los remontes bajos que quedan lejos del pueblo
-    const o = [], l = G.lifts.filter(l => dist(l.ax, l.az, HUB.x, HUB.z) > 130).map(l => [l.ax, l.az, S.near(l.ax, l.az) * 14 - alti(l.ax, l.az) * .5]).sort((a, b) => b[2] - a[2]); for (const q of l) if (o.length < 5 && !o.some(p => dist(...p, q[0], q[1]) < 150)) o.push([q[0], q[1]]); return o;
-  })(); let na = 0;
-  for (const [x, z] of bases) { if (na > 2) break; let hecho = 0; for (let r = 0; r < 34 && !hecho; r += 3) for (let k = 0; k < (r ? 16 : 1) && !hecho; k++) { const u = x + Math.cos(k * .3927) * r, v = z + Math.sin(k * .3927) * r; if (S.checkBld('acceso', u, v)) continue; const q = S.planAcc(u, v); if (!q.err) { S.addBld('acceso', +u.toFixed(2), +v.toFixed(2), q.a, q); hecho = 1; na++; } } }
+  let na = 0; for (const [x, z] of ACC[map] || VIA.bases()) { if (na > 2) break; const q = (ACC[map] || VIA.lejos(x, z)) && VIA.busca(x, z); if (q) { S.addBld('acceso', q.x, q.z, q.a, q); na++; } }
   const top = G.lifts.map(l => [l, height(l.bx, l.bz)]).sort((a, b) => b[1] - a[1])[1]; if (top) put('restaurante', top[0].bx + 4.5, top[0].bz, 0);
   for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 4)) { const e = p.pts[p.pts.length - 7]; put('canon', e[0] + 2.6, e[1], 0); }
   for (const k of ['lifts', 'pistes', 'blds']) for (const o of G[k]) o.cost = Math.round((o.cost || 0) * .3);
   for (const p of G.pistes) { p.sn = 45; p.sec = p.sec.map(() => 45); } g.money = 90000; g.fin = newFin(); g.price = S.fair(); for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 2)) p.gun = 1;
-  G.staff = { pisa: 9, soc: 3, mec: 6 }; G.per = 1; PER.reparte(); const caja = G.money; S.openSeason(); G.money = caja; G.fin = newFin(); G.lastFin = null; S.on = on; return g; // la estación hecha se enseña ya nevada y abierta, el primer día de la temporada
+  G.staff = { pisa: 9, soc: 3, mec: 6 }; G.per = 1; PER.reparte(); const caja = G.money; S.openSeason(); G.money = caja; G.fin = newFin(); G.lastFin = null; S.on = on; g.vias = 1; return g; // la estación hecha se enseña ya nevada y abierta, el primer día de la temporada
 };
 
 /* ---------- Demanda ---------- */
