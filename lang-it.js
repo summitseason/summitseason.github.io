@@ -132,7 +132,6 @@
 "¿Seguro? Se acaba el invierno": "Sicuro? L'inverno finisce",
 "¿Saltar a diciembre?": "Saltare a dicembre?",
 "Abrir temporada": "Apri la stagione",
-"Cargando…": "Caricamento…",
 "No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.": "Non è stato possibile caricare la montagna. Controlla la connessione e riprova.",
 "Cerrada": "Chiusa",
 "Mañana": "Domani",
@@ -141,7 +140,6 @@
 "Averiado": "Guasto",
 "Cerrado": "Chiuso",
 "Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.": "Il tuo browser non può mostrare grafica 3D (WebGL). Prova con un altro o attiva l'accelerazione grafica.",
-"No se ha podido cargar la montaña. Recarga la página para intentarlo otra vez.": "Non è stato possibile caricare la montagna. Ricarica la pagina per riprovare.",
 "En invierno solo se pueden poner los elementos pequeños. Las obras grandes se hacen de abril a noviembre.": "In inverno si possono mettere solo gli elementi piccoli. I grandi lavori si fanno da aprile a novembre.",
 "Tramo": "Tratto",
 "Nieve": "Neve",
@@ -591,6 +589,8 @@
 "Snowboard": "Snowboard",
 "Esquís": "Sci",
 "Desliza el pulgar a los lados para girar": "Fai scorrere il pollice di lato per curvare",
-"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Frecce o A e D per curvare, giù per frenare, C cambia visuale"
+"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Frecce o A e D per curvare, giù per frenare, C cambia visuale",
+"Privacidad y cookies": "Privacy e cookie",
+"Créditos": "Crediti"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { it: ["La Marmotta", "I Larici", "La Spalla", "Canalone Nord", "Il Solatio", "Rio Gelato", "Belvedere", "Il Nevaio", "La Cornice", "La Volpe", "Passo del Lupo", "Il Camino", "Il Balcone", "Cresta Lunga", "Lo Scoiattolo", "Il Ghiacciaio", "La Pernice", "L’Ermellino", "Gran Traverso", "Il Rientro", "I Pini Alti", "L’Aquila", "La Gola", "La Conca", "L’Avvoltoio", "Luna Fredda", "Le Betulle", "Il Muro", "La Passeggiata", "Ultimo Sole"] });

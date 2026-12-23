@@ -132,4 +132,4 @@ dt{font-size:12.500px}
 /* en táctil, sin desenfoque de fondo: sobre una escena que se mueve cuesta mucho */
 @media (pointer:coarse){#top,#sheet,#goal,#dock,#season,#event,#plan,#tip,.toast,#side button,#kend{-webkit-backdrop-filter:none;backdrop-filter:none}:root{--p:rgba(11,27,47,.94)}}
 
-#home .cred{margin:14px 0 0;font-size:14px}.cred a{color:#d3d9df;text-underline-offset:3px;display:inline-block;padding:6px 0}
+#home .cred{margin:14px 0 0;font-size:14px}.cred{display:flex;flex-wrap:wrap;gap:0 18px}.cred a{color:#d3d9df;text-underline-offset:3px;display:inline-block;padding:6px 0}

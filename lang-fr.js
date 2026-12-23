@@ -132,7 +132,6 @@
 "¿Seguro? Se acaba el invierno": "Sûr ? L'hiver se termine",
 "¿Saltar a diciembre?": "Passer à décembre ?",
 "Abrir temporada": "Ouvrir la saison",
-"Cargando…": "Chargement…",
 "No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.": "Impossible de charger la montagne. Vérifiez la connexion et réessayez.",
 "Cerrada": "Fermée",
 "Mañana": "Demain",
@@ -141,7 +140,6 @@
 "Averiado": "En panne",
 "Cerrado": "Fermé",
 "Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.": "Votre navigateur ne peut pas afficher de 3D (WebGL). Essayez-en un autre ou activez l'accélération matérielle.",
-"No se ha podido cargar la montaña. Recarga la página para intentarlo otra vez.": "Impossible de charger la montagne. Rechargez la page pour réessayer.",
 "En invierno solo se pueden poner los elementos pequeños. Las obras grandes se hacen de abril a noviembre.": "En hiver, on ne peut ajouter que de petits éléments. Les gros travaux se font d'avril à novembre.",
 "Tramo": "Tronçon",
 "Nieve": "Neige",
@@ -591,6 +589,8 @@
 "Snowboard": "Snowboard",
 "Esquís": "Skis",
 "Desliza el pulgar a los lados para girar": "Glissez le pouce sur les côtés pour tourner",
-"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Flèches ou A et D pour tourner, bas pour freiner, C change la vue"
+"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Flèches ou A et D pour tourner, bas pour freiner, C change la vue",
+"Privacidad y cookies": "Confidentialité et cookies",
+"Créditos": "Crédits"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { fr: ["La Marmotte", "Les Mélèzes", "L’Épaule", "Couloir Nord", "L’Adret", "Ruisseau Gelé", "Le Belvédère", "Les Névés", "La Corniche", "Le Renard", "Pas du Loup", "La Cheminée", "Le Balcon", "Longue Crête", "L’Écureuil", "Le Glacier", "Le Lagopède", "L’Hermine", "Grande Traverse", "Le Retour", "Les Hauts Pins", "L’Aigle", "Les Gorges", "La Combe", "Le Vautour", "Lune Froide", "Les Bouleaux", "Le Mur", "La Promenade", "Dernier Soleil"] });

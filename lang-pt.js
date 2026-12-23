@@ -132,7 +132,6 @@
 "¿Seguro? Se acaba el invierno": "Tem certeza? O inverno acaba",
 "¿Saltar a diciembre?": "Pular para dezembro?",
 "Abrir temporada": "Abrir temporada",
-"Cargando…": "Carregando…",
 "No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.": "Não foi possível carregar a montanha. Verifique a conexão e tente de novo.",
 "Cerrada": "Fechada",
 "Mañana": "Amanhã",
@@ -141,7 +140,6 @@
 "Averiado": "Quebrado",
 "Cerrado": "Fechado",
 "Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.": "Seu navegador não consegue mostrar gráficos 3D (WebGL). Tente outro ou ative a aceleração gráfica.",
-"No se ha podido cargar la montaña. Recarga la página para intentarlo otra vez.": "Não foi possível carregar a montanha. Recarregue a página para tentar de novo.",
 "En invierno solo se pueden poner los elementos pequeños. Las obras grandes se hacen de abril a noviembre.": "No inverno só dá para pôr os elementos pequenos. As grandes obras são feitas de abril a novembro.",
 "Tramo": "Trecho",
 "Nieve": "Neve",
@@ -591,6 +589,8 @@
 "Snowboard": "Snowboard",
 "Esquís": "Esquis",
 "Desliza el pulgar a los lados para girar": "Deslize o polegar para os lados para virar",
-"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Setas ou A e D para virar, para baixo para frear, C muda a vista"
+"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Setas ou A e D para virar, para baixo para frear, C muda a vista",
+"Privacidad y cookies": "Privacidade e cookies",
+"Créditos": "Créditos"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { pt: ["A Marmota", "Os Lariços", "O Ombro", "Canaleta Norte", "Lado do Sol", "Riacho Gelado", "O Mirante", "O Nevado", "A Cornija", "A Raposa", "Passo do Lobo", "A Chaminé", "A Varanda", "Crista Longa", "O Esquilo", "A Geleira", "A Perdiz", "O Arminho", "Grande Travessia", "A Volta", "Pinheiros Altos", "A Águia", "O Desfiladeiro", "A Concha", "O Abutre", "Lua Fria", "As Bétulas", "O Paredão", "O Passeio", "Último Sol"] });

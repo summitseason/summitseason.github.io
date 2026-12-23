@@ -132,7 +132,6 @@
 "¿Seguro? Se acaba el invierno": "Sicher? Der Winter endet",
 "¿Saltar a diciembre?": "Zum Dezember springen?",
 "Abrir temporada": "Saison eröffnen",
-"Cargando…": "Wird geladen …",
 "No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.": "Der Berg konnte nicht geladen werden. Prüfe die Verbindung und versuch es noch einmal.",
 "Cerrada": "Geschlossen",
 "Mañana": "Morgen",
@@ -141,7 +140,6 @@
 "Averiado": "Defekt",
 "Cerrado": "Geschlossen",
 "Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.": "Dein Browser kann keine 3D-Grafik (WebGL) anzeigen. Nimm einen anderen oder aktiviere die Hardwarebeschleunigung.",
-"No se ha podido cargar la montaña. Recarga la página para intentarlo otra vez.": "Der Berg konnte nicht geladen werden. Lade die Seite neu.",
 "En invierno solo se pueden poner los elementos pequeños. Las obras grandes se hacen de abril a noviembre.": "Im Winter lassen sich nur kleine Dinge bauen. Große Arbeiten gibt es von April bis November.",
 "Tramo": "Abschnitt",
 "Nieve": "Schnee",
@@ -591,6 +589,8 @@
 "Snowboard": "Snowboard",
 "Esquís": "Ski",
 "Desliza el pulgar a los lados para girar": "Wisch mit dem Daumen zur Seite, um zu lenken",
-"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Pfeile oder A und D zum Lenken, unten zum Bremsen, C wechselt die Ansicht"
+"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Pfeile oder A und D zum Lenken, unten zum Bremsen, C wechselt die Ansicht",
+"Privacidad y cookies": "Datenschutz und Cookies",
+"Créditos": "Credits"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { de: ["Murmeltier", "Lärchenhang", "Die Schulter", "Nordrinne", "Sonnenseite", "Eisbach", "Panorama", "Firnfeld", "Wächte", "Fuchsweg", "Wolfspass", "Der Kamin", "Balkon", "Langer Grat", "Eichhörnchen", "Gletscher", "Schneehuhn", "Hermelin", "Große Querung", "Talabfahrt", "Hochwald", "Adler", "Klamm", "Die Mulde", "Geier", "Kalter Mond", "Birkenhang", "Steilhang", "Bummelweg", "Abendsonne"] });

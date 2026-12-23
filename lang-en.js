@@ -132,7 +132,6 @@
 "¿Seguro? Se acaba el invierno": "Sure? Winter ends",
 "¿Saltar a diciembre?": "Skip to December?",
 "Abrir temporada": "Open the season",
-"Cargando…": "Loading…",
 "No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.": "The mountain couldn't be loaded. Check your connection and try again.",
 "Cerrada": "Closed",
 "Mañana": "Tomorrow",
@@ -141,7 +140,6 @@
 "Averiado": "Broken down",
 "Cerrado": "Closed",
 "Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.": "Your browser can't show 3D graphics (WebGL). Try another one or turn on hardware acceleration.",
-"No se ha podido cargar la montaña. Recarga la página para intentarlo otra vez.": "The mountain couldn't be loaded. Reload the page to try again.",
 "En invierno solo se pueden poner los elementos pequeños. Las obras grandes se hacen de abril a noviembre.": "Only small items can be added in winter. Big works are done from April to November.",
 "Tramo": "Section",
 "Nieve": "Snow",
@@ -591,6 +589,8 @@
 "Snowboard": "Snowboard",
 "Esquís": "Skis",
 "Desliza el pulgar a los lados para girar": "Slide your thumb sideways to turn",
-"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Arrows or A and D to turn, down to brake, C changes the view"
+"Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Arrows or A and D to turn, down to brake, C changes the view",
+"Privacidad y cookies": "Privacy and cookies",
+"Créditos": "Credits"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { en: ["Marmot Way", "Old Larch", "The Shoulder", "North Gully", "Sunny Side", "Frozen Creek", "Lookout", "Snowfield", "The Cornice", "Fox Trail", "Wolf Pass", "The Chimney", "The Balcony", "Long Ridge", "Squirrel Run", "The Glacier", "Ptarmigan", "Stoat Alley", "Big Traverse", "Homeward", "High Pines", "Eagle", "The Gorge", "Shovel Bowl", "Vulture", "Cold Moon", "Silver Birch", "Thunder Drop", "Easy Street", "Last Light"] });
