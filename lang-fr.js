@@ -176,8 +176,7 @@
 "La nieve": "La neige",
 "Cada altura tiene su nieve. Arriba suele quedar polvo; abajo puede llover y dejar la nieve húmeda o helada. Si un tramo baja de 10 cm, la pista cierra. Los cañones la reponen cuando hiela y los pisapistas la dejan lisa.": "Chaque altitude a sa neige. En haut, la poudreuse tient ; plus bas, il peut pleuvoir et la neige devient humide ou glacée. Si un tronçon passe sous 10 cm, la piste ferme. Les canons la rechargent quand il gèle et les dameuses la lissent.",
 "El verano": "L'été",
-"El mapa": "La carte",
-"El relieve, las fotos, los bosques y los trazados de los remontes son reales; también las pistas de «Estación construida». Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "Le relief, les photos, les forêts et le tracé des remontées sont réels, tout comme les pistes de « Station construite ». Les bâtiments, les prix et l'état de la neige sont inventés. Ce n'est un produit officiel d'aucune station.",
+"El relieve, las fotos y los bosques son reales; en «Estación construida», también los remontes y las pistas. Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "Le relief, les photos et les forêts sont réels ; dans « Station construite », les remontées et les pistes aussi. Les bâtiments, les prix et l'état de la neige sont inventés. Ce n'est un produit officiel d'aucune station.",
 "Relieve: Terrain Tiles, con datos EU-DEM producidos con información de Copernicus financiada por la Unión Europea, y SRTM (USGS). Foto del terreno: contiene datos modificados de Copernicus Sentinel (2023 a 2026). Bosque: © ESA WorldCover 2021, con datos Copernicus Sentinel. Remontes y pistas: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL).": "Relief : Terrain Tiles, avec des données EU-DEM produites à partir d'informations Copernicus financées par l'Union européenne, et SRTM (USGS). Photos du terrain : contiennent des données Copernicus Sentinel modifiées (2023 à 2026). Forêt : © ESA WorldCover 2021, avec des données Copernicus Sentinel. Remontées et pistes : © contributeurs d'OpenStreetMap et Overture Maps Foundation (ODbL).",
 "Nadie puede llegar: no empieza junto a la salida de un remonte ni en otra pista.": "Personne ne peut y arriver : elle ne part ni du haut d'une remontée ni d'une autre piste.",
 "Acaba lejos de todo. Pon un remonte al final o alárgala.": "Elle finit loin de tout. Mettez une remontée en bas ou prolongez-la.",
@@ -491,6 +490,7 @@
 "¿Lo construyes aquí? Arrástralo para moverlo.": "On le construit ici ? Glissez pour le déplacer.",
 "Empezar otra estación": "Commencer une autre station",
 "Crear mi estación": "Créer ma station",
+"Ahora toca dónde acaba, arriba.": "Touchez maintenant l'arrivée, plus haut.",
 "Toca la montaña donde empieza. En ámbar, los remontes que existen de verdad.": "Touchez la montagne au point de départ. En ambre, les remontées qui existent vraiment.",
 "Sigue tocando cuesta abajo, punto a punto.": "Continuez vers le bas, point par point.",
 "Toca la salida de un remonte para empezar arriba.": "Touchez le sommet d'une remontée pour commencer.",
@@ -708,6 +708,10 @@
 "Levantando las torres": "Montage des pylônes",
 "Rematando las estaciones": "Finition des gares",
 "Tendiendo el cable": "Pose du câble",
-"Últimos montajes y pruebas": "Derniers montages et essais"
+"Últimos montajes y pruebas": "Derniers montages et essais",
+"Cómo se maneja": "Commandes",
+"Cómo funciona la estación": "Le fonctionnement de la station",
+"Datos y créditos": "Données et crédits",
+"Toca la salida de un remonte para empezar arriba, o deja que te propongamos una bajada.": "Touchez l’arrivée d’une remontée pour partir du haut, ou laissez-nous proposer une descente."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { fr: ["La Marmotte", "Les Mélèzes", "L’Épaule", "Couloir Nord", "L’Adret", "Ruisseau Gelé", "Le Belvédère", "Les Névés", "La Corniche", "Le Renard", "Pas du Loup", "La Cheminée", "Le Balcon", "Longue Crête", "L’Écureuil", "Le Glacier", "Le Lagopède", "L’Hermine", "Grande Traverse", "Le Retour", "Les Hauts Pins", "L’Aigle", "Les Gorges", "La Combe", "Le Vautour", "Lune Froide", "Les Bouleaux", "Le Mur", "La Promenade", "Dernier Soleil"] });

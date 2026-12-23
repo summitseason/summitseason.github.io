@@ -175,8 +175,7 @@
 "La nieve": "La neve",
 "Cada altura tiene su nieve. Arriba suele quedar polvo; abajo puede llover y dejar la nieve húmeda o helada. Si un tramo baja de 10 cm, la pista cierra. Los cañones la reponen cuando hiela y los pisapistas la dejan lisa.": "Ogni quota ha la sua neve. In alto resta spesso fresca; in basso può piovere e diventare bagnata o ghiacciata. Se un tratto scende sotto i 10 cm, la pista chiude. I cannoni la ripristinano quando gela e i battipista la lisciano.",
 "El verano": "L'estate",
-"El mapa": "La mappa",
-"El relieve, las fotos, los bosques y los trazados de los remontes son reales; también las pistas de «Estación construida». Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "Il rilievo, le foto, i boschi e i tracciati degli impianti sono reali; anche le piste di «Stazione costruita». Gli edifici, i prezzi e lo stato della neve sono inventati. Non è un prodotto ufficiale di nessuna stazione.",
+"El relieve, las fotos y los bosques son reales; en «Estación construida», también los remontes y las pistas. Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "Il rilievo, le foto e i boschi sono reali; in «Stazione costruita» anche gli impianti e le piste. Gli edifici, i prezzi e lo stato della neve sono inventati. Non è un prodotto ufficiale di nessuna stazione.",
 "Relieve: Terrain Tiles, con datos EU-DEM producidos con información de Copernicus financiada por la Unión Europea, y SRTM (USGS). Foto del terreno: contiene datos modificados de Copernicus Sentinel (2023 a 2026). Bosque: © ESA WorldCover 2021, con datos Copernicus Sentinel. Remontes y pistas: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL).": "Rilievo: Terrain Tiles, con dati EU-DEM prodotti con informazioni Copernicus finanziate dall'Unione europea, e SRTM (USGS). Foto del terreno: contiene dati Copernicus Sentinel modificati (2023-2026). Bosco: © ESA WorldCover 2021, con dati Copernicus Sentinel. Impianti e piste: © collaboratori di OpenStreetMap e Overture Maps Foundation (ODbL).",
 "Nadie puede llegar: no empieza junto a la salida de un remonte ni en otra pista.": "Nessuno può arrivarci: non parte dall'arrivo di un impianto né da un'altra pista.",
 "Acaba lejos de todo. Pon un remonte al final o alárgala.": "Finisce lontano da tutto. Metti un impianto alla fine o allungala.",
@@ -490,6 +489,7 @@
 "¿Lo construyes aquí? Arrástralo para moverlo.": "Lo costruisci qui? Trascinalo per spostarlo.",
 "Empezar otra estación": "Inizia un'altra stazione",
 "Crear mi estación": "Crea la mia stazione",
+"Ahora toca dónde acaba, arriba.": "Ora tocca dove finisce, in alto.",
 "Toca la montaña donde empieza. En ámbar, los remontes que existen de verdad.": "Tocca la montagna dove inizia. In ambra, gli impianti che esistono davvero.",
 "Sigue tocando cuesta abajo, punto a punto.": "Continua a toccare verso valle, punto per punto.",
 "Toca la salida de un remonte para empezar arriba.": "Tocca l'arrivo di un impianto per iniziare dall'alto.",
@@ -708,6 +708,10 @@
 "Levantando las torres": "Montaggio dei piloni",
 "Rematando las estaciones": "Finitura delle stazioni",
 "Tendiendo el cable": "Posa della fune",
-"Últimos montajes y pruebas": "Ultimi montaggi e collaudi"
+"Últimos montajes y pruebas": "Ultimi montaggi e collaudi",
+"Cómo se maneja": "Comandi",
+"Cómo funciona la estación": "Come funziona la stazione",
+"Datos y créditos": "Dati e crediti",
+"Toca la salida de un remonte para empezar arriba, o deja que te propongamos una bajada.": "Tocca l’arrivo di un impianto per partire dall’alto, o lascia che ti proponiamo una discesa."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { it: ["La Marmotta", "I Larici", "La Spalla", "Canalone Nord", "Il Solatio", "Rio Gelato", "Belvedere", "Il Nevaio", "La Cornice", "La Volpe", "Passo del Lupo", "Il Camino", "Il Balcone", "Cresta Lunga", "Lo Scoiattolo", "Il Ghiacciaio", "La Pernice", "L’Ermellino", "Gran Traverso", "Il Rientro", "I Pini Alti", "L’Aquila", "La Gola", "La Conca", "L’Avvoltoio", "Luna Fredda", "Le Betulle", "Il Muro", "La Passeggiata", "Ultimo Sole"] });

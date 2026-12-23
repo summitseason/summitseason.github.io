@@ -176,8 +176,7 @@
 "La nieve": "Snow",
 "Cada altura tiene su nieve. Arriba suele quedar polvo; abajo puede llover y dejar la nieve húmeda o helada. Si un tramo baja de 10 cm, la pista cierra. Los cañones la reponen cuando hiela y los pisapistas la dejan lisa.": "Every altitude has its own snow. Powder tends to last up high; lower down it can rain and leave the snow wet or icy. If a section drops below 10 cm, the run closes. Snow cannons top it up when it freezes and groomers smooth it.",
 "El verano": "Summer",
-"El mapa": "The map",
-"El relieve, las fotos, los bosques y los trazados de los remontes son reales; también las pistas de «Estación construida». Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "The terrain, photos, forests and lift lines are real, and so are the runs in “Built resort”. Buildings, prices and snow conditions are invented. This is not an official product of any resort.",
+"El relieve, las fotos y los bosques son reales; en «Estación construida», también los remontes y las pistas. Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "The terrain, photos and forests are real; in “Built resort”, so are the lifts and runs. Buildings, prices and snow conditions are invented. This is not an official product of any resort.",
 "Relieve: Terrain Tiles, con datos EU-DEM producidos con información de Copernicus financiada por la Unión Europea, y SRTM (USGS). Foto del terreno: contiene datos modificados de Copernicus Sentinel (2023 a 2026). Bosque: © ESA WorldCover 2021, con datos Copernicus Sentinel. Remontes y pistas: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL).": "Terrain: Terrain Tiles, with EU-DEM data produced using Copernicus information funded by the European Union, and SRTM (USGS). Ground photos: contain modified Copernicus Sentinel data (2023 to 2026). Forest: © ESA WorldCover 2021, with Copernicus Sentinel data. Lifts and runs: © OpenStreetMap contributors and Overture Maps Foundation (ODbL).",
 "Nadie puede llegar: no empieza junto a la salida de un remonte ni en otra pista.": "Nobody can get here: it doesn't start by the top of a lift or on another run.",
 "Acaba lejos de todo. Pon un remonte al final o alárgala.": "It ends in the middle of nowhere. Put a lift at the bottom or make it longer.",
@@ -491,6 +490,7 @@
 "¿Lo construyes aquí? Arrástralo para moverlo.": "Build it here? Drag it to move it.",
 "Empezar otra estación": "Start another resort",
 "Crear mi estación": "Build my resort",
+"Ahora toca dónde acaba, arriba.": "Now tap where it ends, higher up.",
 "Toca la montaña donde empieza. En ámbar, los remontes que existen de verdad.": "Tap the mountain where it starts. Real lifts are shown in amber.",
 "Sigue tocando cuesta abajo, punto a punto.": "Keep tapping downhill, point by point.",
 "Toca la salida de un remonte para empezar arriba.": "Tap the top of a lift to start.",
@@ -708,6 +708,10 @@
 "Levantando las torres": "Raising the towers",
 "Rematando las estaciones": "Finishing the stations",
 "Tendiendo el cable": "Stringing the cable",
-"Últimos montajes y pruebas": "Final assembly and tests"
+"Últimos montajes y pruebas": "Final assembly and tests",
+"Cómo se maneja": "Controls",
+"Cómo funciona la estación": "How the resort works",
+"Datos y créditos": "Data and credits",
+"Toca la salida de un remonte para empezar arriba, o deja que te propongamos una bajada.": "Tap the top of a lift to start, or let us suggest a run."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { en: ["Marmot Way", "Old Larch", "The Shoulder", "North Gully", "Sunny Side", "Frozen Creek", "Lookout", "Snowfield", "The Cornice", "Fox Trail", "Wolf Pass", "The Chimney", "The Balcony", "Long Ridge", "Squirrel Run", "The Glacier", "Ptarmigan", "Stoat Alley", "Big Traverse", "Homeward", "High Pines", "Eagle", "The Gorge", "Shovel Bowl", "Vulture", "Cold Moon", "Silver Birch", "Thunder Drop", "Easy Street", "Last Light"] });

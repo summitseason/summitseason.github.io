@@ -176,8 +176,7 @@
 "La nieve": "Schnee",
 "Cada altura tiene su nieve. Arriba suele quedar polvo; abajo puede llover y dejar la nieve húmeda o helada. Si un tramo baja de 10 cm, la pista cierra. Los cañones la reponen cuando hiela y los pisapistas la dejan lisa.": "Jede Höhe hat ihren eigenen Schnee. Oben hält sich oft Pulver, unten kann es regnen, dann wird der Schnee nass oder eisig. Hat ein Abschnitt weniger als 10 cm, schließt die Piste. Bei Frost füllen Schneekanonen nach, Pistenraupen glätten sie.",
 "El verano": "Sommer",
-"El mapa": "Die Karte",
-"El relieve, las fotos, los bosques y los trazados de los remontes son reales; también las pistas de «Estación construida». Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "Gelände, Fotos, Wälder und Lifttrassen sind echt, ebenso die Pisten in „Fertiges Skigebiet“. Gebäude, Preise und Schneelage sind erfunden. Dies ist kein offizielles Produkt eines Skigebiets.",
+"El relieve, las fotos y los bosques son reales; en «Estación construida», también los remontes y las pistas. Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "Gelände, Fotos und Wälder sind echt, in „Fertiges Skigebiet“ auch die Lifte und Pisten. Gebäude, Preise und Schneelage sind erfunden. Dies ist kein offizielles Produkt eines Skigebiets.",
 "Relieve: Terrain Tiles, con datos EU-DEM producidos con información de Copernicus financiada por la Unión Europea, y SRTM (USGS). Foto del terreno: contiene datos modificados de Copernicus Sentinel (2023 a 2026). Bosque: © ESA WorldCover 2021, con datos Copernicus Sentinel. Remontes y pistas: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL).": "Gelände: Terrain Tiles mit EU-DEM-Daten, erstellt mit Copernicus-Informationen, finanziert von der Europäischen Union, und SRTM (USGS). Geländefotos: enthalten veränderte Copernicus-Sentinel-Daten (2023 bis 2026). Wald: © ESA WorldCover 2021 mit Copernicus-Sentinel-Daten. Lifte und Pisten: © OpenStreetMap-Mitwirkende und Overture Maps Foundation (ODbL).",
 "Nadie puede llegar: no empieza junto a la salida de un remonte ni en otra pista.": "Niemand kommt hierher: Sie beginnt weder oben an einem Lift noch an einer anderen Piste.",
 "Acaba lejos de todo. Pon un remonte al final o alárgala.": "Sie endet im Nirgendwo. Bau unten einen Lift oder verlängere sie.",
@@ -491,6 +490,7 @@
 "¿Lo construyes aquí? Arrástralo para moverlo.": "Hier bauen? Zum Verschieben ziehen.",
 "Empezar otra estación": "Neues Skigebiet starten",
 "Crear mi estación": "Mein Skigebiet bauen",
+"Ahora toca dónde acaba, arriba.": "Tippe jetzt oben auf das Ende.",
 "Toca la montaña donde empieza. En ámbar, los remontes que existen de verdad.": "Tippe auf den Startpunkt. In Bernstein die echten Lifte.",
 "Sigue tocando cuesta abajo, punto a punto.": "Tippe weiter bergab, Punkt für Punkt.",
 "Toca la salida de un remonte para empezar arriba.": "Tippe zum Start auf eine Bergstation.",
@@ -708,6 +708,10 @@
 "Levantando las torres": "Stützen werden aufgestellt",
 "Rematando las estaciones": "Stationen werden fertiggestellt",
 "Tendiendo el cable": "Seil wird gespannt",
-"Últimos montajes y pruebas": "Endmontage und Tests"
+"Últimos montajes y pruebas": "Endmontage und Tests",
+"Cómo se maneja": "Steuerung",
+"Cómo funciona la estación": "So funktioniert das Skigebiet",
+"Datos y créditos": "Daten und Quellen",
+"Toca la salida de un remonte para empezar arriba, o deja que te propongamos una bajada.": "Tippe auf eine Bergstation, um oben zu beginnen, oder lass dir eine Abfahrt vorschlagen."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { de: ["Murmeltier", "Lärchenhang", "Die Schulter", "Nordrinne", "Sonnenseite", "Eisbach", "Panorama", "Firnfeld", "Wächte", "Fuchsweg", "Wolfspass", "Der Kamin", "Balkon", "Langer Grat", "Eichhörnchen", "Gletscher", "Schneehuhn", "Hermelin", "Große Querung", "Talabfahrt", "Hochwald", "Adler", "Klamm", "Die Mulde", "Geier", "Kalter Mond", "Birkenhang", "Steilhang", "Bummelweg", "Abendsonne"] });

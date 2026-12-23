@@ -175,8 +175,7 @@
 "La nieve": "A neve",
 "Cada altura tiene su nieve. Arriba suele quedar polvo; abajo puede llover y dejar la nieve húmeda o helada. Si un tramo baja de 10 cm, la pista cierra. Los cañones la reponen cuando hiela y los pisapistas la dejan lisa.": "Cada altitude tem sua neve. No alto costuma ficar fofa; embaixo pode chover e deixá-la úmida ou congelada. Se um trecho cai abaixo de 10 cm, a pista fecha. Os canhões repõem a neve quando gela e os tratores a deixam lisa.",
 "El verano": "O verão",
-"El mapa": "O mapa",
-"El relieve, las fotos, los bosques y los trazados de los remontes son reales; también las pistas de «Estación construida». Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "O relevo, as fotos, os bosques e os traçados dos lifts são reais; também as pistas de «Estação construída». Os edifícios, os preços e o estado da neve são inventados. Não é um produto oficial de nenhuma estação.",
+"El relieve, las fotos y los bosques son reales; en «Estación construida», también los remontes y las pistas. Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.": "O relevo, as fotos e os bosques são reais; em «Estação construída», também os lifts e as pistas. Os edifícios, os preços e o estado da neve são inventados. Não é um produto oficial de nenhuma estação.",
 "Relieve: Terrain Tiles, con datos EU-DEM producidos con información de Copernicus financiada por la Unión Europea, y SRTM (USGS). Foto del terreno: contiene datos modificados de Copernicus Sentinel (2023 a 2026). Bosque: © ESA WorldCover 2021, con datos Copernicus Sentinel. Remontes y pistas: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL).": "Relevo: Terrain Tiles, com dados EU-DEM produzidos com informação do Copernicus financiada pela União Europeia, e SRTM (USGS). Foto do terreno: contém dados modificados do Copernicus Sentinel (2023 a 2026). Bosque: © ESA WorldCover 2021, com dados Copernicus Sentinel. Lifts e pistas: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL).",
 "Nadie puede llegar: no empieza junto a la salida de un remonte ni en otra pista.": "Ninguém consegue chegar: não começa junto à saída de um lift nem em outra pista.",
 "Acaba lejos de todo. Pon un remonte al final o alárgala.": "Termina longe de tudo. Ponha um lift no final ou prolongue a pista.",
@@ -490,6 +489,7 @@
 "¿Lo construyes aquí? Arrástralo para moverlo.": "Construir aqui? Arraste para mover.",
 "Empezar otra estación": "Começar outra estação",
 "Crear mi estación": "Criar minha estação",
+"Ahora toca dónde acaba, arriba.": "Agora toque onde termina, no alto.",
 "Toca la montaña donde empieza. En ámbar, los remontes que existen de verdad.": "Toque na montanha onde começa. Em âmbar, os lifts que existem de verdade.",
 "Sigue tocando cuesta abajo, punto a punto.": "Continue tocando morro abaixo, ponto a ponto.",
 "Toca la salida de un remonte para empezar arriba.": "Toque na saída de um lift para começar no alto.",
@@ -708,6 +708,10 @@
 "Levantando las torres": "Erguendo as torres",
 "Rematando las estaciones": "Finalizando as estações",
 "Tendiendo el cable": "Estendendo o cabo",
-"Últimos montajes y pruebas": "Últimas montagens e testes"
+"Últimos montajes y pruebas": "Últimas montagens e testes",
+"Cómo se maneja": "Controles",
+"Cómo funciona la estación": "Como funciona a estação",
+"Datos y créditos": "Dados e créditos",
+"Toca la salida de un remonte para empezar arriba, o deja que te propongamos una bajada.": "Toque no topo de um lift para começar lá em cima, ou deixe a gente sugerir uma descida."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { pt: ["A Marmota", "Os Lariços", "O Ombro", "Canaleta Norte", "Lado do Sol", "Riacho Gelado", "O Mirante", "O Nevado", "A Cornija", "A Raposa", "Passo do Lobo", "A Chaminé", "A Varanda", "Crista Longa", "O Esquilo", "A Geleira", "A Perdiz", "O Arminho", "Grande Travessia", "A Volta", "Pinheiros Altos", "A Águia", "O Desfiladeiro", "A Concha", "O Abutre", "Lua Fria", "As Bétulas", "O Paredão", "O Passeio", "Último Sol"] });
