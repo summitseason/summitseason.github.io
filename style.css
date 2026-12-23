@@ -200,4 +200,7 @@ dt{font-size:12.500px}
 /* nieve-cotas */
 .vida{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px;margin:0 0 12px;color:var(--mut)}.vida b{font-weight:600;font-variant-numeric:tabular-nums}.vida i{grid-column:1/-1;position:relative;height:8px;border-radius:4px;background:rgba(150,170,110,.28);overflow:hidden}.vida s,.vida u{position:absolute;top:0;bottom:0}.vida s{background:#cfdbe6;opacity:.55;border-radius:4px}.vida u{width:2px;margin-left:-1px;background:var(--red)}.vida.on,.vida.on b{color:var(--ink)}.vida.on s{opacity:1}
 
+/* semana: en el móvil va debajo de la hora */
+/* semana */@media(max-width:820px){#date{display:block!important;font-size:12px}#clock{font-size:16px}}
+
 .cred{display:flex;flex-wrap:wrap;gap:0 18px}.cred a{color:#d3d9df;text-underline-offset:3px;display:inline-block;padding:6px 0}

@@ -159,7 +159,7 @@ const LIFTS = {
   funicular: { fuera: 1, n: 'Funicular', g: 'Grandes obras', d: 'Dos trenes sobre raíles. Ni el viento ni la niebla lo detienen.', base: 110000, per: 380, sp: 13, cap: 60, dwell: 5, up: 1700, max: 220, grad: .9, star: 3, cls: 'tren', y: .2, w: 12, wind: 1, joy: .5, warm: 1, fair: 2.5 },
   teleferico: { n: 'Teleférico', g: 'Grandes obras', d: 'Dos cabinas de 45 plazas y casi sin torres. Con ventisca no funciona.', base: 160000, per: 300, sp: 17, cap: 45, dwell: 6, up: 2300, max: 460, grad: 1.2, star: 4, cls: 'vaiven', y: 3.6, w: 12, wind: 0, joy: .9, warm: 1, fair: 4 }
 };
-const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.max *= ESC; T.per /= ESC; T.sp *= RIT; if (T.gap) T.gap *= RIT; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
+const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.max *= ESC; T.per /= ESC; T.sp *= RIT * 1.4; T.rit = 1.4; if (T.dwell) T.dwell /= 1.4; if (T.gap) T.gap *= RIT; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
 S.rate = (t, L, v = 1) => { const T = LIFTS[t]; return T.dwell ? T.cap / (L / T.sp / v + T.dwell / v) : T.cap * T.sp * v / T.gap; }; // personas por segundo de juego
 const BLDS = {
   cafe: { n: 'Cafetería', d: 'Quita el hambre.', cost: 5000, up: 70, r: 1.6, cap: 14, need: 'hun', pay: 8, joy: 4, star: 1, w: 2, inv: 1 },
@@ -183,9 +183,9 @@ const STAFF = {
   mec: { n: 'Mecánicos', d: 'Cada uno mantiene al día dos remontes, estén donde estén.', w: 100 }
 };
 const ADS = {
-  radio: { n: 'Cuña en la radio local', cost: 700, days: 3, f: 1.2 },
-  redes: { n: 'Campaña en redes', cost: 2200, days: 6, f: 1.35 },
-  tele: { n: 'Anuncio en televisión', cost: 7000, days: 9, f: 1.6 }
+  radio: { n: 'Cuña en la radio local', cost: 700, days: 2, f: 1.2 },
+  redes: { n: 'Campaña en redes', cost: 2200, days: 4, f: 1.35 },
+  tele: { n: 'Anuncio en televisión', cost: 7000, days: 6, f: 1.6 }
 };
 const STARS = [null, { v: 0, r: 0 }, { v: 300, r: 45 }, { v: 1800, r: 52 }, { v: 6000, r: 60 }, { v: 15000, r: 68 }];
 const WX = {
@@ -197,23 +197,23 @@ const SUIT = [[1, .35, .02, 0], [.4, 1, .6, .08], [.12, .6, 1, .7], [.04, .3, .8
 S.dentro = (x, z) => Math.min(HALF - Math.abs(x), z - Z0, Z1 - z); // cuánto falta hasta el borde del mapa
 Object.assign(S, { HALF, Z0, Z1, FAR, FZ, FC, REACH: 28 * ESC,  CELL, N, HM, HUB, ROAD, LOT, STOP, CALLE, ATRAS, IGLESIA, CASAS, SOLAR, mt, alti, MAPS, DECOR, DIFF, LIFTS, BLDS, STAFF, ADS, STARS, WX, NAMES, SKILL, height, grad, slope, metres, noise, fbm, clamp, smooth, dist });
 
-const OPEN = 8.5, CLOSE = 17.5, DAY = 145, NIGHT = 7, REACH = 28 * ESC, SEASON = 24, STEP = 5; // cada día de juego son cinco del calendario
-S.largo = () => G && G.corta && G.season == 1 ? 14 : SEASON; S.OPEN = OPEN; S.CLOSE = CLOSE; S.SEASON = SEASON;
+const OPEN = 8.5, CLOSE = 17.5, { DAY, NIGHT, SEASON, STEP } = (root.TEMPORADA || require('./temporada.js'))(S, {}), REACH = 28 * ESC; // cada día con su noche es una semana del calendario
+S.largo = () => SEASON; S.DAY = DAY; S.OPEN = OPEN; S.CLOSE = CLOSE; S.SEASON = SEASON;
 let G, R, T;
 S.on = () => { }; // avisos hacia la interfaz
 const say = (t, kind, at) => S.on('msg', { t, kind, at });
 
 /* ---------- Partida ---------- */
-const newFin = () => ({ forfaits: 0, servicios: 0, hotel: 0, premios: 0, remontes: 0, pistas: 0, personal: 0, edificios: 0, obras: 0, otros: 0, nieve: 0, verano: 0 });
+const newFin = () => ({ forfaits: 0, servicios: 0, hotel: 0, premios: 0, remontes: 0, pistas: 0, personal: 0, edificios: 0, obras: 0, otros: 0, nieve: 0, verano: 0, noche: 0 });
 S.fresh = (map, name) => ({
   v: 4, map, name: name || MAPS[map].n, money: 60000, day: 0, h: 8.5, season: 1, rep: 50, stars: 1, visitors: 0, price: 22, loan: 0,
   lifts: [], pistes: [], blds: [{ id: 1, t: 'taquilla', x: 6, z: 90, a: 0 }], staff: { pisa: 1, soc: 0, mec: 0 },
-  fc: [], sum: { w: 26 }, snow: null, water: 400, res: 0, vil: 1, obg: [], guns: 1,
-  ad: null, boost: 0, corta: 1, fin: newFin(), hist: [], ops: {}, lastOps: {}, nid: 2, present: 0, best: {}, skied: 0, ev: null, evDay: 5, t: 0
+  cal: SEASON, fc: [], sum: { w: 26 }, snow: null, water: 400, res: 0, vil: 1, obg: [], guns: 1,
+  ad: null, boost: 0, corta: 1, fin: newFin(), hist: [], ops: {}, lastOps: {}, nid: 2, present: 0, best: {}, skied: 0, ev: null, evDay: 4, t: 0
 });
 S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
-  S.setMap(g.map); G = S.G = g; old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; T.start(G); PER.start(G, R);
+  S.setMap(g.map); G = S.G = g; NOC.start(g, R); old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
   S.rebuild(); PER.alta();
   S.crece(); VIA.arregla(); const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
@@ -223,7 +223,7 @@ S.start = g => {
   }
 };
 function old(g) { // completa las partidas de versiones anteriores
-  if (g.v < 3) { g.v = 3; g.day = Math.min(g.day, SEASON - 4); g.fc = []; g.sum = null; Object.assign(g, { water: 400, res: 0, vil: 1, obg: [], guns: 1 }); g.mis = 0; for (const p of g.pistes) p.sec = null; for (const l of g.lifts) if (!LIFTS[l.t]) l.t = 'telesilla'; g.skip = 1; }
+  if (g.v < 3) { g.v = 3; g.day = Math.min(g.day, 20); g.fc = []; g.sum = null; Object.assign(g, { water: 400, res: 0, vil: 1, obg: [], guns: 1 }); g.mis = 0; for (const p of g.pistes) p.sec = null; for (const l of g.lifts) if (!LIFTS[l.t]) l.t = 'telesilla'; g.skip = 1; }
   if (g.v < 4) { // mapa al doble: cada cosa sigue en el mismo sitio de la montaña y el pueblo no se mueve
     g.v = 4; for (const l of g.lifts) { [l.ax, l.az] = esc(l.ax, l.az); [l.bx, l.bz] = esc(l.bx, l.bz); } for (const p of g.pistes) { p.pts = even(p.pts.map(q => esc(q[0], q[1])), 2).map(a => [+a[0].toFixed(2), +a[1].toFixed(2)]); p.len = 0; p.sec = null; }
     for (const b of g.blds) if (b.z < 78 || Math.abs(b.x) > 56) [b.x, b.z] = esc(b.x, b.z); g.best = {}; }
@@ -232,7 +232,6 @@ function old(g) { // completa las partidas de versiones anteriores
 S.save = () => { G.present = R.guests.filter(g => g.st != 'out' && !g.leave).length; G.saved = Date.now(); return JSON.parse(JSON.stringify(G)); };
 const fecha = (d = G.day) => G.sum ? new Date(2026 + G.season - 1, 3, 1 + G.sum.w * 7) : new Date(2026 + G.season - 1, 11, 1 + d * STEP);
 S.date = d => { const t = fecha(d); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; }; // en el hemisferio sur la temporada va de junio a septiembre
-const weekend = () => S.date().getDay() % 6 == 0;
 // En el modo sandbox nada cuesta dinero, todo está desbloqueado y se construye al momento en cualquier época.
 const pay = (n, k) => { if (G.sand) { if (n > 0 && k != 'obras') G.fin[k] += n; return; } G.money += n; G.fin[k] += n; };
 const libre = () => !!(R.quiet || G.sand && !G.real); // en el sandbox, con obras realistas, no cuesta dinero pero sí tiempo
@@ -350,7 +349,7 @@ S.rateDe = (l, L) => S.rate(l.t, L ?? R.lift[l.id]?.L ?? dist(l.ax, l.az, l.bx, 
 S.upDe = l => Math.round(LIFTS[l.t].up * (1 + .06 * (S.mjn(l, 'vel') - 1) + .04 * (S.mjn(l, 'com') - 1)));
 S.fairDe = l => LIFTS[l.t].cls == 'suelo' ? 0 : (LIFTS[l.t].fair || 0) + .3 * (S.mjn(l, 'vel') - 1) + .4 * (S.mjn(l, 'com') - 1);
 S.averia = l => (.012 + (1 - l.cond) * .22) * AVE[S.mjn(l, 'fia') - 1]; // probabilidad de avería en un día
-S.para = l => l.over > 1 ? 19 : 38; // cuánto dura parado
+S.para = l => l.over > 1 ? 15 : 30; // cuánto dura parado
 S.gusto = l => { const T = LIFTS[l.t]; return Math.round(clamp(52 + 26 * (T.joy || 0) + 6 * (T.warm || 0) + 11 * (S.mjn(l, 'com') - 1) + 5 * (S.mjn(l, 'vel') - 1) - Math.min(36, Math.max(0, (l.cola || 0) - 5) * 2), 5, 100)); }; // de 0 a 100, lo que opina quien lo usa: tipo, comodidad, rapidez y cola
 const mejC = (l, k, n) => { const c = k == 'fia' ? LIFTS[l.t].base * [.08, .14][n - 1] + 500 : liftCost(l.t, l) * MEJC[k][n - 1]; return Math.max(400, Math.round(c / 100) * 100); }; // lo que cuesta pasar del nivel n al siguiente
 S.mejVale = l => ['vel', 'com'].reduce((a, k) => { for (let n = 1; n < S.mjn(l, k); n++) a += mejC(l, k, n); return a; }, 0);
@@ -361,7 +360,7 @@ S.mejoras = l => { // filas del panel: qué nivel tiene cada línea y qué traer
     const f = k == 'fia' ? { ...l, over: n } : { ...l, mj: { ...l.mj, [k]: n + 1 } }, pc = o => (S.averia(o) * 100).toLocaleString(L.loc[L.id], { maximumFractionDigits: 1 }) + ' %', nu = v => Math.round(v).toLocaleString(L.loc[L.id], { useGrouping: 'always' });
     if (k == 'fia' && n == 1) f.cond = 1;
     return { ...r, t: q[0], d: q[1], c: mejC(l, k, n), w: MEJW[k][n - 1], enc: w?.k == 'mej' && !!w.m[k], abre: !!abre,
-      cambia: [...(k == 'vel' ? [['Viajes al día', nu(S.rateDe(l) * 125), nu(S.rateDe(f) * 125)]] : []), ...(k == 'fia' ? [['Riesgo de avería al día', pc(l), pc(f)]] : [['Satisfacción', S.gusto(l), S.gusto(f)]]), ...(k == 'fia' || G.sand ? [] : [['Coste diario', nu(S.upDe(l)) + ' €', nu(S.upDe(f)) + ' €', 1]])] };
+      cambia: [...(k == 'vel' ? [['Viajes al día', nu(S.rateDe(l) * 98), nu(S.rateDe(f) * 98)]] : []), ...(k == 'fia' ? [['Riesgo de avería por semana', pc(l), pc(f)]] : [['Satisfacción', S.gusto(l), S.gusto(f)]]), ...(k == 'fia' || G.sand ? [] : [['Coste semanal', nu(S.upDe(l)) + ' €', nu(S.upDe(f)) + ' €', 1]])] };
   });
 };
 S.mejora = (l, k) => { // encarga el siguiente paso de una línea; si ya hay otra mejora esperando, va en la misma obra
@@ -709,7 +708,7 @@ S.demand = (w = G.fc[0]) => {
   const len = S.totalLen(); if (!len || !w) return 0;
   const kinds = new Set(G.pistes.filter(openP).map(p => p.diff)).size;
   let d = (20 + Math.pow(len, .74) * 1.15) * Math.pow(G.rep / 55, 1.3) * clamp(Math.pow(S.fair() / G.price, 1.7), .05, 1.7) * (.82 + .07 * kinds) * WX[w.k].f * (1 + (G.vil - 1) * .11) * (1 + VENTAJA.demanda * S.ambiente()) * clamp(.8 + S.depth(H0 + (S.hi - H0) * .5) / 300, .8, 1.15);
-  if (weekend()) d *= 1.3;
+  d *= S.semana(G.sum ? 0 : G.day).f * 1.15;
   if (G.ad) d *= ADS[G.ad.k].f;
   return Math.round(d + G.boost);
 };
@@ -735,7 +734,7 @@ function planArrivals(late) {
   const n = Math.min(620, S.capacity(), S.demand()), beds = G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)), 0), free = [];
   R.turned = Math.max(0, S.demand() - S.capacity()); R.cars = R.cars.filter(c => late && c.st == 'park');
   for (const p of S.lots()) if (!p.road || S.useful(p)) { let n = 0; for (let i = 0; i < S.plazas(p); i++) if (!R.cars.some(c => c.lot == p && c.i == i)) free.push([p, i, n++ + Math.random() * 9]); } free.sort((a, b) => a[2] - b[2]); // se reparten entre todos los accesos
-  let left = n - Math.min(Math.round(beds * .7), n), t = () => OPEN - .6 + Math.pow(Math.random(), 1.4) * 4.2; R.come = [];
+  let left = n - Math.min(Math.round(beds * .7), n), t = () => OPEN - .6 + Math.pow(Math.random(), 1.4) * 2.6; R.come = [];
   for (let k = n - left; k > 0; k -= 2) R.come.push({ t: t(), n: Math.min(2, k), hotel: 1 });
   while (left > 0) { const k = free.length ? Math.min(left, pick([2, 2, 3, 3, 4, 4])) : Math.min(left, 40); R.come.push(free.length ? { t: t(), n: k, slot: free.shift() } : { t: OPEN + Math.random() * 2, n: k, bus: 1 }); left -= k; }
   R.come = R.come.filter(c => !late || c.t > G.h).sort((a, b) => b.t - a.t);
@@ -754,7 +753,7 @@ function stepCar(c, dt) {
   const L = c.L || (c.L = c.path.reduce((a, q, i) => i ? a + dist(q[0], q[1], c.path[i - 1][0], c.path[i - 1][1]) : 0, 0)), rl = c.rl || (c.rl = Math.min(c.path.road || 0, L)), gap = o => (o.bus || c.bus ? 3 : 1.6), road = q => q.st == 'in' ? q.s < q.rl - 2 : q.s > (q.L || 0) - q.rl + 3, far = c.st == 'in' ? rl - c.s : c.s - (L - rl);
   const ahead = road(c) && R.cars.find(o => o != c && o.rl && o.st == c.st && road(o) && (c.st == 'in' ? o.s - c.s : (c.L - c.s) - (o.L - o.s)) > 0 && dist(o.x, o.z, c.x, c.z) < gap(o) * (1 + c.v * .03));
   c.v = c.v ?? 20; c.v += ((ahead ? Math.max(3, ahead.v * .8) : road(c) ? clamp(5 + far * .2, 6, 34) : 4) - c.v) * Math.min(1, dt * 2);
-  c.s += c.v * dt; if (along(c)) return;
+  c.s += c.v * 1.7 * dt; if (along(c)) return;
   if (c.st == 'out') { c.st = 'gone'; return; }
   if (c.bus) { c.st = 'stop'; c.t = 6; for (let i = 0; i < c.n; i++) spawn(false, [c.x + 1 + Math.random() * 1.6, c.z + Math.random() * 1.6 - .8]); for (const g of R.guests) if (g.st == 'stop') out(g); return; }
   c.st = 'park'; [c.x, c.z] = S.slot(c.lot, c.i); c.dir = c.end + Math.PI; for (let i = 0; i < c.n; i++) spawn(false, [c.x + (i % 2 ? .4 : -.4), c.z + (i > 1 ? .5 : -.2)], c);
@@ -766,11 +765,11 @@ const out = g => { g.st = 'out'; R.sats.push(g.sat); };
 let gid = 1;
 function spawn(atHub, at, car, hotel) {
   const easy = G.pistes.some(p => openP(p) && p.diff < 1), r = Math.random(), hard = G.pistes.some(p => openP(p) && p.diff > 1);
-  const skill = r < (easy ? .42 : .2) ? 0 : r < .75 ? 1 : r < (hard ? .92 : .97) ? 2 : 3;
+  const skill = r < (easy ? S.semana().fam ? .56 : .42 : .2) ? 0 : r < .75 ? 1 : r < (hard ? .92 : .97) ? 2 : 3;
   const g = {
     id: gid++, name: pick(NAMES), skill, x: at ? at[0] : 0, z: at ? at[1] : 0, car, hotel, st: 'walk', sat: 56 + clamp((S.fair() - G.price) / S.fair(), -.8, .5) * 26,
     hun: Math.random() * 35, wc: Math.random() * 35, tir: Math.random() * 15, gear: atHub || Math.random() > .4, learn: skill == 0 && Math.random() < .5, col: Math.floor(Math.random() * 10), board: Math.random() < .3,
-    leaveH: 14.2 + Math.random() * 2.6, runs: 0, did: {}, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
+    leaveH: 15 + Math.random() * 1.7, runs: 0, did: {}, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
   };
   if (!atHub && car?.lot?.road) { const b = car.lot, [x, z] = S.booth(b); goTo(g, x + Math.random() * 1.4 - .7, z, 'ticket'); }
   else if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
@@ -843,20 +842,20 @@ function leaveTop(g, r) {
 function endRun(g) {
   const p = g.p, k = 'p' + p.id, frac = clamp((g.s - g.seg) / p.len, 0, 1);
   const suit = SUIT[g.skill][p.diff], ks = secs(p).map((y, i) => S.kind(y, p.sec[i])[1]), kq = ks.reduce((a, b) => a + b, 0) / ks.length, snow = clamp((p.q - 20) / 60, .1, 1.1) * clamp(p.sn / 25, .3, 1) * kq, nov = 1 / (1 + .3 * (g.did[k] | 0));
-  g.did[k] = (g.did[k] | 0) + 1; p.today = (p.today | 0) + 1; p.q = Math.max(0, p.q - (p.wide ? 6.5 : 13) * ESC / p.len);
+  g.did[k] = (g.did[k] | 0) + 1; p.today = (p.today | 0) + 1; p.q = Math.max(0, p.q - (p.wide ? 8 : 16) * ESC / p.len);
   const len = clamp(p.len / 70 / ESC, .5, 1.6);
   if (suit < .1) mood(g, -10 * frac, g.skill < 2 ? 'Esa pista me daba miedo' : 'Demasiado fácil para mí');
-  else mood(g, 11 * suit * snow * nov * len * frac, snow > .85 && suit > .7 ? kq > 1.1 ? '¡Nieve polvo, qué maravilla!' : '¡Qué bajada más buena!' : null); if (kq < .68 && Math.random() < .3) mood(g, -3, 'Había placas de hielo'); else if (kq < .8 && Math.random() < .2) mood(g, -2, 'La nieve estaba muy húmeda');
+  else mood(g, 12 * suit * snow * nov * len * frac, snow > .85 && suit > .7 ? kq > 1.1 ? '¡Nieve polvo, qué maravilla!' : '¡Qué bajada más buena!' : null); if (kq < .68 && Math.random() < .3) mood(g, -3, 'Había placas de hielo'); else if (kq < .8 && Math.random() < .2) mood(g, -2, 'La nieve estaba muy húmeda');
   if (p.q < 32) mood(g, -4, 'Las pistas están muy pisadas'); else if (p.sn < need(p) + 6) mood(g, -4, 'Asoman piedras: falta nieve');
   g.runs++;
 }
 function hurt(g) {
-  g.st = 'hurt'; PER.herido(g);
+  g.st = 'hurt'; PER.herido(g); g.t *= .8;
 }
 function stepGuest(g, dt) {
-  g.hun += dt * .8; g.wc += dt * .6; g.tir += dt * .3;
+  g.hun += dt * 1.05; g.wc += dt * .78; g.tir += dt * .42;
   if (g.st == 'walk') {
-    const dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz), v = (g.leave || d > 60 ? 12 : 6.8) * dt;
+    const dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz), v = (g.leave || d > 60 ? 18 : 10) * dt;
     if (d > .01) g.dir = Math.atan2(dx, dz);
     if (d > v) { g.x += dx / d * v; g.z += dz / d * v; return; }
     g.x = g.tx; g.z = g.tz;
@@ -865,7 +864,7 @@ function stepGuest(g, dt) {
         if (G.price > S.fair() * 1.25) mood(g, -4, 'El forfait es caro para lo que hay'); else if (G.price < S.fair() * .8) mood(g, 3, 'Buen precio');
         return decide(g);
       case 'enter': { const b = g.b, T = BLDS[b.t]; if (b.ob || (b.in | 0) >= capOf(b)) { g.b = null; return decide(g); } b.in = (b.in | 0) + 1; g.st = 'in'; g.t = (T.need == 'wc' || T.need == 'gear' ? 2.5 : 7) * lv(b).sp; return; }
-      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > 16.9) { if (g.h2) return goHome(g); g.h2 = G.h > 16.9; return G.h > 16.9 ? goHome(g) : decide(g); } g.st = 'queue'; g.t = 0; g.fed = 0; r.q.push(g); return; }
+      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > 16.6) { if (g.h2) return goHome(g); g.h2 = G.h > 16.6; return G.h > 16.6 ? goHome(g) : decide(g); } g.st = 'queue'; g.t = 0; g.fed = 0; r.q.push(g); return; }
       case 'home': if (g.car && g.car.st == 'park') { g.car.back++; return out(g); } if (g.hotel) return out(g); g.st = 'stop'; return;
       default: return decide(g);
     }
@@ -889,13 +888,13 @@ function stepGuest(g, dt) {
     if (off(l) || r.down > 8 || g.t > 60) { r.q.splice(i, 1); mood(g, -4, 'He esperado para nada'); decide(g); }
   } else if (g.st == 'ski') {
     const p = g.p, pts = p.pts, last = pts.length - 1, i = Math.min(last - 1, Math.floor(g.s / 2)), f = clamp(g.s / 2 - i, 0, 1), a = pts[i], b = pts[i + 1];
-    const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = [8.6, 14, 18, 21.5][g.skill] * clamp(.55 + s * 1.3, .45, 1.45);
+    const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = [14.6, 23.8, 30, 35][g.skill] * clamp(.55 + s * 1.3, .45, 1.45);
     g.v += (want - g.v) * Math.min(1, dt * 1.5); g.s += g.v * dt; g.w += dt * (1.6 + g.v * .16);
     const tx = (b[0] - a[0]) / 2, tz = (b[1] - a[1]) / 2, off = g.lane + Math.sin(g.w) * (g.skill == 0 ? .6 : .45);
     g.x = a[0] + (b[0] - a[0]) * f - tz * off; g.z = a[1] + (b[1] - a[1]) * f + tx * off;
     g.dir = Math.atan2(tx, tz) - Math.cos(g.w) * .55;
     R.pj[p.id].n2 = (R.pj[p.id].n2 | 0) + 1;
-    const risk = dt * 4.8e-4 * (1 + Math.max(0, p.diff - g.skill) * 5) * (p.q < 35 ? 2 : 1) * (1 + R.pj[p.id].n * (p.wide ? 2.5 : 5) * ESC / p.len);
+    const risk = dt * 6e-4 * (1 + Math.max(0, p.diff - g.skill) * 5) * (p.q < 35 ? 2 : 1) * (1 + R.pj[p.id].n * (p.wide ? 2.5 : 5) * ESC / p.len);
     if (Math.random() < risk) return endRun(g), hurt(g);
     for (const j of R.pj[p.id].br) if (i >= j.i && g.jb < j.i) { g.jb = i; if (openP(j.p) && Math.random() < .4 * (SUIT[g.skill][j.p.diff] + (g.did['p' + j.p.id] ? 0 : .2))) { endRun(g); return startRun(g, j.p, 0); } }
     if (g.s >= last * 2) {
@@ -918,7 +917,7 @@ function stepLift(l, dt) {
     if (r.down <= 0) say(tx`${nom(l)} vuelve a funcionar.`, 'ok'); return;
   }
   const night = G.h > CLOSE + .2 || G.h < OPEN, busy = night && r.car.some(c => c.length);
-  if (night && !busy) return;
+  if (night && !busy) { if (G.h > 18.8 && G.h < 23.5 && !off(l) && G.noc?.mec.includes(l.id)) r.ph = (r.ph + T.sp * .3 * dt) % (r.L * 2); return; } // de noche, los que están en revisión giran despacio y vacíos
   if (l.fail && G.h > l.fail) { l.fail = 0; r.down = S.para(l); for (const c of r.car) for (const g of c) mood(g, -5, 'Me quedé colgado en el remonte'); say(tx`Avería en ${nom(l)}.` + ' ' + (G.staff.mec ? tx('Los mecánicos van para allá.') : tx('Sin mecánicos tardará más.')), 'bad', [l.ax, l.az]); S.on('sfx', 'bad'); return; }
   if (l.ob) return; if (r.dwell > 0) { r.dwell -= dt; if (T.dwell && !off(l)) for (const c of r.car) if (c.at) while (c.length < T.cap && r.q.length) board(l, r, c, r.car.indexOf(c)); return; }
   const wind = G.fc[0]?.k == 'ventisca' ? T.wind : 1, step = T.sp * S.vel(l) * wind * dt, L2 = r.L * 2, sp = L2 / r.n;
@@ -941,25 +940,24 @@ function closeDay() {
   pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed || p.ob ? 0 : p.len / ESC), 0) * .9), 'pistas');
   for (const k in STAFF) pay(-Math.round(STAFF[k].w * G.staff[k] * k0), 'personal');
   let beds = 0; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob) { pay(-Math.round(b.her ? 0 : T.up * (lv(b).up || 1)), 'edificios'); beds += (T.beds || 0) * (lv(b).cap || 1); } }
-  if (beds && S.totalLen()) { const occ = clamp(G.rep / 80, .2, 1) * clamp(S.totalLen() / 600, .2, 1); pay(Math.round(beds * occ) * 52, 'hotel'); }
-  if (G.loan) pay(-Math.round(G.loan * .004), 'otros');
+  if (G.loan) pay(-Math.round(G.loan * .006), 'otros');
   if (G.ad && --G.ad.left <= 0) { say(tx('Ha terminado tu campaña de publicidad.')); G.ad = null; }
   const s = [...R.sats, ...R.guests.filter(g => g.st != 'out').map(g => g.sat)], avg = s.length ? s.reduce((a, b) => a + b, 0) / s.length : null;
-  if (avg != null) G.rep = clamp(G.rep + (avg - G.rep) * .22, 5, 100);
-  const inc = f.forfaits + f.servicios + f.hotel + f.premios, exp = f.remontes + f.pistas + f.personal + f.edificios + f.otros + f.nieve;
+  if (avg != null) G.rep = clamp(G.rep + (avg - G.rep) * .29, 5, 100);
+  const inc = f.forfaits + f.servicios + f.hotel + f.noche + f.premios, exp = f.remontes + f.pistas + f.personal + f.edificios + f.otros + f.nieve;
   const row = { d: G.day, s: G.season, v: G.today | 0, sat: avg == null ? null : Math.round(avg), inc, exp, obr: f.obras, net: inc + exp, m: Math.round(G.money) };
   let wt = 0, wn = 0; for (const l of G.lifts) { const q = R.lift[l.id]; if (q.wn) l.cola = (l.cola ?? q.wt / q.wn) * .5 + q.wt / q.wn * .5; wt += q.wt || 0; wn += q.wn || 0; q.wt = q.wn = 0; }
-  row.cola = wn ? Math.round(wt / wn * 10) / 10 : 0; row.ser = f.servicios; row.pre = f.premios; G.turn = R.turned; T.cierre(row);
+  row.cola = wn ? Math.round(wt / wn * 10) / 10 : 0; row.ser = f.servicios; row.noche = f.noche + f.hotel; row.pre = f.premios; G.turn = R.turned; T.cierre(row);
   G.hist.push(row); if (G.hist.length > 90) G.hist.shift();
-  G.lastFin = f; G.fin = newFin(); G.lastOps = G.ops; G.ops = {}; R.sats = []; R.warnSoc = 0; G.boost = 0; R.night = true;
-  nightWork(); S.on('dayend', row);
+  G.lastFin = f; G.fin = newFin(); G.lastOps = G.ops; G.ops = {}; R.sats = []; R.warnSoc = 0; G.boost = 0;
+  S.on('dayend', row);
 }
 function nightWork() {
   let can = G.staff.pisa * 150;
   for (const p of G.pistes) { const tr = (p.today | 0) / p.len * ESC; p.q = clamp(p.q - 4, 0, 100); p.sec = p.sec.map(d => Math.max(0, d - tr * .8 - CUNDE)); p.sn = Math.min(...p.sec); p.last = p.today | 0; p.today = 0; }
   PER.noche();
   let mec = G.staff.mec * 2;
-  for (const l of [...G.lifts].sort((a, b) => a.cond - b.cond)) { l.cond = clamp(l.cond - (l.over ? .02 : .034) + (mec-- > 0 ? .06 : 0), .2, 1); l.fail = 0; }
+  for (const l of [...G.lifts].sort((a, b) => a.cond - b.cond)) { l.cond = clamp(l.cond - (l.over ? .028 : .048) + (mec-- > 0 ? .085 : 0), .2, 1); l.fail = 0; }
 }
 function newDay() {
   G.day++; G.h = OPEN; half = -1; G.today = 0; R.night = false; R.guests = []; R.cars = [];
@@ -971,18 +969,18 @@ function newDay() {
   { const a = [], c = []; for (const p of G.pistes) if (!p.closed && !p.ob) { if (p.sn < need(p) && !p.warn) { p.warn = 1; c.push(p); } else if (p.warn && p.sn > need(p) + 2) { p.warn = 0; a.push(p); } }
     if (c.length > 2) say(tx`Cierran ${c.length} pistas por falta de nieve.`, 'bad'); else for (const p of c) say(tx`${p.name} cierra por falta de nieve.` + (p.gun ? '' : ' ' + tx('Tócala para ponerle cañones.')), 'bad', p.pts[0]);
     if (a.length > 2) say(tx`Ya hay nieve: abren ${a.length} pistas más.`, 'ok'); else for (const p of a) say(tx`Ya hay nieve en ${p.name}: abre hoy.`, 'ok', p.pts[0]); }
-  if (G.day >= G.evDay && !G.ev && G.pistes.length) { G.ev = { k: pick(Object.keys(EVENTS).filter(k => EVENTS[k].ok(G))) }; G.evDay = G.day + 6 + Math.floor(Math.random() * 6); S.on('event'); } else if (G.ev && G.ev.age++ > 2) G.ev = null;
+  if (G.day >= G.evDay && !G.ev && G.pistes.length) { G.ev = { k: pick(Object.keys(EVENTS).filter(k => EVENTS[k].ok(G))) }; G.evDay = G.day + 4 + Math.floor(Math.random() * 5); S.on('event'); } else if (G.ev && G.ev.age++ > 1) G.ev = null;
   if (G.ev) G.ev.age |= 0;
   S.rebuild(); planArrivals();
   if (R.turned > 8) say(tx`Hoy se quedan fuera ${R.turned} visitantes: falta aparcamiento.`, 'bad');
   if (G.money < 0) say(tx('Estás en números rojos. Sube ingresos, recorta gastos o pide un préstamo.'), 'bad');
-  S.on('newday');
+  S.on('newday'); if (S.estrena()) S.on('especial', S.semana());
 }
 
 /* ---------- Imprevistos ---------- */
 const EVENTS = {
   cole: { ok: () => 1, t: 'Excursión escolar', d: 'Un colegio quiere traer a 30 alumnos hoy a mitad de precio.', a: 'Que vengan', b: 'Hoy no', yes() { R.come.push({ t: G.h + .05, n: 30, bus: 1 }); pay(-Math.round(G.price * 15), 'otros'); return tx('El autobús ya sube por la carretera.'); }, no: () => tx('Buscarán otra montaña.') },
-  tele: { ok: () => G.money > 3000, t: 'Un equipo de televisión', d: 'Grabarán la estación si les pagas estancia y comidas: 1.500 €.', a: 'Pagar 1.500 €', b: 'Rechazar', yes() { pay(-1500, 'otros'); G.ad = { k: 'redes', left: 5 }; return tx('El reportaje traerá más gente durante cinco días.'); }, no: () => tx('Se van a grabar vacas.') },
+  tele: { ok: () => G.money > 3000, t: 'Un equipo de televisión', d: 'Grabarán la estación si les pagas estancia y comidas: 1.500 €.', a: 'Pagar 1.500 €', b: 'Rechazar', yes() { pay(-1500, 'otros'); G.ad = { k: 'redes', left: 4 }; return tx('El reportaje traerá más gente durante cuatro semanas.'); }, no: () => tx('Se van a grabar vacas.') },
   carrera: { ok: () => G.pistes.some(p => p.diff > 1 && openP(p)), t: 'Carrera regional', d: 'La federación busca una pista roja o negra bien cuidada. Premio: 4.000 €.', a: 'Ofrecer la pista', b: 'Pasar', yes() { const p = G.pistes.filter(p => p.diff > 1 && openP(p)).sort((a, b) => b.q - a.q)[0]; if (p.q >= 60) { pay(4000, 'premios'); G.rep = Math.min(100, G.rep + 4); return tx`La carrera en ${p.name} es un éxito.`; } G.rep = Math.max(5, G.rep - 3); return tx`${p.name} estaba demasiado pisada y se suspende la carrera.`; }, no: () => tx('La harán en otro valle.') },
   inspector: { ok: () => G.lifts.length > 1, t: 'Inspección de remontes', d: 'Puedes pagar 1.200 € por una revisión a fondo o arriesgarte a la visita.', a: 'Pagar revisión', b: 'Arriesgarse', yes() { pay(-1200, 'otros'); for (const l of G.lifts) l.cond = 1; return tx('Todos los remontes quedan como nuevos.'); }, no() { const bad = G.lifts.filter(l => l.cond < .75).length; if (bad) { pay(-900 * bad, 'otros'); return tx`Multa por los remontes en mal estado: ${bad}.`; } return tx('El inspector no encuentra nada. Bien hecho.'); } }
 };
@@ -996,12 +994,13 @@ let slow = 0;
 S.tick = dt => {
   if (G.sum) { const w = G.sum.w; G.sum.f = (G.sum.f || 0) + dt / 7; G.t += dt; if (G.sum.f >= 1) { G.sum.f = 0; summerWeek(); } goals(dt); return; }
   snowClock();
-  const day = G.h >= OPEN && G.h < CLOSE, h0 = G.h;
-  G.h += day ? dt * (CLOSE - OPEN) / DAY : G.h >= CLOSE && G.h < 20 ? dt * (CLOSE - OPEN) / DAY * 1.8 : dt * (24 - 20 + OPEN) / NIGHT; G.t += dt;
-  if (h0 < CLOSE && G.h >= CLOSE) closeDay();
-  for (const h of [15.6, 16.7, 17.4, 18]) if (h0 < h && G.h >= h && R.guests.some(g => g.st == 'stop')) arrive({ bus: 1, n: 0 });
+  const day = G.h < CLOSE, h0 = G.h;
+  G.h += dt * NOC.ritmo(G.h); G.t += dt; if (!day) NOC.tick(h0, G.h);
+  if (h0 < CLOSE && G.h >= CLOSE) { R.night = true; NOC.anochece(); for (const p of G.pistes) p.qc = p.q; nightWork(); G.noc.pis = (R.groom || []).map(p => p.id); S.on('noche', G.noc); }
+  for (const h of [15.6, 16.7, 17.4, 18, 19.4, 21]) if (h0 < h && G.h >= h && R.guests.some(g => g.st == 'stop')) arrive({ bus: 1, n: 0 });
+  if (h0 < 19 && G.h >= 19) { for (const g of R.guests) if (g.st != 'out' && (g.st != 'walk' || !g.leave)) { if (g.car) g.car.back++; if (g.st == 'in' && g.b) g.b.in--; out(g); } for (const id in R.lift) { const q = R.lift[id]; q.q = []; q.car.forEach(c => c.length = 0); } } // con las pistas cerradas ya no queda nadie en la montaña
   for (const c of R.cars) stepCar(c, dt); R.cars = R.cars.filter(c => c.st != 'gone');
-  if (G.h >= 24 + OPEN) newDay();
+  if (G.h >= 24 + OPEN) { closeDay(); newDay(); }
   while (R.come.length && R.come[R.come.length - 1].t <= G.h && G.h < 14.5) arrive(R.come.pop());
   for (const g of R.guests) if (g.st == 'walk' && g.then == 'top') { const d = dist(g.x, g.z, g.tx, g.tz); if (d < 1) { const r = R.lift[g.up.id]; if (r) { leaveTop(g, r); } else g.then = 'think'; } }
   for (const l of G.lifts) stepLift(l, dt);
@@ -1018,7 +1017,7 @@ function goals(dt) {
 }
 S.loan = n => { if (G.sand) return; if (n > 0 && G.loan + n > 60000) return; if (n < 0) { n = -Math.min(-n, G.loan, Math.max(0, G.money)); } G.loan += n; G.money += n; };
 S.advert = k => { const a = ADS[k]; if (G.ad || G.money < a.cost) return; pay(-a.cost, 'otros'); G.ad = { k, left: a.days }; };
-if (!root.PERSONAL) require('./personal.js'); const PER = S.PER = root.PERSONAL(S, { tx, say, mood }); S.loc = () => L.loc[L.id];
+const NOC = S.NOC = (root.TEMPORADA || require('./temporada.js'))(S, { pay, capOf, lv, off }); if (!root.PERSONAL) require('./personal.js'); const PER = S.PER = root.PERSONAL(S, { tx, say, mood }); S.loc = () => L.loc[L.id];
 if (!root.RETOS) require('./retos.js'); T = S.RETOS = root.RETOS(S, { tx, openP, off, nom, loc: () => L.loc[L.id] });
 root.SIM = S; if (typeof module != 'undefined') module.exports = S;
 })(typeof window != 'undefined' ? window : globalThis);
