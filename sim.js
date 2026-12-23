@@ -211,7 +211,7 @@ S.fresh = (map, name) => ({
   v: 4, map, name: name || MAPS[map].n, money: 60000, day: 0, h: 8.5, season: 1, rep: 50, stars: 1, visitors: 0, price: 22, loan: 0,
   lifts: [], pistes: [], blds: [{ id: 1, t: 'taquilla', x: 6, z: 90, a: 0 }], staff: { pisa: 1, soc: 0, mec: 0 },
   cal: SEASON, fc: [], sum: { w: 26 }, snow: null, water: 400, res: 0, vil: 1, obg: [], guns: 1,
-  ad: null, boost: 0, corta: 1, fin: newFin(), hist: [], ops: {}, lastOps: {}, nid: 2, present: 0, best: {}, skied: 0, ev: null, evDay: 4, t: 0
+  ad: null, boost: 0, corta: 1, fin: newFin(), hist: [], ops: {}, lastOps: {}, nid: 2, present: 0, best: {}, skied: 0, ev: null, evDay: 2, t: 0
 });
 S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
@@ -455,7 +455,7 @@ function summerWeek() {
   workWeeks(1); if (g.w == SUMMER - 5) for (const [o, w] of S.pending()) if (o && !w.av && S.prevision(o, w).tarde) { w.av = 1; say(tx`${nom(o)} no llegará a tiempo: quedará a medias hasta el próximo verano.`, 'bad', o.pts ? o.pts[0] : [o.x ?? o.ax, o.z ?? o.az]); }
   S.on('snow'); S.on('week');
   if (g.w >= SUMMER) { // empieza la temporada
-    G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) G.season = 1; G.day = 0; G.h = OPEN; G.evDay = 4; G.fc = []; while (G.fc.length < 4) G.fc.push(weather(G.fc.length, G.fc[G.fc.length - 1])); if (G.fc[0].k == 'lluvia') G.fc[0] = { k: 'sol', t: -3, s: 0, c: cotaOf(-3), a: 9, b: 12, dc: 0 };
+    G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) G.season = 1; G.day = 0; G.h = OPEN; G.evDay = 2; G.fc = []; while (G.fc.length < 4) G.fc.push(weather(G.fc.length, G.fc[G.fc.length - 1])); if (G.fc[0].k == 'lluvia') G.fc[0] = { k: 'sol', t: -3, s: 0, c: cotaOf(-3), a: 9, b: 12, dc: 0 };
     const ant = G.pistes.map(p => p.sec); R.guns = {}; newSnow(); G.pistes.forEach((p, i) => { const c = G.guns && !p.closed ? guns(p) : 0; p.sec = secs(p).map((y, k) => Math.max(S.depth(y) * .85, c && ant[i] ? Math.min(TARGET, ant[i][k] || 0) : 0)); p.sn = Math.min(...p.sec); p.q = 95; p.warn = +(p.sn < need(p)); });
     G.first ??= 1; { const n = G.pistes.filter(p => !p.ob && !p.closed), k = n.filter(p => !p.warn).length; if (k < n.length) say(k ? tx`Abren ${k} de ${n.length} pistas. Las demás esperan más nieve.` : tx('Todavía no hay nieve para abrir ninguna pista. Los cañones ayudan a empezar antes.'), k ? 'ok' : 'bad'); }
     G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); madruga(); S.on('newday'); S.on('winter');
@@ -1003,7 +1003,7 @@ function newDay() {
   { const a = [], c = []; for (const p of G.pistes) if (!p.closed && !p.ob) { if (p.sn < need(p) && !p.warn) { p.warn = 1; c.push(p); } else if (p.warn && p.sn > need(p) + 2) { p.warn = 0; a.push(p); } }
     if (c.length > 2) say(tx`Cierran ${c.length} pistas por falta de nieve.`, 'bad'); else for (const p of c) say(tx`${p.name} cierra por falta de nieve.` + (S.conGun(p) ? '' : ' ' + tx('Tócala para encargar cañones para el próximo invierno.')), 'bad', p.pts[0]);
     if (a.length > 2) say(tx`Ya hay nieve: abren ${a.length} pistas más.`, 'ok'); else for (const p of a) say(tx`Ya hay nieve en ${p.name}: abre hoy.`, 'ok', p.pts[0]); }
-  if (G.day >= G.evDay && !G.ev && G.pistes.length) { G.ev = { k: pick(Object.keys(EVENTS).filter(k => EVENTS[k].ok(G))) }; G.evDay = G.day + 4 + Math.floor(Math.random() * 5); S.on('event'); } else if (G.ev && G.ev.age++ > 1) G.ev = null;
+  if (G.day >= G.evDay && !G.ev && G.pistes.length) { const o = Object.keys(EVENTS).filter(k => EVENTS[k].ok(G)), n = o.filter(k => k != G.evU); G.ev = { k: pick(n.length ? n : o) }; G.evU = G.ev.k; G.evDay = G.day + 3 + Math.floor(Math.random() * 3); S.on('event'); } else if (G.ev && G.ev.age++ > 1) G.ev = null;
   if (G.ev) G.ev.age |= 0;
   S.rebuild(); planArrivals(); madruga();
   if (R.turned > 8) say(tx`Hoy se quedan fuera ${R.turned} visitantes: falta aparcamiento.`, 'bad');
