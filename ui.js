@@ -300,7 +300,7 @@ const local = () => { try { return JSON.parse(localStorage.getItem(KEYSAVE)); } 
 function store(far) { if (!playing) return; const s = S.save(); try { localStorage.setItem(KEYSAVE, JSON.stringify(s)); } catch { } if (far && db && !busy) { busy = true; db.doc(`data/users/${uid}/cota-alta`).set({ json: JSON.stringify(s), saved: s.saved }).catch(() => { }).finally(() => busy = false); } }
 const newest = () => { const a = local(), b = cloud; return !a ? b : !b ? a : b.saved > a.saved ? b : a; };
 const saves = () => [newest()].filter(Boolean); // hoy se guarda una sola partida; la portada ya recorre una lista
-function cont() { const s = saves()[0], b = $('cont'); b.hidden = !s; $('nueva').textContent = tx(s ? 'Empezar otra estación' : 'Crear mi estación'); if (s) b.innerHTML = `<i style="background-image:url(img/${s.map}.jpg)"></i><b>${esc(s.name)}</b><small>${s.sum ? tx('Obras de verano') : tx`Temporada ${s.season}, día ${s.day + 1}`}. ${s.sand ? 'Sandbox' : eur(s.money)}</small><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M10 6l8 8-8 8"/></svg>`; }
+function cont() { const s = saves()[0], b = $('cont'); b.hidden = !s; $('nueva').textContent = tx(s ? 'Empezar otra estación' : 'Crear mi estación'); if (s) b.innerHTML = `<i style="background-image:url(img/${s.map}-mapa.jpg)"></i><b>${esc(s.name)}</b><small>${s.sum ? tx('Obras de verano') : tx`Temporada ${s.season}, día ${s.day + 1}`}. ${s.sand ? 'Sandbox' : eur(s.money)}</small><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M10 6l8 8-8 8"/></svg>`; }
 const ask = (t, p, no, si, f) => { $('askt').textContent = tx(t); $('askp').textContent = tx(p); $('askn').textContent = tx(no); $('asky').textContent = tx(si); $('ask').hidden = false; $('askn').onclick = () => $('ask').hidden = true; $('asky').onclick = () => { $('ask').hidden = true; f(); }; $('asky').focus(); };
 const SON = on => `<svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 11v6h4l6 5V6l-6 5zM${on ? '19 10.500c2 2 2 5 0 7M22 7.500c4 4 4 9 0 13' : '19 11l6 6M25 11l-6 6'}"/></svg>`;
 function sonido(v = !mute) { mute = v; try { localStorage.setItem('estacion-sonido', mute ? '0' : '1'); } catch { } $('son').innerHTML = SON(!mute); $('son').classList.toggle('off', mute); $('son').setAttribute('aria-label', tx(mute ? 'Activar sonido' : 'Silenciar')); } sonido(mute); $('son').onclick = () => sonido();
@@ -308,27 +308,35 @@ addEventListener('visibilitychange', () => { if (document.hidden) store(true); }
 
 /* ---------- Portada y arranque ---------- */
 function load(g) { V.reset = true; S.start(g); V.snow(true); G = S.G; V.sel = null; V.sync(); }
-let pickd = 'grandvalira', mode = 'cero', hero = 0; const shows = {}, HERO = { cerler: [2, 62, 92, .3, .5], masella: [0, 60, 92, .3, .4], grandvalira: [4, 64, 96, .3, .5] };
+let pickd = 'grandvalira', mode = 'cero';
 // Países y sus estaciones. Para añadir una basta con ponerla en la lista de su país.
 const PAIS = { ad: { n: 'Andorra', m: ['grandvalira'], f: '<rect width="10" height="20" fill="#10069f"/><rect x="9" width="12" height="20" fill="#fedd00"/><rect x="20" width="10" height="20" fill="#d50032"/><path d="M13 7h4v4c0 2-2 3-2 3s-2-1-2-3z" fill="#c7472e"/>' }, es: { n: 'España', m: ['cerler', 'masella'], f: '<rect width="30" height="20" fill="#c60b1e"/><rect y="5" width="30" height="10" fill="#ffc400"/>' } }, paisDe = m => Object.keys(PAIS).find(k => PAIS[k].m.includes(m));
-function demo() { // la montaña elegida, ya montada, de fondo en la portada
-  playing = false; let g = shows[pickd] ? JSON.parse(shows[pickd]) : S.ready(pickd); shows[pickd] = shows[pickd] || JSON.stringify(g); g.h = 9; S.start(g); S.openSeason(); g = S.G; g.h = 9; g.fc[0] = { ...g.fc[0], k: 'sol', t: -5, s: 0 }; g.snow.d = g.snow.d.map(d => Math.max(d, 95)); g.snow.f = g.snow.f.map(() => 9);
-  for (let i = 0; i < 700; i++) S.tick(.06); G = g; V.snow(true); V.reset = true; V.sync(); { const q = HERO[pickd], ov = !$('pick').hidden; Object.assign(C, ov ? { x: 0, tx: 0, z: -30, tz: -30, d: 330, td: 330, yaw: 0, pitch: .34 } : { x: q[0], tx: q[0], z: q[1], tz: q[1], d: q[2], td: q[2], yaw: q[4], pitch: q[3] }); }
+const foto = () => { // la portada es una foto de la montaña: no carga ni dibuja nada en 3D
+  const f = $('foto'), k = pickd; if (f.dataset.k == k) return; f.dataset.k = k; const i = new Image(), pon = () => { if (f.dataset.k != k) return; i.className = 'pon'; f.append(i); while (f.children.length > 2) f.firstChild.remove(); setTimeout(() => { while (f.children.length > 1 && f.lastChild == i) f.firstChild.remove(); }, 900); };
+  i.alt = ''; i.src = `img/${k}-${innerWidth < innerHeight ? 'alta' : 'ancha'}.jpg`; (i.decode ? i.decode() : Promise.resolve()).then(pon, pon);
+};
+let gl3d = false; // la vista 3D se prepara al empezar a jugar
+function arranca(k, f) { // baja la montaña, monta la escena y entra
+  const L = $('load'); $('warn').hidden = true; $('title').classList.add('carga'); L.hidden = false;
+  V.load(k).then(() => new Promise(r => setTimeout(r, 40))).then(() => {
+    if (!gl3d) { try { V.init(cv); gl3d = true; } catch (e) { console.error(e); L.hidden = true; $('title').classList.remove('carga'); $('warn').hidden = false; $('warn').textContent = tx('Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.'); return; } requestAnimationFrame(loop); document.fonts?.ready.then(() => playing && V.sync()); }
+    play(f()); V.frame(.001); last = 0; L.hidden = true; $('title').classList.remove('carga'); $('title').hidden = true;
+  }).catch(e => { console.error(e); L.hidden = true; $('title').classList.remove('carga'); failed(); });
 }
-const REAL = {}, MODOS = [['new', 'cero'], ['sand', 'libre'], ['ready', 'lista']]; const drawMaps = () => { const pa = paisDe(pickd); $('paises').innerHTML = Object.entries(PAIS).map(([k, p]) => `<button type="button" data-c="${k}" aria-pressed="${k == pa}"><svg viewBox="0 0 30 20" aria-hidden="true">${p.f}</svg>${tx(p.n)}</button>`).join(''); $('maps').innerHTML = PAIS[pa].m.map(k => [k, S.MAPS[k]]).map(([k, m]) => `<button type="button" data-m="${k}" aria-pressed="${k == pickd}"><i style="background-image:url(img/${k}.jpg)"><svg viewBox="0 0 480 480" preserveAspectRatio="xMidYMid slice">${(REAL[k] = REAL[k] || m.real).map(q => `<path d="M${q[2] + 240} ${q[3] + 240}L${q[4] + 240} ${q[5] + 240}"/>`).join('')}</svg></i><span><b>${m.n}</b><small>${tx(m.where)}</small><small>${tx`${num(m.km)} km de pistas`}</small></span></button>`).join(''); };
+const MODOS = [['new', 'cero'], ['sand', 'libre'], ['ready', 'lista']]; const drawMaps = () => { const pa = paisDe(pickd); $('paises').innerHTML = Object.entries(PAIS).map(([k, p]) => `<button type="button" data-c="${k}" aria-pressed="${k == pa}"><svg viewBox="0 0 30 20" aria-hidden="true">${p.f}</svg>${tx(p.n)}</button>`).join(''); $('maps').innerHTML = PAIS[pa].m.map(k => [k, S.MAPS[k]]).map(([k, m]) => `<button type="button" data-m="${k}" aria-pressed="${k == pickd}"><i style="background-image:url(img/${k}-mapa.jpg)"></i><span><b>${m.n}</b><small>${tx(m.where)}</small><small>${tx`${num(m.km)} km de pistas`}</small></span></button>`).join(''); };
 const drawModes = () => { for (const [id, k] of MODOS) $(id).setAttribute('aria-pressed', mode == k); $('go').textContent = tx`Empezar en ${S.MAPS[pickd].n}`; };
-function choose(k, quiet) { pickd = k; drawMaps(); drawModes(); $('mapd').textContent = tx(S.MAPS[k].d); if (!quiet) { sfx('tap'); $('mapd').textContent += ' ' + tx('Cargando…'); V.load(k).then(() => { if (pickd != k || playing) return; demo(); $('mapd').textContent = tx(S.MAPS[k].d); }, failed); } }
+function choose(k, quiet) { pickd = k; drawMaps(); drawModes(); $('mapd').textContent = tx(S.MAPS[k].d); foto(); if (!quiet) sfx('tap'); }
 $('paises').onclick = e => { const b = e.target.closest('[data-c]'); if (b && b.dataset.c != paisDe(pickd)) choose(PAIS[b.dataset.c].m[0]); };
 $('maps').onclick = e => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m != pickd) choose(b.dataset.m); };
-function title() { store(true); cloud = null; choose(G.map, true); setTool(null); show(null); playing = false; for (const k of ['side', 'top', 'dock', 'goal', 'event', 'season']) $(k).hidden = true; $('tags').innerHTML = ''; demo(); $('title').hidden = false; $('pick').hidden = true; $('home').hidden = false; cont(); }
+function title() { store(true); cloud = null; choose(G.map, true); setTool(null); show(null); playing = false; for (const k of ['side', 'top', 'dock', 'goal', 'event', 'season']) $(k).hidden = true; $('tags').innerHTML = ''; $('title').hidden = false; $('pick').hidden = true; $('home').hidden = false; cont(); }
 function play(g, intro) {
-  load(g); playing = true; V.limpio = false; $('title').hidden = true; $('side').hidden = $('top').hidden = $('dock').hidden = false; $('goal').classList.toggle('abre', !g.skied && G.mis < 2); setSpeed(1); goal(); event(); hud();
+  load(g); playing = true; $('side').hidden = $('top').hidden = $('dock').hidden = false; $('goal').classList.toggle('abre', !g.skied && G.mis < 2); setSpeed(1); goal(); event(); hud();
   Object.assign(C, { x: 0, z: 0, tx: 0, tz: g.ready ? 20 : 74, d: 300, td: g.ready ? 170 : 90, yaw: 0, pitch: .5 }); store();
 }
 for (const [id, k] of MODOS) $(id).onclick = () => { sfx('tap'); mode = k; drawModes(); };
 $('nueva').onclick = () => { sfx('tap'); $('home').hidden = true; $('pick').hidden = false; $('title').scrollTop = 0; }; $('atras').onclick = () => { sfx('tap'); $('pick').hidden = true; $('home').hidden = false; $('warn').hidden = true; };
-$('go').onclick = () => { const f = () => { $('warn').hidden = true; V.load(pickd).then(() => play(mode == 'cero' ? S.fresh(pickd) : mode == 'libre' ? S.sandbox(pickd) : S.ready(pickd), true), failed); }; saves().length ? ask('¿Empezar otra estación?', 'De momento solo cabe una partida: la que tienes guardada se borrará.', 'Cancelar', 'Empezar', f) : f(); };
-$('cont').onclick = () => { const g = newest(); V.load(g.map).then(() => play(g), failed); };
+$('go').onclick = () => { const f = () => arranca(pickd, () => mode == 'cero' ? S.fresh(pickd) : mode == 'libre' ? S.sandbox(pickd) : S.ready(pickd)); saves().length ? ask('¿Empezar otra estación?', 'De momento solo cabe una partida: la que tienes guardada se borrará.', 'Cancelar', 'Empezar', f) : f(); };
+$('cont').onclick = () => { const g = newest(); arranca(g.map, () => g); };
 const failed = () => { $('warn').hidden = false; $('warn').textContent = tx('No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.'); };
 function hud() {
   const w = G.sum ? { k: 'sol', t: Math.round(S.temp(S.H0)) } : G.fc[0], n = G.sum ? null : G.fc[1], h = Math.floor(G.h % 24), mi = Math.floor(G.h % 1 * 6) * 10; $('rname').textContent = G.name; if ($('stars')._n != G.stars) { $('stars')._n = G.stars; $('stars').innerHTML = [1, 2, 3, 4, 5].map(i => STAR(i <= G.stars)).join(''); $('stars').setAttribute('aria-label', tx`${G.stars} de 5 estrellas`); }
@@ -345,20 +353,17 @@ let last = 0, ht = 0, amb = 0;
 function advance(dt) {
   let t = dt * (playing ? { 0: 0, 1: .32, 2: .8, 5: 3 }[speed] : .32); if (playing && !V.ride && tool) t = 0; // el tiempo espera mientras colocas algo
   while (t > 0) { const s = Math.min(t, .06); S.tick(s); t -= s; }
-  if (!playing) { const q = HERO[pickd] || [0, 0, 330, .3, 0], ov = !$('pick').hidden, u = Math.min(1, dt * 1.6), al = innerWidth < innerHeight * .8 ? 1 : 0; hero += dt; C.yaw += ((ov ? 0 : q[4]) + Math.sin(hero / 17) * .24 - C.yaw) * u; C.pitch += ((ov ? .34 : q[3]) - C.pitch) * u; C.td = ov ? 330 : q[2]; C.tx = ov ? 0 : q[0] + al * Math.sin(C.yaw) * 20; C.tz = ov ? -30 : q[1] + al * 20; V.limpio = !ov; if (!G.sum && G.h > 15.5) G.h = 9.5; }
   if (V.ride) { for (let k = Math.min(dt, .1); k > 0; k -= .017) BAJADA.step(Math.min(k, .017)); } else if (playing) { const f = dt * C.d * .7, x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); if (x || y) { C.tx = clamp(C.tx + (x * Math.cos(C.yaw) + y * Math.sin(C.yaw)) * f, -LIM, LIM); C.tz = clamp(C.tz + (y * Math.cos(C.yaw) - x * Math.sin(C.yaw)) * f, S.Z0 + 20, S.Z1 - 20); follow = null; } if (keys.KeyQ) C.yaw -= dt * 1.4; if (keys.KeyE) C.yaw += dt * 1.4; if (follow) { C.tx = follow.x; C.tz = follow.z; C.td = Math.min(C.td, 14); } }
-  if (dirty) { dirty = false; V.sync(); if (panel) show(panel, true); } if (snowy && performance.now() - painted > 2500) { snowy = false; painted = performance.now(); const q = G.pistes.map(p => p.sec.map(d => Math.min(12, d >> 2))).join(); if (q != psig) { psig = q; V.paint(); } }
+  if (dirty) { dirty = false; V.sync(); if (panel) show(panel, true); } if (snowy && performance.now() - painted > (touch ? 9000 : 2500)) { snowy = false; painted = performance.now(); const q = G.pistes.map(p => p.sec.map(d => Math.min(12, d >> 2))).join(); if (q != psig) { psig = q; V.paint(); } }
   if (playing) { if ((ht += dt) > .4) { ht = 0; hud(); } if ((saveT += dt) > 15) { saveT = 0; store(); } tags(); if (tool) dragging(dt); }
   if ((amb += dt) > .5) { amb = 0; ambient(); }
 }
-function loop(t) { requestAnimationFrame(loop); if (window.HOLD) return; const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; advance(dt); V.frame(dt); if (tool) pins(); }
-addEventListener('resize', () => V.size());
-$('langs').innerHTML = L10.ids.map(i => `<button type="button" data-l="${i}" lang="${i}">${L10.names[i]}</button>`).join(''); $('langs').onclick = e => { const b = e.target.closest('[data-l]'); if (b) speak(b.dataset.l); }; speak(L10.guess());
+function loop(t) { requestAnimationFrame(loop); if (window.HOLD || !playing) { last = 0; return; } const dt = Math.min(.1, (t - last) / 1000 || 0); if (!last) { last = t; return; } last = t; advance(dt); V.frame(dt); if (tool) pins(); }
+addEventListener('resize', () => { if (gl3d) V.size(); if (!playing) { $('foto').dataset.k = ''; foto(); } });
+$('langs').innerHTML = L10.ids.map(i => `<button type="button" data-l="${i}" lang="${i}" aria-label="${L10.names[i]}"><span>${L10.names[i]}</span><b>${i.toUpperCase()}</b></button>`).join(''); $('langs').onclick = e => { const b = e.target.closest('[data-l]'); if (b) speak(b.dataset.l); }; speak(L10.guess());
 window.GAME = { pins, advance, ride, play, select, setSpeed, get G() { return G; } };
 function boot(d) {
-  try { V.init(cv); } catch (e) { console.error(e); $('load').textContent = tx('Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.'); return; }
-  choose(d?.save?.map || newest()?.map || pickd, true);
-  V.load(pickd).then(() => { if (d?.save) { $('load').hidden = true; $('start').hidden = false; play(d.save); } else { demo(); $('load').hidden = true; $('start').hidden = false; cont(); } requestAnimationFrame(loop); document.fonts?.ready.then(() => V.sync()); }, () => $('load').textContent = tx('No se ha podido cargar la montaña. Recarga la página para intentarlo otra vez.'));
+  choose(d?.save?.map || newest()?.map || pickd, true); $('start').hidden = false; cont(); if (d?.save) arranca(d.save.map, () => d.save);
 }
 setTimeout(() => boot({}), 30);
 })();

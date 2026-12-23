@@ -1,6 +1,6 @@
 // Reglas del juego, sin nada de pantalla. Se puede ejecutar también en Node para probar el equilibrio.
 (function (root) {
-const S = {}, L = root.LANG || require('./lang.js'), tx = L.tx, WORD = { Telesilla: { en: '{0} chairlift', fr: 'Télésiège {0}', de: 'Sessellift {0}' }, Telecabina: { en: '{0} gondola', fr: 'Télécabine {0}', de: 'Gondelbahn {0}' } },
+const S = {}, L = root.LANG || require('./lang.js'), tx = L.tx, WORD = { Telesilla: { en: '{0} chairlift', fr: 'Télésiège {0}', de: 'Sessellift {0}', it: 'Seggiovia {0}', pt: 'Telecadeira {0}' }, Telecabina: { en: '{0} gondola', fr: 'Télécabine {0}', de: 'Gondelbahn {0}', it: 'Cabinovia {0}', pt: 'Telecabine {0}' } },
   // los remontes reales se guardan con su nombre en español; al mostrarlos se traduce solo la primera palabra
   nom = o => { if (!o.name) return tx(BLDS[o.t].n); const m = L.id != 'es' && MAP && MAP.real.some(q => q[0] == o.name) && /^(Telesilla|Telecabina) (.+)/.exec(o.name); return m ? WORD[m[1]][L.id].replace('{0}', m[2]) : o.name; }; S.nom = nom;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -2,7 +2,7 @@
 // Escalas: una unidad son 20-24 m de montaña. Las personas, coches y sillas van algo agrandados para que se vean.
 (function () {
 const S = window.SIM, V = window.VIEW = {}, T = THREE, { HALF, Z0, Z1, FAR, FZ, FC, height, clamp, smooth, dist } = S;
-const small = Math.min(innerWidth, innerHeight) < 560 || /[?&]bajo/.test(location.search);
+const small = Math.min(innerWidth, innerHeight) < 560 || matchMedia('(pointer:coarse)').matches; // teléfonos y tabletas
 const KB = .34, KP = .24, KC = .24; // edificios, personas, sillas
 const lin = c => new T.Color(c).convertSRGBToLinear();
 let snowT, uSnow, vilT, vctx, VS, nite = 0, ren, scene, cam, sun, hemi, sky, ground, far, maskT, mctx, dirT, dctx, treeT, noiseT, TS, clock = 0;
@@ -365,7 +365,7 @@ function drawPeople() {
 /* ---------- Cielo y luz ---------- */
 const KEY = [ // hora, cénit, horizonte, sol, fuerza sol, fuerza cielo
   [0, '#050a16', '#111c30', '#8ea6d8', .34, .2], [6.6, '#0f1c38', '#3a3f58', '#c98f7a', .3, .3], [8.1, '#2d5288', '#cdbfb4', '#ffd9b8', 2.3, .66], [10, '#1f4f92', '#a9c4dc', '#fff3e2', 2.8, .8], [15, '#1f4f92', '#b2c9dd', '#fff0da', 2.8, .8], [17, '#28497c', '#d9ab82', '#ffb076', 2, .55], [18.5, '#141f42', '#7a5666', '#d98a74', .5, .32], [20, '#050a16', '#111c30', '#8ea6d8', .34, .2], [24, '#050a16', '#111c30', '#8ea6d8', .34, .2]];
-const c1 = new T.Color(), c2 = new T.Color(), GREY = new T.Color('#a9b3bf'), GREYT = new T.Color('#79879a'), SD = new T.Vector3(); let shX = 1e9, shZ = 0, shR = 0, lastSun = -9;
+const c1 = new T.Color(), c2 = new T.Color(), GREY = new T.Color('#a9b3bf'), GREYT = new T.Color('#79879a'), SD = new T.Vector3(); let shX = 1e9, shZ = 0, shR = 0, shT = 0, lastSun = -9;
 let ldt = 0; function light() {
   const G = S.G, h = G.sum ? 14 + Math.sin(clock * .05) : G.h % 24, k = KEY.findIndex(a => a[0] > h), a = KEY[k - 1], b = KEY[k], f = (h - a[0]) / (b[0] - a[0]), day = h > 7.5 && h < 18, fl = S.falling(), wx = G.sum ? 'sol' : G.fc[0]?.k, cl = G.sum ? .22 : wx == 'sol' ? .12 : wx == 'nubes' ? .6 : fl ? wx == 'ventisca' ? 1 : .88 : .55;
   V.cloud = (V.cloud ?? cl) + (cl - (V.cloud ?? cl)) * Math.min(1, ldt * .7); const q = V.cloud, dark = day ? 1 : .25, u = sky.material.uniforms;
@@ -375,7 +375,7 @@ let ldt = 0; function light() {
   // el sol va por el sur: detrás de la montaña en estas caras norte, alto y rasante
   const ang = clamp((h - 8) / 10, 0, 1), az = -1.25 + ang * 2.5, el = (G.sum ? .75 : .34) + Math.sin(ang * Math.PI) * .4; SD.set(Math.sin(-az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el) * .45 + .18).normalize(); u.sd.value.copy(SD); u.si.value = day ? 1 - q * .85 : .1;
   const R = clamp(V.ride ? 20 : C.d * .95, 8, 300), tx = V.ride ? V.ride.x : C.x, tz = V.ride ? V.ride.z : C.z - (R > 120 ? 0 : C.d * .12);
-  if (Math.abs(ang - lastSun) > .012 || Math.abs(R - shR) > shR * .16 || dist(tx, tz, shX, shZ) > shR * .18) { lastSun = ang; shR = R; shX = tx; shZ = tz; const y = height(tx, tz), sc = sun.shadow.camera; sun.target.position.set(tx, y, tz); sun.target.updateMatrixWorld(); sun.position.set(tx + SD.x * 500, y + SD.y * 500, tz + SD.z * 500); sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 100; sc.far = 1000; sc.updateProjectionMatrix(); sun.shadow.bias = -.00002 - R * 2.6e-6; sun.shadow.normalBias = .0012 * R; shadows(); }
+  if ((Math.abs(ang - lastSun) > .012 || Math.abs(R - shR) > shR * .16 || dist(tx, tz, shX, shZ) > shR * .18) && (!small || V.ride || clock - shT > .35 || lastSun < -1)) { shT = clock; lastSun = ang; shR = R; shX = tx; shZ = tz; const y = height(tx, tz), sc = sun.shadow.camera; sun.target.position.set(tx, y, tz); sun.target.updateMatrixWorld(); sun.position.set(tx + SD.x * 500, y + SD.y * 500, tz + SD.z * 500); sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 100; sc.far = 1000; sc.updateProjectionMatrix(); sun.shadow.bias = -.00002 - R * 2.6e-6; sun.shadow.normalBias = .0012 * R; shadows(); }
   nite = 1 - smooth((si - .5) / 1.1); AR.u.uGlow.value = (1 - nite) * .22; glow.color.set('#1b2730').lerp(c2.set('#c98f45'), nite).convertSRGBToLinear(); glow.emissive.set('#e09a45').convertSRGBToLinear(); glow.emissiveIntensity = nite * 1.25; pools.opacity = nite * .5; hemi.groundColor.copy(c2.set(G.sum ? '#6f7d58' : '#a3aabb')).convertSRGBToLinear(); ren.toneMappingExposure = (V.ride ? .62 : .72) + nite * .5;
 }
 
@@ -548,8 +548,9 @@ V.snow = now => { // lleva la nieve de cada altura a la textura que usan suelo, 
 
 /* ---------- Cada montaña ---------- */
 let decor, shown; const imgs = {};
-const photo = f => imgs[f] || (imgs[f] = new Promise((ok, no) => new T.TextureLoader().load('img/' + f + '.jpg', t => { t.flipY = false; t.anisotropy = 8; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; ok(t); }, undefined, no)));
-V.load = id => Promise.all([photo(id), photo(id + '-lejos'), photo(id + '-verano'), photo(id + '-lejos-verano')]).then(t => { V.sat = V.sat || {}; V.sat[id] = t; });
+const photo = f => imgs[f] || (imgs[f] = new Promise((ok, no) => new T.TextureLoader().load('img/' + f + '.jpg', t => { t.flipY = false; t.anisotropy = small ? 4 : 8; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; ok(t); }, undefined, e => { delete imgs[f]; no(e); })));
+const datos = {}, ficha = id => S.MAPS[id].hm ? Promise.resolve() : datos[id] || (datos[id] = new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'maps/' + id + '.js'; e.onload = ok; e.onerror = () => { delete datos[id]; e.remove(); no(); }; document.head.append(e); }));
+V.load = id => Promise.all([ficha(id), photo(id), photo(id + '-lejos'), photo(id + '-verano'), photo(id + '-lejos-verano')]).then(t => { V.sat = V.sat || {}; V.sat[id] = t.slice(1); });
 // Malla por trozos que comparten vértices, para no dibujar lo que queda fuera de cámara
 function surface(n, cell, x0, z0, f, parts, lods = [1]) {
   const w = n + 1, p = new Float32Array(w * w * 3); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * w + i; p[k * 3] = i * cell + x0; p[k * 3 + 1] = f(i, j, k); p[k * 3 + 2] = j * cell + z0; }
@@ -569,7 +570,7 @@ function reshape() { const a = surf.pos.array; let ch = false; for (let k = 0; k
 const meshes = (sf, mat, sh) => { const g = new T.Group(); for (const q of sf.list) { const m = new T.Mesh(q[0], mat); m.lods = q; m.receiveShadow = sh; m.castShadow = sh; g.add(m); } return g; };
 let surf;
 V.setMap = () => {
-  if (shown == S.MAP.id) return; shown = S.MAP.id; V.reset = true; for (const o of [ground, far, decor, banks]) if (o) { scene.remove(o); o.traverse(k => k.geometry && k.geometry.dispose()); }
+  if (shown == S.MAP.id) return; shown = S.MAP.id; for (const k in V.sat) if (k != shown) { for (const t of V.sat[k]) t.dispose(); delete V.sat[k]; for (const f in imgs) if (f == k || f.startsWith(k + '-')) delete imgs[f]; } V.reset = true; for (const o of [ground, far, decor, banks]) if (o) { scene.remove(o); o.traverse(k => k.geometry && k.geometry.dispose()); }
   if (treeT) treeT.dispose(); const floor = new Uint8Array(S.MAP.treeA); const tw = HALF / 2 + 1; for (let j = 158; j < tw; j++) for (let i = 0; i < tw; i++) if (clearing(i * 4 - HALF, j * 4 + Z0)) floor[j * tw + i] = 0; treeT = new T.DataTexture(floor, tw, tw, T.LuminanceFormat); treeT.unpackAlignment = 1; treeT.magFilter = treeT.minFilter = T.LinearFilter; treeT.needsUpdate = true;
   const [a, b, a2, b2] = V.sat[shown]; uSnow.uLH.value.set(S.lo, S.hi); surf = surface(S.N, S.CELL, -HALF, Z0, (i, j, k) => S.HM[k], 16, [1, 2, 4]); paintVillage(); ground = meshes(surf, terrainMat(true, a, a2), true); scene.add(ground);
   far = meshes(surface(S.FN, FC, -FAR, FZ, (i, j, k) => { const x = i * FC - FAR, z = j * FC + FZ, m = S.dentro(x, z); return m > 10 ? S.FM[k] - 60 : m >= 0 ? height(x, z) - .2 : S.FM[k]; }, 4), terrainMat(false, b, b2), false); scene.add(far);
@@ -577,8 +578,8 @@ V.setMap = () => {
 };
 /* ---------- Arranque ---------- */
 V.init = canvas => {
-  ren = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); V.ren = ren; V.pr = Math.min(devicePixelRatio || 1, small ? 1.4 : 1.6); ren.setPixelRatio(V.pr);
-  ren.outputEncoding = T.sRGBEncoding; ren.toneMapping = T.ACESFilmicToneMapping; ren.physicallyCorrectLights = false; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
+  ren = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); V.ren = ren; V.pr = V.pr0 = Math.min(devicePixelRatio || 1, small ? 1.4 : 1.6); try { RITMO.n = Math.min(NIVEL.length - 1, +localStorage.getItem('estacion-calidad') || 0); V.pr *= NIVEL[RITMO.n][0]; } catch { } ren.setPixelRatio(V.pr);
+  ren.outputEncoding = T.sRGBEncoding; ren.toneMapping = T.ACESFilmicToneMapping; ren.physicallyCorrectLights = false; ren.shadowMap.enabled = true; ren.shadowMap.type = small ? T.PCFShadowMap : T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
   scene = V.scene = new T.Scene(); scene.fog = new T.FogExp2(0xffffff, .0007); cam = new T.PerspectiveCamera(38, 1, .5, 5600); noiseT = makeNoise(); const sd = new Uint8Array(80); snowT = new T.DataTexture(sd, 20, 1, T.RGBAFormat); snowT.magFilter = snowT.minFilter = T.LinearFilter; snowT.needsUpdate = true; uSnow = { tSnow: { value: snowT }, uLH: { value: new T.Vector2(0, 60) } }; VS = small ? 2048 : 4096; { const c = document.createElement('canvas'); c.width = c.height = VS; vctx = c.getContext('2d'); vilT = new T.CanvasTexture(c); vilT.flipY = false; vilT.anisotropy = 8; vilT.premultiplyAlpha = false; }
   matte = solid(.88); metal = solid(.5, .25, .5); cloth = solid(.8, 0, .3); glow = new T.MeshStandardMaterial({ roughness: .12, metalness: .4, vertexColors: true }); glow.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=vColor.r;'); };
   sky = new T.Mesh(new T.SphereGeometry(5000, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new T.Color() }, b: { value: new T.Color() }, s: { value: new T.Color() }, sd: { value: new T.Vector3() }, si: { value: 1 }, cl: { value: 0 }, t: { value: 0 }, n: { value: noiseT } }, vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -591,7 +592,16 @@ V.init = canvas => {
   flakes = quadMesh(quads(3000)); { const a = flakes.geometry.attributes; for (let i = 0; i < 3000; i++) { a.pos.setXYZ(i, Math.random() * 40 - 20, Math.random() * 40 - 20, Math.random() * 40 - 20); a.dat.setXYZW(i, .07 + Math.random() * .08, .9, 0, 1); } } const rp = new Float32Array(5400); for (let i = 0; i < 900; i++) { rp[i * 6] = Math.random() * 30 - 15; rp[i * 6 + 1] = Math.random() * 32 - 16; rp[i * 6 + 2] = Math.random() * 30 - 15; rp[i * 6 + 3] = rp[i * 6]; rp[i * 6 + 5] = rp[i * 6 + 2]; } const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(rp, 3)); rain = new T.LineSegments(rg, new T.LineBasicMaterial({ color: 0x9fb0c0, transparent: true, opacity: .35, fog: false, depthWrite: false })); rain.frustumCulled = false; scene.add(rain); puffInit(); V.size();
 };
 V.size = () => { ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < .8 ? 54 : 38; cam.updateProjectionMatrix(); };
-let rain, slow = 0, frames = 0;
+let rain;
+// Fluidez: mide cada medio segundo y, si el equipo no llega a 50 imágenes por segundo, quita definición y árboles lejanos hasta que llega
+const NIVEL = [[1, 1], [.84, .8], [.72, .65], [.6, .5], [.52, .38]], RITMO = { n: 0, t: [], base: 0, fijo: false, espera: 40 };
+const nivel = n => { RITMO.n = n; V.pr = V.pr0 * NIVEL[n][0]; ren.setPixelRatio(V.pr); V.size(); RITMO.t = []; RITMO.espera = 12; try { localStorage.setItem('estacion-calidad', n); } catch { } };
+function ritmo(dt) {
+  const q = RITMO; if (q.espera > 0) { q.espera--; return; } q.t.push(dt); if (q.t.length < 40) return; const m = q.t.sort((a, b) => a - b)[20]; q.t = []; if (q.fijo || m < .0205) { q.base = 0; return; }
+  if (!q.base) { q.base = m; q.de = q.n; } else if (q.n - q.de >= 2 && m > q.base * .93) { q.fijo = true; nivel(q.de); return; } // no mejora: el navegador limita las imágenes (ahorro de batería) y bajar más no sirve
+  if (q.n < NIVEL.length - 1) nivel(q.n + 1); else q.fijo = true;
+}
+V.ritmo = RITMO;
 V.frame = dt => {
   clock += dt; ldt = dt; light(); drawPeople(); camera(dt); sky.position.copy(cam.position);
   const m = V.ride; for (const [i, q] of me.entries()) if (q.visible = !!m && !!m.board == !!i) { const fp = BAJADA.first; q.castShadow = true; q.material = fp ? shadowOnly : PM.ski[0].material; q.position.set(m.x, m.y, m.z); q.rotation.set(m.pit, m.dir, m.lean * .55, 'YXZ'); q.geometry.attributes.look.setX(0, clamp(.5 - m.edge * .62, 0, 1)); q.geometry.attributes.look.needsUpdate = true; }
@@ -602,12 +612,11 @@ V.frame = dt => {
     else for (let i = 0; i < n; i++) { let y = a.getY(i) - dt * (2.6 + i % 5 * .4), x = a.getX(i) + dt * wd * (.6 + (i % 7) / 10); if (y < -20) y += 40; if (x > 20) x -= 40; a.setXYZ(i, x, y, a.getZ(i)); }
     a.needsUpdate = true; }
   for (const q of ground.children) { const c = q.geometry.boundingSphere, d = cam.position.distanceTo(c.center) - 42; q.geometry = q.lods[d > (small ? 170 : 260) ? 2 : d > (small ? 60 : 110) ? 1 : 0]; }
-  nearTrees(); for (const q of chunks) { const u = q.userData, d = dist(u.x, u.z, cam.position.x, cam.position.z); q.count = Math.round(u.n * (d > 700 ? .55 : d > 480 ? .75 : 1)); }
+  nearTrees(); for (const q of chunks) { const u = q.userData, d = dist(u.x, u.z, cam.position.x, cam.position.z); q.count = Math.round(u.n * (d > 700 ? .55 : d > 480 ? .75 : 1) * (d > 150 ? NIVEL[RITMO.n][1] : 1)); }
   const o = clamp((C.d - 35) / 90, .12, .85); for (const e of edgeMat) e.opacity = m ? 0 : o; const ls = cam.aspect < .8 ? .034 : .026; for (const id in poles) { poles[id].scale.set(ls, ls, 1); if (m || C.d <= 26 || V.limpio) poles[id].visible = false; }
   if (!m && !V.limpio && C.d > 26 && tagT++ % 8 == 0) { const taken = [], gap = innerHeight * ls * .62; for (const p of S.G.pistes) { const q = poles[p.id]; if (!q) continue; const c = V.screen(q.position.x, q.position.y, q.position.z); q.visible = !!c && !taken.some(t => Math.abs(t[0] - c[0]) < gap && Math.abs(t[1] - c[1]) < gap); if (q.visible) taken.push(c); } } // los números que se taparían entre sí se esconden hasta acercarse
   if (RM.cableMat) { const u = RM.cableMat.uniforms; u.px.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (innerHeight * V.pr); u.fd.value = scene.fog.density; u.lum.value = 1 - nite * .6; }
   if (sticks) sticks.visible = C.d < 110 || !!m; ren.render(scene, cam);
-  // si el equipo no llega, baja la resolución poco a poco
-  if (!window.HOLD && dt > 0) { slow = slow * .95 + dt * .05; if (++frames > 90 && slow > .036 && V.pr > .75) { V.pr = Math.max(.75, V.pr * .85); ren.setPixelRatio(V.pr); V.size(); frames = 30; } }
+  if (!window.HOLD && dt > 0) ritmo(dt);
 };
 })();
