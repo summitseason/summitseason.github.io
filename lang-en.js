@@ -818,6 +818,18 @@
 "Más camillas y motos de nieve": "More beds and snowmobiles",
 "Clínica de montaña": "Mountain clinic",
 "Más bancos de trabajo": "More workbenches",
-"Nave de mantenimiento": "Maintenance hall"
+"Nave de mantenimiento": "Maintenance hall",
+"Ver los solares del pueblo ({0})": "See the village plots ({0})",
+"Probar otro solar ({0})": "Try another plot ({0})",
+"Este solar se abrirá con más estrellas": "This plot opens when you have more stars",
+"Aquí no cabe: hace falta un solar más grande": "It doesn't fit here: you need a bigger plot",
+"Toca un solar del pueblo, en ámbar, o cualquier terreno en verde.": "Tap a village plot, in amber, or any ground in green.",
+"En el pueblo da ambiente: viene más gente y se va más contenta.": "In the village it adds atmosphere: more people come and they leave happier.",
+"Construir en el pueblo le da ambiente: atrae a más gente, que se va más contenta. Cuenta más la variedad que repetir.": "Building in the village adds atmosphere: more people come and they leave happier. Variety counts more than repetition.",
+"Solar del pueblo": "Village plot",
+"Ambiente del pueblo": "Village atmosphere",
+"Qué cabe aquí": "What fits here",
+"El pueblo crece": "The village is growing",
+"Hay casas nuevas y más solares donde construir.": "There are new houses and more plots to build on."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { en: ["Marmot Way", "Old Larch", "The Shoulder", "North Gully", "Sunny Side", "Frozen Creek", "Lookout", "Snowfield", "The Cornice", "Fox Trail", "Wolf Pass", "The Chimney", "The Balcony", "Long Ridge", "Squirrel Run", "The Glacier", "Ptarmigan", "Stoat Alley", "Big Traverse", "Homeward", "High Pines", "Eagle", "The Gorge", "Shovel Bowl", "Vulture", "Cold Moon", "Silver Birch", "Thunder Drop", "Easy Street", "Last Light"] });

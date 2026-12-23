@@ -18,7 +18,7 @@ S.libre = t => !!(G.sand || G.lib.includes(t));
 T.oferta = () => G.sand ? [] : T.COLA.filter(t => !G.lib.includes(t)).slice(0, 2);
 T.falta = () => { const a = T.PASOS[G.paso - 1] || 0, b = T.PASOS[G.paso]; return b ? [Math.max(0, G.pres - a), b - a] : null; };
 S.elige = t => { if (!G.elige || !T.oferta().includes(t)) return; G.elige--; G.lib.push(t); S.on('libre', { t, c: S.consejo(t) }); };
-S.presti = n => { if (G.sand) return; G.pres += n; while (G.paso < T.PASOS.length && G.pres >= T.PASOS[G.paso]) { G.paso++; G.elige++; const s = Math.max(1, ...Object.keys(T.ESTRELLA).filter(k => k <= G.paso).map(k => T.ESTRELLA[k])); if (s > G.stars) { G.stars++; S.pay(T.BONO[G.stars], 'premios'); S.on('star', G.stars); } S.on('paso', T.oferta()); } };
+S.presti = n => { if (G.sand) return; G.pres += n; while (G.paso < T.PASOS.length && G.pres >= T.PASOS[G.paso]) { G.paso++; G.elige++; const s = Math.max(1, ...Object.keys(T.ESTRELLA).filter(k => k <= G.paso).map(k => T.ESTRELLA[k])); if (s > G.stars) { G.stars++; S.crece(); S.pay(T.BONO[G.stars], 'premios'); S.on('star', G.stars); } S.on('paso', T.oferta()); } };
 T.BONO = [0, 0, 8000, 18000, 35000, 70000];
 // Qué cambiaría en la estación con lo que se acaba de desbloquear: señala un sitio concreto
 S.consejo = t => {

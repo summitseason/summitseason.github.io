@@ -818,6 +818,18 @@
 "Más camillas y motos de nieve": "Più barelle e motoslitte",
 "Clínica de montaña": "Clinica di montagna",
 "Más bancos de trabajo": "Più banchi da lavoro",
-"Nave de mantenimiento": "Capannone di manutenzione"
+"Nave de mantenimiento": "Capannone di manutenzione",
+"Ver los solares del pueblo ({0})": "Vedi i lotti del paese ({0})",
+"Probar otro solar ({0})": "Prova un altro lotto ({0})",
+"Este solar se abrirá con más estrellas": "Questo lotto si aprirà con più stelle",
+"Aquí no cabe: hace falta un solar más grande": "Qui non ci sta: serve un lotto più grande",
+"Toca un solar del pueblo, en ámbar, o cualquier terreno en verde.": "Tocca un lotto del paese, in ambra, o qualsiasi terreno in verde.",
+"En el pueblo da ambiente: viene más gente y se va más contenta.": "In paese crea atmosfera: viene più gente e se ne va più contenta.",
+"Construir en el pueblo le da ambiente: atrae a más gente, que se va más contenta. Cuenta más la variedad que repetir.": "Costruire in paese crea atmosfera: viene più gente e se ne va più contenta. La varietà conta più della ripetizione.",
+"Solar del pueblo": "Lotto del paese",
+"Ambiente del pueblo": "Atmosfera del paese",
+"Qué cabe aquí": "Cosa ci sta",
+"El pueblo crece": "Il paese cresce",
+"Hay casas nuevas y más solares donde construir.": "Ci sono case nuove e più lotti dove costruire."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { it: ["La Marmotta", "I Larici", "La Spalla", "Canalone Nord", "Il Solatio", "Rio Gelato", "Belvedere", "Il Nevaio", "La Cornice", "La Volpe", "Passo del Lupo", "Il Camino", "Il Balcone", "Cresta Lunga", "Lo Scoiattolo", "Il Ghiacciaio", "La Pernice", "L’Ermellino", "Gran Traverso", "Il Rientro", "I Pini Alti", "L’Aquila", "La Gola", "La Conca", "L’Avvoltoio", "Luna Fredda", "Le Betulle", "Il Muro", "La Passeggiata", "Ultimo Sole"] });

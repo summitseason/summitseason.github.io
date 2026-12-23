@@ -818,6 +818,18 @@
 "Más camillas y motos de nieve": "Plus de lits et de motoneiges",
 "Clínica de montaña": "Clinique de montagne",
 "Más bancos de trabajo": "Plus d’établis",
-"Nave de mantenimiento": "Atelier de maintenance"
+"Nave de mantenimiento": "Atelier de maintenance",
+"Ver los solares del pueblo ({0})": "Voir les terrains du village ({0})",
+"Probar otro solar ({0})": "Essayer un autre terrain ({0})",
+"Este solar se abrirá con más estrellas": "Ce terrain s'ouvrira avec plus d'étoiles",
+"Aquí no cabe: hace falta un solar más grande": "Ça ne tient pas ici : il faut un terrain plus grand",
+"Toca un solar del pueblo, en ámbar, o cualquier terreno en verde.": "Touchez un terrain du village, en ambre, ou n'importe quel sol en vert.",
+"En el pueblo da ambiente: viene más gente y se va más contenta.": "Au village, il crée de l'ambiance : plus de monde vient et repart plus content.",
+"Construir en el pueblo le da ambiente: atrae a más gente, que se va más contenta. Cuenta más la variedad que repetir.": "Construire au village crée de l'ambiance : plus de monde vient et repart plus content. La variété compte plus que la répétition.",
+"Solar del pueblo": "Terrain du village",
+"Ambiente del pueblo": "Ambiance du village",
+"Qué cabe aquí": "Ce qui tient ici",
+"El pueblo crece": "Le village grandit",
+"Hay casas nuevas y más solares donde construir.": "Il y a de nouvelles maisons et plus de terrains à bâtir."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { fr: ["La Marmotte", "Les Mélèzes", "L’Épaule", "Couloir Nord", "L’Adret", "Ruisseau Gelé", "Le Belvédère", "Les Névés", "La Corniche", "Le Renard", "Pas du Loup", "La Cheminée", "Le Balcon", "Longue Crête", "L’Écureuil", "Le Glacier", "Le Lagopède", "L’Hermine", "Grande Traverse", "Le Retour", "Les Hauts Pins", "L’Aigle", "Les Gorges", "La Combe", "Le Vautour", "Lune Froide", "Les Bouleaux", "Le Mur", "La Promenade", "Dernier Soleil"] });

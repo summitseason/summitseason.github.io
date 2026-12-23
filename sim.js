@@ -79,8 +79,7 @@ S.setMap = id => {
     HM[k] = e + (H0 - e) * pad; if (HM[k] < S.lo) S.lo = HM[k]; if (HM[k] > S.hi) S.hi = HM[k];
   }
   makeRoad();
-  DECOR.length = 0; for (const d of [[...IGLESIA, 0, 'iglesia'], ...HOUSES]) { const [x, z] = d; if (Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) < 1.7 && Math.abs(height(x, z) - H0) < 7 && S.roadD(x, z) > 2.9) DECOR.push(d); } // solo casas en suelo llano
-  for (const [x, z] of DECOR) level(x, z, 1.5);
+  trazaPueblo();
   HM0.set(HM);
   for (let k = 0; k < FM.length; k++) FM[k] = y(f[k]);
 };
@@ -103,6 +102,42 @@ function height(x, z) {
 function grad(x, z, e = 1.5) { return [(height(x + e, z) - height(x - e, z)) / (2 * e), (height(x, z + e) - height(x, z - e)) / (2 * e)]; }
 const slope = (x, z) => Math.hypot(...grad(x, z, 2));
 const metres = h => Math.round(MAP.h0 + (h - H0) * MAP.sc), mt = u => Math.round(u * MAP.sc / 10) * 10, alti = (x, z) => height(x, z) - H0;
+
+/* ---------- Solares del pueblo ---------- */
+// El centro antiguo (iglesia, plaza y sus casas) no se toca. Junto a las calles quedan solares para los edificios del jugador: calle, lado (1 al sur, -1 al norte), x, radio que admite y estrellas con las que se abre.
+const CASAS = [], SOLAR = [], VENTAJA = { demanda: .12, gusto: .3, ronda: .45 }, SOLARES = [
+  [ATRAS, -1, 2.9, 1.75, 1], [CALLE, 1, 18.2, 2.85, 1], [ATRAS, 1, 5.4, 2.05, 1], [ATRAS, 1, -13.6, 2.05, 1],
+  [CALLE, -1, -21.5, 2.85, 1], [CALLE, -1, 23.6, 2.85, 1], [CALLE, -1, 31.6, 2.05, 1], [CALLE, -1, -30.5, 3.35, 1],
+  [CALLE, 1, 27.6, 2.05, 2], [ATRAS, -1, 22.6, 2.85, 3], [ATRAS, 1, 14.6, 2.05, 3], [ATRAS, 1, -23.2, 2.85, 4], [ATRAS, -1, 32.4, 2.05, 4], [ATRAS, 1, 23.4, 2.85, 5]];
+// Un edificio menor que su solar se arrima a la calle, para que las fachadas sigan la línea
+// y los que tienen terraza o piscina delante, a la distancia de la calle que piden ya mejorados al máximo
+const FRENTE = { cafe: 4.3, restaurante: 4.5, spa: 4.5, terraza: 5, escuela: 3.3, garaje: 4.1 }, FONDO = r => r < 2 ? 1.2 : r < 2.5 ? 1.1 : r < 3 ? .8 : .35;
+const enSolar = ([st, l, X, , ], r, j = 0, lejos = 0) => { const d = st.dir(X), k = Math.hypot(1, d), q = l * Math.max(r + 1.32, lejos), nx = -d / k, nz = 1 / k; return [+(X + nx * q).toFixed(2), +(st.at(X) + nz * q).toFixed(2), +(Math.atan2(-l * nx, -l * nz) + j).toFixed(3)]; };
+function trazaPueblo() { // qué casas y qué solares caben en esta montaña; el suelo de todos queda llano desde el principio
+  CASAS.length = SOLAR.length = 0; DECOR.length = 0;
+  SOLARES.forEach((q, i) => { const j = (hash(i, 77) - .5) * .12, [x, z, a] = enSolar(q, q[3], j); if (S.roadD(x, z) < q[3] + 1.25 || Math.abs(height(x, z) - H0) > 2.5 || relieve(x, z, q[3]) > .2) return; const [xf, zf] = enSolar(q, q[3], 0, q[3] + 1.32 + FONDO(q[3])); SOLAR.push({ i, x, z, a, xf, zf, f: FONDO(q[3]), r: q[3], e: q[4], j }); });
+  for (const d of [[...IGLESIA, 0, 'iglesia'], ...HOUSES]) { const [x, z, , k] = d; if (!(Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) < 1.7 && Math.abs(height(x, z) - H0) < 7 && S.roadD(x, z) > 2.9)) continue; // solo casas en suelo llano
+    if (k != 'iglesia' && SOLAR.some(s => dist(x, z, s.x, s.z) < s.r + 1.78 || dist(x, z, s.xf, s.zf) < Math.min(s.r, 2) + 1.78)) continue;
+    CASAS.push([...d, 1]); }
+  const lejos = ([x, z, , k]) => k == 'iglesia' ? -9 : Math.max(0, Math.abs(x + 4) - 27) / 5 + Math.max(0, z - 116) / 3.2 + hash(x, z) * 1.3, l = [...CASAS].sort((a, b) => lejos(a) - lejos(b)), n = Math.round(Math.min(20, l.length * .62)); // las del centro están siempre; el resto llega repartido entre las estrellas 2 y 5
+  l.forEach((d, i) => d[5] = i < n ? 1 : 2 + Math.floor((i - n) / (l.length - n) * 4));
+  for (const [x, z] of CASAS) level(x, z, 1.5); for (const s of SOLAR) { level(s.xf, s.zf, s.r, height(s.x, s.z)); level(s.x, s.z, s.r); }
+}
+S.crece = () => { // casas que hay con las estrellas de ahora; donde el jugador ya tiene algo no aparece ninguna
+  const n = DECOR.length; DECOR.length = 0; for (const d of CASAS) { const [x, z, , k, , e] = d; if (e > G.stars || k != 'iglesia' && (G.blds.some(b => dist(x, z, b.x, b.z) < (BLDS[b.t]?.r || 1.6) + 1.7) || S.roadD(x, z) < 2.6 || G.lifts.some(l => segDist(x, z, l.ax, l.az, l.bx, l.bz) < 2.6) || G.pistes.some(p => p.pts.some(q => dist(q[0], q[1], x, z) < 3)))) continue; DECOR.push(d); }
+  S.pueblo = [MAP.id, G.stars, DECOR.length].join(); return DECOR.length - n;
+};
+S.hueco = t => t == 'terraza' ? 2.7 : BLDS[t].r; // la terraza se alarga hacia delante al mejorarla: pide un solar grande
+S.solares = (t, no) => { const hay = G.blds.filter(b => b != no), m = G.money; G.money = 1e12; const o = sin('blds', no, () => SOLAR.map(s => { // t: qué edificio se quiere poner; no: el que se está trasladando. ok: libre y cabe. cerrado: faltan estrellas
+  const R0 = t ? S.hueco(t) : 0, [x, z] = t ? enSolar(SOLARES[s.i], Math.min(R0 + .12, s.r), 0, FRENTE[t]) : [s.x, s.z], b = hay.find(b => dist(b.x, b.z, s.x, s.z) < (BLDS[b.t]?.r || 1.6) + s.r - .3);
+  return { ...s, cx: s.x, cz: s.z, x, z, b, cerrado: s.e > G.stars, cabe: R0 <= s.r, ok: !b && s.e <= G.stars && R0 <= s.r && !S.checkBld(t || 'aseos', x, z) }; })); G.money = m; return o; };
+S.enPueblo = b => b.x > CALLE.a && b.x < CALLE.b && Math.min(Math.abs(b.z - CALLE.at(b.x)), Math.abs(b.z - ATRAS.at(b.x))) < 7.2;
+S.ambiente = () => { // de 0 a 1: cuánta vida dan al pueblo los edificios del jugador; cuenta más la variedad que repetir
+  if (!G) return 0; const v = {}; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob && (T.cap || T.beds) && S.enPueblo(b)) (v[b.t] = v[b.t] || []).push(1 + ((b.lv || 1) - 1) * .3); }
+  let p = 0; for (const k in v) v[k].sort((a, b) => b - a).forEach((n, i) => p += n * (i ? .35 : 1)); return clamp(p / 8, 0, 1);
+};
+const ronda = g => { // al acabar de esquiar, parte de la gente se queda a tomar algo en el pueblo
+  if (g.did.ronda || G.h > 16.6 || g.sat < 40 || dist(g.x, g.z, HUB.x, HUB.z) > 60) return; g.did.ronda = 1; const l = G.blds.filter(b => (b.t == 'cafe' || b.t == 'restaurante' || b.t == 'terraza') && !b.ob && S.enPueblo(b) && (b.in | 0) < capOf(b)); if (!l.length || Math.random() > .15 + VENTAJA.ronda * S.ambiente()) return; const b = pick(l); goTo(g, b.x, b.z, 'enter', b); return true; };
 
 /* ---------- Catálogo ---------- */
 const DIFF = [
@@ -160,7 +195,7 @@ const NAMES = ['Lucía', 'Mateo', 'Vega', 'Hugo', 'Carmen', 'Leo', 'Nora', 'Iker
 const SKILL = ['Debutante', 'Intermedio', 'Avanzado', 'Experto'];
 const SUIT = [[1, .35, .02, 0], [.4, 1, .6, .08], [.12, .6, 1, .7], [.04, .3, .85, 1]];
 S.dentro = (x, z) => Math.min(HALF - Math.abs(x), z - Z0, Z1 - z); // cuánto falta hasta el borde del mapa
-Object.assign(S, { HALF, Z0, Z1, FAR, FZ, FC, REACH: 28 * ESC,  CELL, N, HM, HUB, ROAD, LOT, STOP, CALLE, ATRAS, IGLESIA, mt, alti, MAPS, DECOR, DIFF, LIFTS, BLDS, STAFF, ADS, STARS, WX, NAMES, SKILL, height, grad, slope, metres, noise, fbm, clamp, smooth, dist });
+Object.assign(S, { HALF, Z0, Z1, FAR, FZ, FC, REACH: 28 * ESC,  CELL, N, HM, HUB, ROAD, LOT, STOP, CALLE, ATRAS, IGLESIA, CASAS, SOLAR, mt, alti, MAPS, DECOR, DIFF, LIFTS, BLDS, STAFF, ADS, STARS, WX, NAMES, SKILL, height, grad, slope, metres, noise, fbm, clamp, smooth, dist });
 
 const OPEN = 8.5, CLOSE = 17.5, DAY = 145, NIGHT = 7, REACH = 28 * ESC, SEASON = 24, STEP = 5; // cada día de juego son cinco del calendario
 S.largo = () => G && G.corta && G.season == 1 ? 14 : SEASON; S.OPEN = OPEN; S.CLOSE = CLOSE; S.SEASON = SEASON;
@@ -180,7 +215,7 @@ S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
   S.setMap(g.map); G = S.G = g; old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; T.start(G); PER.start(G, R);
   S.rebuild(); PER.alta();
-  const back = G.present | 0; G.present = 0;
+  S.crece(); const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
     const slots = S.lots().flatMap(p => Array.from({ length: S.plazas(p) }, (_, i) => [p, i])); let car = null;
     for (let i = 0; i < back; i++) { if (i % 3 == 0) { const q = slots.shift(); car = null; if (q) { const p = S.slot(...q); car = { lot: q[0], i: q[1], n: Math.min(3, back - i), back: 0, path: lane(p[0], p[1], q[0]), s: 0, st: 'park', x: p[0], z: p[1], dir: p[2] + Math.PI, end: p[2], col: i % 8 }; R.cars.push(car); } } spawn(true, null, car); }
@@ -447,6 +482,7 @@ S.checkBld = (t, x, z) => {
   if (!inside(x, z)) return tx('Fuera de la estación');
   if (relieve(x, z, T.r) > (T.flat || .34)) return T.park ? tx('Demasiada pendiente para un aparcamiento') : tx('Demasiada pendiente');
   for (const [dx, dz] of DECOR) if (dist(x, z, dx, dz) < T.r + 1.7) return tx('Ahí ya hay una casa del pueblo');
+  if (SOLAR.some(s => s.e > G.stars && dist(x, z, s.x, s.z) < s.r + T.r - .4)) return tx('Este solar se abrirá con más estrellas');
   if (S.roadD(x, z) < T.r + 1.2 || [CALLE, ATRAS].some(c => Math.abs(z - c.at(x)) < T.r + 1.1 && x > c.a && x < c.b)) return tx('Taparía la carretera');
   if (Math.abs(x - LOT.x) < 4.3 + T.r && Math.abs(z - LOT.z) < 2.6 + T.r) return tx('Ahí está el aparcamiento');
   for (const b of G.blds) if (dist(x, z, b.x, b.z) < T.r + (BLDS[b.t]?.r || 1.6) + .3) return tx('Choca con otro edificio');
@@ -659,7 +695,7 @@ S.capacity = () => 70 + G.blds.reduce((a, b) => a + (b.ob ? 0 : (b.road && !S.us
 S.demand = (w = G.fc[0]) => {
   const len = S.totalLen(); if (!len || !w) return 0;
   const kinds = new Set(G.pistes.filter(openP).map(p => p.diff)).size;
-  let d = (20 + Math.pow(len, .74) * 1.15) * Math.pow(G.rep / 55, 1.3) * clamp(Math.pow(S.fair() / G.price, 1.7), .05, 1.7) * (.82 + .07 * kinds) * WX[w.k].f * (1 + (G.vil - 1) * .11) * clamp(.8 + S.depth(H0 + (S.hi - H0) * .5) / 300, .8, 1.15);
+  let d = (20 + Math.pow(len, .74) * 1.15) * Math.pow(G.rep / 55, 1.3) * clamp(Math.pow(S.fair() / G.price, 1.7), .05, 1.7) * (.82 + .07 * kinds) * WX[w.k].f * (1 + (G.vil - 1) * .11) * (1 + VENTAJA.demanda * S.ambiente()) * clamp(.8 + S.depth(H0 + (S.hi - H0) * .5) / 300, .8, 1.15);
   if (weekend()) d *= 1.3;
   if (G.ad) d *= ADS[G.ad.k].f;
   return Math.round(d + G.boost);
@@ -750,7 +786,7 @@ function findBld(g, r) {
 const atHub = g => dist(g.x, g.z, HUB.x, HUB.z) < 24 * ESC || G.blds.some(b => b.road && !b.ob && dist(g.x, g.z, b.x, b.z) < 14 * ESC);
 function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
   const hub = atHub(g);
-  if (G.h > g.leaveH || g.sat < 14) return goHome(g);
+  if (G.h > g.leaveH || g.sat < 14) return ronda(g) || goHome(g);
   if (findBld(g, hub ? 90 : 50)) return;
   if (g.hun > 82 && !g.did.h) { g.did.h = 1; mood(g, -9, 'Tengo hambre y no hay dónde comer'); }
   if (g.wc > 82 && !g.did.w) { g.did.w = 1; mood(g, -9, 'No encuentro un baño'); }
@@ -827,7 +863,7 @@ function stepGuest(g, dt) {
     if (T.need == 'gear') g.gear = true; else if (T.need == 'learn') { g.learn = false; if (Math.random() < .6) { g.skill = 1; } } else g[T.need] = 0;
     if (T.need == 'hun') g.wc += 15;
     const view = T.need == 'hun' && alti(b.x, b.z) > 44;
-    mood(g, T.joy * (lv(b).joy || 1) * (view ? 1.6 : 1), T.need == 'learn' ? 'La clase me ha venido genial' : view ? 'Comer con estas vistas es otra cosa' : { hun: 'He comido bien', wc: 'Baños limpios, por fin', gear: 'Ya tengo mis esquís', tir: 'Esto sí que es descansar' }[T.need]);
+    mood(g, T.joy * (lv(b).joy || 1) * (view ? 1.6 : S.enPueblo(b) ? 1 + VENTAJA.gusto * S.ambiente() : 1), T.need == 'learn' ? 'La clase me ha venido genial' : view ? 'Comer con estas vistas es otra cosa' : { hun: 'He comido bien', wc: 'Baños limpios, por fin', gear: 'Ya tengo mis esquís', tir: 'Esto sí que es descansar' }[T.need]);
     // si el edificio está arriba, junto a la salida de un remonte, puede volver a esquiar desde ahí
     const top = G.lifts.map(l => [l, dist(l.bx, l.bz, g.x, g.z)]).filter(o => o[1] < 50 && R.lift[o[0].id].out.length).sort((a, c) => a[1] - c[1])[0];
     if (top && alti(g.x, g.z) > 10) return goTo(g, top[0].bx, top[0].bz, 'think'), g.up = top[0], g.then = 'top';

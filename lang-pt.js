@@ -818,6 +818,18 @@
 "Más camillas y motos de nieve": "Mais macas e motos de neve",
 "Clínica de montaña": "Clínica de montanha",
 "Más bancos de trabajo": "Mais bancadas de trabalho",
-"Nave de mantenimiento": "Galpão de manutenção"
+"Nave de mantenimiento": "Galpão de manutenção",
+"Ver los solares del pueblo ({0})": "Ver os terrenos da vila ({0})",
+"Probar otro solar ({0})": "Tentar outro terreno ({0})",
+"Este solar se abrirá con más estrellas": "Este terreno será liberado com mais estrelas",
+"Aquí no cabe: hace falta un solar más grande": "Não cabe aqui: é preciso um terreno maior",
+"Toca un solar del pueblo, en ámbar, o cualquier terreno en verde.": "Toque em um terreno da vila, em âmbar, ou em qualquer área verde.",
+"En el pueblo da ambiente: viene más gente y se va más contenta.": "Na vila ele dá vida: vem mais gente e vai embora mais contente.",
+"Construir en el pueblo le da ambiente: atrae a más gente, que se va más contenta. Cuenta más la variedad que repetir.": "Construir na vila dá vida a ela: vem mais gente e vai embora mais contente. A variedade conta mais que a repetição.",
+"Solar del pueblo": "Terreno da vila",
+"Ambiente del pueblo": "Vida na vila",
+"Qué cabe aquí": "O que cabe aqui",
+"El pueblo crece": "A vila cresce",
+"Hay casas nuevas y más solares donde construir.": "Há casas novas e mais terrenos para construir."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { pt: ["A Marmota", "Os Lariços", "O Ombro", "Canaleta Norte", "Lado do Sol", "Riacho Gelado", "O Mirante", "O Nevado", "A Cornija", "A Raposa", "Passo do Lobo", "A Chaminé", "A Varanda", "Crista Longa", "O Esquilo", "A Geleira", "A Perdiz", "O Arminho", "Grande Travessia", "A Volta", "Pinheiros Altos", "A Águia", "O Desfiladeiro", "A Concha", "O Abutre", "Lua Fria", "As Bétulas", "O Paredão", "O Passeio", "Último Sol"] });

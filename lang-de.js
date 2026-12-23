@@ -818,6 +818,18 @@
 "Más camillas y motos de nieve": "Mehr Betten und Schneemobile",
 "Clínica de montaña": "Bergklinik",
 "Más bancos de trabajo": "Mehr Werkbänke",
-"Nave de mantenimiento": "Wartungshalle"
+"Nave de mantenimiento": "Wartungshalle",
+"Ver los solares del pueblo ({0})": "Dorfgrundstücke zeigen ({0})",
+"Probar otro solar ({0})": "Anderes Grundstück ({0})",
+"Este solar se abrirá con más estrellas": "Dieses Grundstück öffnet sich mit mehr Sternen",
+"Aquí no cabe: hace falta un solar más grande": "Passt hier nicht: Du brauchst ein größeres Grundstück",
+"Toca un solar del pueblo, en ámbar, o cualquier terreno en verde.": "Tippe auf ein Dorfgrundstück in Bernstein oder auf grünes Gelände.",
+"En el pueblo da ambiente: viene más gente y se va más contenta.": "Im Dorf schafft es Stimmung: Es kommen mehr Gäste und sie gehen zufriedener.",
+"Construir en el pueblo le da ambiente: atrae a más gente, que se va más contenta. Cuenta más la variedad que repetir.": "Bauen im Dorf schafft Stimmung: Es kommen mehr Gäste und sie gehen zufriedener. Vielfalt zählt mehr als Wiederholung.",
+"Solar del pueblo": "Dorfgrundstück",
+"Ambiente del pueblo": "Stimmung im Dorf",
+"Qué cabe aquí": "Was hier passt",
+"El pueblo crece": "Das Dorf wächst",
+"Hay casas nuevas y más solares donde construir.": "Es gibt neue Häuser und mehr Grundstücke zum Bauen."
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { de: ["Murmeltier", "Lärchenhang", "Die Schulter", "Nordrinne", "Sonnenseite", "Eisbach", "Panorama", "Firnfeld", "Wächte", "Fuchsweg", "Wolfspass", "Der Kamin", "Balkon", "Langer Grat", "Eichhörnchen", "Gletscher", "Schneehuhn", "Hermelin", "Große Querung", "Talabfahrt", "Hochwald", "Adler", "Klamm", "Die Mulde", "Geier", "Kalter Mond", "Birkenhang", "Steilhang", "Bummelweg", "Abendsonne"] });
