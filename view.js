@@ -323,20 +323,27 @@ const shadows = () => { ren.shadowMap.needsUpdate = true; };
 
 /* ---------- Gente y coches ---------- */
 const MAXG = 700, MAXC = 240, JK = ['#8d2b2f', '#b98a35', '#2d5b5c', '#2c4a75', '#7f4560', '#40395c', '#a0552b', '#4a6a45', '#c9c8c2', '#22303f'].map(lin), CC = ['#c9cccf', '#2a2d31', '#5b6167', '#7a1f24', '#24364f', '#e2e2df', '#3f4a42', '#8b8f93'].map(lin);
-let PM, cats, flakes, me, carB, carP, buses;
+let PM, cats, flakes, me, meS, carB, carP, buses;
 const carGlass = [['cab', '#12161a'], ...[-.8, .8].flatMap(x => [-1.32, 1.32].map(z => ['cyl', '#141517', [x, .34, z], [.68, .24, .68], [0, 0, Math.PI / 2]])), ...[-.62, .62].flatMap(x => [['box', '#e6eaec', [x, .76, 2.1], [.36, .14, .12]], ['box', '#8c1a1f', [x, .86, -2.13], [.34, .16, .08]]]), ['box', '#1c1e21', [0, .4, 0], [1.74, .16, 4.24]], ['box', '#d8d8d4', [0, .56, 2.19], [.5, .11, .02]]], carBody = [['body', '#fff'], ['top', '#fff']];
 const busParts = [['box', '#d6d7d3', [0, 1.75, 0], [2.5, 2.6, 11]], ['box', '#171c22', [0, 2.25, .1], [2.56, .95, 10.4]], ['box', '#171c22', [0, 2.1, 5.45], [2.3, 1.5, .2]], ['box', '#2d4a5c', [0, 1.05, 0], [2.54, .4, 10.9]], ...[-1.1, 1.1].flatMap(x => [-3.4, 3.6].map(z => ['cyl', '#141517', [x, .48, z], [.96, .3, .96], [0, 0, Math.PI / 2]]))];
 function people() {
   const inst = (p, n, k, mat, tint) => { const m = new T.InstancedMesh(geo(p, k), mat, n); if (tint) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = false; m.count = 0; scene.add(m); return m; };
   PM = {}; const mat = GENTE.material(noiseT); for (const k in GENTE.KIND) PM[k] = [0, 1].map(lo => { const g = GENTE.geo(k, KP, lo), cap = lo ? MAXG : 160; g.setAttribute('look', new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); const m = new T.InstancedMesh(g, mat, cap); m.frustumCulled = false; m.castShadow = !lo; m.receiveShadow = !lo; m.count = 0; m.cap = cap; scene.add(m); return m; });
   carP = inst(carGlass, MAXC, KP, new T.MeshStandardMaterial({ vertexColors: true, roughness: .25, metalness: .1 })); carB = inst(carBody, MAXC, KP, new T.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .35 }), 1); buses = inst(busParts, 8, KP, new T.MeshStandardMaterial({ vertexColors: true, roughness: .4 }));
-  me = ['ski', 'tabla'].map(k => { const g = GENTE.geo(k, KP, 0); g.setAttribute('look', new T.InstancedBufferAttribute(new Float32Array([.5, 0, 0, 0]), 4)); const m = new T.InstancedMesh(g, mat, 1); m.setMatrixAt(0, M4.identity()); m.frustumCulled = false; m.castShadow = true; m.visible = false; scene.add(m); return m; });
+  me = ['ski', 'tabla'].map(k => { const g = GENTE.geo(k, KP, 0); g.setAttribute('look', new T.InstancedBufferAttribute(new Float32Array([.5, 0, 0, 0]), 4)); const m = new T.InstancedMesh(g, mat, 1); m.setMatrixAt(0, M4.identity()); m.frustumCulled = false; m.castShadow = false; m.visible = false; scene.add(m); return m; });
+  // en la bajada el esquiador lleva su propia sombra, aplastada sobre la pendiente: sigue el paso sin rehacer el mapa de sombras
+  meS = me.map(q => { const m = new T.InstancedMesh(q.geometry, sombraMat, 1); m.setMatrixAt(0, M4.identity()); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
   cats = inst([['box', '#7d1f26', [0, 1.45, .2], [2.6, 1.1, 3.4]], ['box', '#151a20', [0, 2.4, .8], [2.3, 1.15, 1.7]], ['box', '#7d1f26', [0, 3.05, .8], [2.4, .14, 1.9]], ['box', '#17191c', [-1.6, .55, 0], [1, 1.1, 5]], ['box', '#17191c', [1.6, .55, 0], [1, 1.1, 5]], ['box', '#5d6369', [0, .8, 3.4], [5.4, 1.2, .25], [-.2, 0, 0]], ['box', '#5d6369', [0, .4, -3.3], [5.2, .5, 1.1]], ['box', '#fff3c4', [0, 3.2, 1.5], [1.9, .18, .2]]], 8, KP, matte);
 }
 let nAll = 0;
 const tab = g => g.board; // hace snowboard
 function put(kind, x, y, z, dir, lean, pitch, mix, id, col) { if (nAll++ >= MAXG) return; const c = cam.position, lo = Math.abs(x - c.x) + Math.abs(y - c.y) + Math.abs(z - c.z) > (small ? 13 : 26) ? 1 : 0; let m = PM[kind][lo]; if (m.count >= m.cap) m = PM[kind][1]; if (m.count >= m.cap) return; E.set(pitch, dir, lean, 'YXZ'); Q.setFromEuler(E); E.order = 'XYZ'; const i = m.count++; m.setMatrixAt(i, M4.compose(P3.set(x, y, z), Q, S3.set(1, 1, 1))); m.geometry.attributes.look.setXYZW(i, mix, (col + (id % 2) * 5 + id * 3) % GENTE.NJ, (id * 7 + 3 * (id >> 3)) % 11 < 6 ? id % 3 : id % GENTE.NP, (id * 5 + (id >> 2)) % GENTE.NH); }
-const shadowOnly = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); let parked = []; const GENTE_W = .53 * KC;
+const shadowOnly = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); const sombraMat = new T.MeshBasicMaterial({ color: 0x2c4468, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, side: T.DoubleSide, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp }), SM = new T.Matrix4();
+function sombra(q, m) { // proyección plana según el sol sobre el plano de la nieve que pisa
+  const e = .12, gx = (V.ground(m.x + e, m.z) - V.ground(m.x - e, m.z)) / (2 * e), gz = (V.ground(m.x, m.z + e) - V.ground(m.x, m.z - e)) / (2 * e), l = Math.hypot(gx, 1, gz), nx = -gx / l, ny = 1 / l, nz = -gz / l; let lx = SD.x, ly = SD.y, lz = SD.z, d = nx * lx + ny * ly + nz * lz;
+  if (d < .3) { const k = .3 - d; lx += nx * k; ly += ny * k; lz += nz * k; d = .3; } const w = nx * m.x + ny * (V.ground(m.x, m.z) + .006) + nz * m.z; lx /= d; ly /= d; lz /= d;
+  SM.set(1 - lx * nx, -lx * ny, -lx * nz, lx * w, -ly * nx, 1 - ly * ny, -ly * nz, ly * w, -lz * nx, -lz * ny, 1 - lz * nz, lz * w, 0, 0, 0, 1); q.matrix.multiplyMatrices(SM, me[meS.indexOf(q)].matrixWorld); q.matrixWorldNeedsUpdate = true;
+} let parked = []; const GENTE_W = .53 * KC;
 function drawPeople() {
   const G = S.G, R = S.R; nAll = 0; for (const k in PM) for (const m of PM[k]) m.count = 0;
   for (const l of G.lifts) {
@@ -604,7 +611,8 @@ function ritmo(dt) {
 V.ritmo = RITMO;
 V.frame = dt => {
   clock += dt; ldt = dt; light(); drawPeople(); camera(dt); sky.position.copy(cam.position);
-  const m = V.ride; for (const [i, q] of me.entries()) if (q.visible = !!m && !!m.board == !!i) { const fp = BAJADA.first; q.castShadow = true; q.material = fp ? shadowOnly : PM.ski[0].material; q.position.set(m.x, m.y, m.z); q.rotation.set(m.pit, m.dir, m.lean * .55, 'YXZ'); q.geometry.attributes.look.setX(0, clamp(.5 - m.edge * .62, 0, 1)); q.geometry.attributes.look.needsUpdate = true; }
+  const m = V.ride; for (const [i, q] of me.entries()) if (q.visible = !!m && !!m.board == !!i) { const fp = BAJADA.first; q.material = fp ? shadowOnly : PM.ski[0].material; q.position.set(m.x, m.y, m.z); q.rotation.set(m.pit, m.dir, m.lean * .55, 'YXZ'); q.geometry.attributes.look.setX(0, clamp(.5 - m.edge * .62, 0, 1)); q.geometry.attributes.look.needsUpdate = true; q.updateMatrixWorld(); sombra(meS[i], m); }
+  sombraMat.opacity = .5 * (1 - nite * .9) * (1 - V.cloud * .8); for (const [i, q] of meS.entries()) q.visible = me[i].visible;
   V.snow(); puffs(dt); if (m) BAJADA.lum(1 - nite * .75);
   const fl = S.falling(), top = S.metres(cam.position.y - (m ? 0 : C.d * .25)), rainy = fl && top < S.cota(); flakes.visible = !!fl && !rainy; rain.visible = !!rainy;
   if (fl) { const wd = S.G.fc[0].k == 'ventisca' ? 15 : 2.5, b = rainy ? rain : flakes, a = rainy ? b.geometry.attributes.position : b.geometry.attributes.pos, n = Math.round((rainy ? 900 : 3000) * Math.min(1, .35 + fl * .6)); b.position.copy(cam.position); if (rainy) b.geometry.setDrawRange(0, n * 2); else { b.geometry.instanceCount = n; b.material.uniforms.b.value = 1 - nite * .35; b.scale.setScalar(.62); }
