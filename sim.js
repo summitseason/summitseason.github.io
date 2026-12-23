@@ -161,7 +161,7 @@ const LIFTS = {
   funicular: { fuera: 1, n: 'Funicular', g: 'Grandes obras', d: 'Dos trenes sobre raíles. Ni el viento ni la niebla lo detienen.', base: 110000, per: 380, sp: 13, cap: 60, dwell: 5, up: 1700, max: 2500, grad: .9, star: 3, cls: 'tren', y: .2, w: 12, wind: 1, joy: .5, warm: 1, fair: 2.5 },
   teleferico: { n: 'Teleférico', g: 'Grandes obras', d: 'Dos cabinas de 45 plazas y casi sin torres. Con ventisca no funciona.', base: 160000, per: 300, sp: 17, cap: 45, dwell: 6, up: 2300, max: 3700, grad: 1.2, star: 4, cls: 'vaiven', y: 3.6, w: 12, wind: 0, joy: .9, warm: 1, fair: 4 }
 };
-const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.m = T.max; T.per /= ESC; T.sp *= RIT * 1.4; T.rit = 1.4; if (T.dwell) T.dwell /= 1.4; if (T.gap) T.gap *= RIT; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
+const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.m = T.max; T.per /= ESC; T.sp *= RIT; if (T.dwell) T.dwell /= 1.4; if (T.gap) T.gap *= RIT / 1.4; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
 S.rate = (t, L, v = 1) => { const T = LIFTS[t]; return T.dwell ? T.cap / (L / T.sp / v + T.dwell / v) : T.cap * T.sp * v / T.gap; }; // personas por segundo de juego
 const BLDS = {
   cafe: { n: 'Cafetería', d: 'Quita el hambre.', cost: 5000, up: 70, r: 1.6, cap: 14, need: 'hun', pay: 8, joy: 4, star: 1, w: 2, inv: 1 },
@@ -458,7 +458,7 @@ function summerWeek() {
     G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) G.season = 1; G.day = 0; G.h = OPEN; G.evDay = 4; G.fc = []; while (G.fc.length < 4) G.fc.push(weather(G.fc.length, G.fc[G.fc.length - 1])); if (G.fc[0].k == 'lluvia') G.fc[0] = { k: 'sol', t: -3, s: 0, c: cotaOf(-3), a: 9, b: 12, dc: 0 };
     const ant = G.pistes.map(p => p.sec); R.guns = {}; newSnow(); G.pistes.forEach((p, i) => { const c = G.guns && !p.closed ? guns(p) : 0; p.sec = secs(p).map((y, k) => Math.max(S.depth(y) * .85, c && ant[i] ? Math.min(TARGET, ant[i][k] || 0) : 0)); p.sn = Math.min(...p.sec); p.q = 95; p.warn = +(p.sn < need(p)); });
     G.first ??= 1; { const n = G.pistes.filter(p => !p.ob && !p.closed), k = n.filter(p => !p.warn).length; if (k < n.length) say(k ? tx`Abren ${k} de ${n.length} pistas. Las demás esperan más nieve.` : tx('Todavía no hay nieve para abrir ninguna pista. Los cañones ayudan a empezar antes.'), k ? 'ok' : 'bad'); }
-    G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); S.on('newday'); S.on('winter');
+    G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); madruga(); S.on('newday'); S.on('winter');
   }
 }
 
@@ -756,12 +756,13 @@ function planArrivals(late) {
   const n = Math.min(620, S.capacity(), S.demand()), beds = G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)), 0), free = [];
   R.turned = Math.max(0, S.demand() - S.capacity()); R.cars = R.cars.filter(c => late && c.st == 'park');
   for (const p of S.lots()) if (!p.road || S.useful(p)) { let n = 0; for (let i = 0; i < S.plazas(p); i++) if (!R.cars.some(c => c.lot == p && c.i == i)) free.push([p, i, n++ + Math.random() * 9]); } free.sort((a, b) => a[2] - b[2]); // se reparten entre todos los accesos
-  let left = n - Math.min(Math.round(beds * .7), n), t = () => OPEN - .6 + Math.pow(Math.random(), 1.4) * 2.6; R.come = [];
+  let left = n - Math.min(Math.round(beds * .7), n), t = () => OPEN - 1 + Math.pow(Math.random(), 1.3) * 2.4; R.come = [];
   for (let k = n - left; k > 0; k -= 2) R.come.push({ t: t(), n: Math.min(2, k), hotel: 1 });
   while (left > 0) { const k = free.length ? Math.min(left, pick([2, 2, 3, 3, 4, 4])) : Math.min(left, 40); R.come.push(free.length ? { t: t(), n: k, slot: free.shift() } : { t: OPEN + Math.random() * 2, n: k, bus: 1 }); left -= k; }
   R.come = R.come.filter(c => !late || c.t > G.h).sort((a, b) => b.t - a.t);
 }
 /* ---------- Coches y autobuses ---------- */
+function madruga() { while (R.come.length && R.come[R.come.length - 1].t <= OPEN) { const k = R.come.pop(), n = R.cars.length; arrive(k); const q = R.cars[n]; if (q) { let L = 0; q.path.forEach((p, i) => { if (i) L += dist(p[0], p[1], q.path[i - 1][0], q.path[i - 1][1]); }); q.s = L * clamp(.3 + (OPEN - k.t) * .75, 0, .97); along(q); } } } // al abrir ya hay coches llegando: la cola de primera hora
 function arrive(c) {
   if (c.hotel) { const h = pick(G.blds.filter(b => BLDS[b.t]?.beds)); for (let i = 0; i < c.n; i++) spawn(false, h ? [h.x, h.z] : [STOP.x, STOP.z], null, h); return; }
   const [lot, i] = c.slot || [], p = lot ? S.slot(lot, i) : [STOP.x - 3, STOP.z + .6, 0];
@@ -791,7 +792,7 @@ function spawn(atHub, at, car, hotel) {
   const g = {
     id: gid++, name: pick(NAMES), skill, x: at ? at[0] : 0, z: at ? at[1] : 0, car, hotel, st: 'walk', sat: 56 + clamp((S.fair() - G.price) / S.fair(), -.8, .5) * 26,
     hun: Math.random() * 35, wc: Math.random() * 35, tir: Math.random() * 15, gear: atHub || Math.random() > .4, learn: skill == 0 && Math.random() < .5, col: Math.floor(Math.random() * 10), board: Math.random() < .3,
-    leaveH: 15 + Math.random() * 1.7, runs: 0, did: {}, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
+    leaveH: 14.8 + Math.random() * 1.6, runs: 0, did: {}, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
   };
   if (!atHub && car?.lot?.road) { const b = car.lot, [x, z] = S.booth(b); goTo(g, x + Math.random() * 1.4 - .7, z, 'ticket'); }
   else if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
@@ -860,8 +861,9 @@ function leaveTop(g, r, l) {
   for (const m of r.links) if (!off(m) && G.h < g.leaveH) { const v = R.lift[m.id].val[g.skill]; if (v > .1) c.push([{ m }, v * .7 / (1 + R.lift[m.id].q.length * .05)]); }
   if (!c.length) { mood(g, -18, 'Subí y no había pista para bajar'); return goTo(g, HUB.x, HUB.z, 'think'); }
   const o = roll(c);
-  if (o.m) { goTo(g, o.m.ax, o.m.az, 'queue'); g.l = o.m; } else startRun(g, o.p, o.i);
+  if (o.m) { goTo(g, o.m.ax, o.m.az, 'queue'); g.l = o.m; } else aPista(g, o);
 }
+function aPista(g, o) { const q = o.p.pts[o.i]; if (dist(g.x, g.z, q[0], q[1]) < 1.5) return startRun(g, o.p, o.i); goTo(g, q[0], q[1], 'run'); g.rp = o; } // va a pie o deslizándose hasta donde empieza la pista
 function endRun(g) {
   const p = g.p, k = 'p' + p.id, frac = clamp((g.s - g.seg) / p.len, 0, 1);
   const suit = SUIT[g.skill][p.diff], ks = secs(p).map((y, i) => S.kind(y, p.sec[i])[1]), kq = ks.reduce((a, b) => a + b, 0) / ks.length, snow = clamp((p.q - 20) / 60, .1, 1.1) * clamp(p.sn / 25, .3, 1) * kq, nov = 1 / (1 + .3 * (g.did[k] | 0));
@@ -875,10 +877,11 @@ function endRun(g) {
 function hurt(g) {
   g.st = 'hurt'; PER.herido(g); g.t *= .8;
 }
+const ultima = l => Math.min(16.4, CLOSE - (R.lift[l.id].L * 1.6 / (LIFTS[l.t].sp * S.vel(l)) - NOC.seg(20)) / (DAY / (CLOSE - OPEN))); // última subida: la que deja bajar antes de que se haga de noche
 function stepGuest(g, dt) {
   g.hun += dt * 1.05; g.wc += dt * .78; g.tir += dt * .42;
   if (g.st == 'walk') {
-    const dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz), v = (g.leave || d > 60 ? 18 : 10) * dt;
+    const dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz), v = (g.leave ? 9 : 6.4) * dt;
     if (d > .01) g.dir = Math.atan2(dx, dz);
     if (d > v) { g.x += dx / d * v; g.z += dz / d * v; return; }
     g.x = g.tx; g.z = g.tz;
@@ -887,7 +890,8 @@ function stepGuest(g, dt) {
         if (G.price > S.fair() * 1.25) mood(g, -4, 'El forfait es caro para lo que hay'); else if (G.price < S.fair() * .8) mood(g, 3, 'Buen precio');
         return decide(g);
       case 'enter': { const b = g.b, T = BLDS[b.t]; if (b.ob || (b.in | 0) >= capOf(b)) { g.b = null; return decide(g); } b.in = (b.in | 0) + 1; g.st = 'in'; g.t = (T.need == 'wc' || T.need == 'gear' ? 2.5 : 7) * lv(b).sp; return; }
-      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > 16.6) { if (g.h2) return goHome(g); g.h2 = G.h > 16.6; return G.h > 16.6 ? goHome(g) : decide(g); } g.st = 'queue'; g.t = 0; g.fed = 0; r.q.push(g); return; }
+      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > ultima(l)) { if (g.h2) return goHome(g); g.h2 = G.h > ultima(l); return G.h > 16.4 ? goHome(g) : decide(g); } g.st = 'queue'; g.t = 0; g.fed = 0; r.q.push(g); return; }
+      case 'run': { const o = g.rp; return G.pistes.includes(o.p) && openP(o.p) ? startRun(g, o.p, o.i) : decide(g); }
       case 'home': if (g.car && g.car.st == 'park') { g.car.back++; return out(g); } if (g.hotel) return out(g); g.st = 'stop'; return;
       default: return decide(g);
     }
@@ -911,7 +915,7 @@ function stepGuest(g, dt) {
     if (off(l) || r.down > 8 || g.t > 60) { r.q.splice(i, 1); mood(g, -4, 'He esperado para nada'); decide(g); }
   } else if (g.st == 'ski') {
     const p = g.p, pts = p.pts, last = pts.length - 1, i = Math.min(last - 1, Math.floor(g.s / 2)), f = clamp(g.s / 2 - i, 0, 1), a = pts[i], b = pts[i + 1];
-    const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = [14.6, 23.8, 30, 35][g.skill] * clamp(.55 + s * 1.3, .45, 1.45);
+    const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = [11.2, 18.2, 23, 27][g.skill] * clamp(.55 + s * 1.3, .45, 1.45);
     g.v += (want - g.v) * Math.min(1, dt * 1.5); g.s += g.v * dt; g.w += dt * (1.6 + g.v * .16);
     const tx = (b[0] - a[0]) / 2, tz = (b[1] - a[1]) / 2, off = g.lane + Math.sin(g.w) * (g.skill == 0 ? .6 : .45);
     g.x = a[0] + (b[0] - a[0]) * f - tz * off; g.z = a[1] + (b[1] - a[1]) * f + tx * off;
@@ -924,7 +928,7 @@ function stepGuest(g, dt) {
       endRun(g); g.x = pts[last][0]; g.z = pts[last][1];
       const m = R.pj[p.id].end.filter(o => openP(o.p) && o.up <= CAM.SUBE);
       const lift = R.pj[p.id].lleva.some(l => !S.off(l));
-      if (m.length && (!lift || G.h > g.leaveH || Math.random() < .4)) { const o = pick(m); return startRun(g, o.p, o.i); }
+      if (m.length && (!lift || G.h > g.leaveH || Math.random() < .4)) { const o = pick(m); return aPista(g, o); }
       decide(g);
     }
   } else if (g.st == 'hurt') { if ((g.t -= dt) <= 0) { g.leaveH = Math.min(g.leaveH, G.h + 1); goTo(g, HUB.x, HUB.z, 'think'); } }
@@ -994,7 +998,7 @@ function newDay() {
     if (a.length > 2) say(tx`Ya hay nieve: abren ${a.length} pistas más.`, 'ok'); else for (const p of a) say(tx`Ya hay nieve en ${p.name}: abre hoy.`, 'ok', p.pts[0]); }
   if (G.day >= G.evDay && !G.ev && G.pistes.length) { G.ev = { k: pick(Object.keys(EVENTS).filter(k => EVENTS[k].ok(G))) }; G.evDay = G.day + 4 + Math.floor(Math.random() * 5); S.on('event'); } else if (G.ev && G.ev.age++ > 1) G.ev = null;
   if (G.ev) G.ev.age |= 0;
-  S.rebuild(); planArrivals();
+  S.rebuild(); planArrivals(); madruga();
   if (R.turned > 8) say(tx`Hoy se quedan fuera ${R.turned} visitantes: falta aparcamiento.`, 'bad');
   if (G.money < 0) say(tx('Estás en números rojos. Sube ingresos, recorta gastos o pide un préstamo.'), 'bad');
   S.on('newday'); if (S.estrena()) S.on('especial', S.semana());
@@ -1021,7 +1025,7 @@ S.tick = dt => {
   G.h += dt * NOC.ritmo(G.h); G.t += dt; if (!day) NOC.tick(h0, G.h);
   if (h0 < CLOSE && G.h >= CLOSE) { R.night = true; NOC.anochece(); for (const p of G.pistes) p.qc = p.q; nightWork(); G.noc.pis = (R.groom || []).map(p => p.id); S.on('noche', G.noc); }
   for (const h of [15.6, 16.7, 17.4, 18, 19.4, 21]) if (h0 < h && G.h >= h && R.guests.some(g => g.st == 'stop')) arrive({ bus: 1, n: 0 });
-  if (h0 < 19 && G.h >= 19) { for (const g of R.guests) if (g.st != 'out' && (g.st != 'walk' || !g.leave)) { if (g.car) g.car.back++; if (g.st == 'in' && g.b) g.b.in--; out(g); } for (const id in R.lift) { const q = R.lift[id]; q.q = []; q.car.forEach(c => c.length = 0); } } // con las pistas cerradas ya no queda nadie en la montaña
+  if (h0 < 20 && G.h >= 20) { for (const g of R.guests) if (g.st != 'out' && (g.st != 'walk' || !g.leave)) { if (g.car) g.car.back++; if (g.st == 'in' && g.b) g.b.in--; out(g); } for (const id in R.lift) { const q = R.lift[id]; q.q = []; q.car.forEach(c => c.length = 0); } } // con las pistas cerradas ya no queda nadie en la montaña
   for (const c of R.cars) stepCar(c, dt); R.cars = R.cars.filter(c => c.st != 'gone');
   if (G.h >= 24 + OPEN) { closeDay(); newDay(); }
   while (R.come.length && R.come[R.come.length - 1].t <= G.h && G.h < 14.5) arrive(R.come.pop());

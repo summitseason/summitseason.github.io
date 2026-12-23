@@ -1,64 +1,26 @@
-// Lo que se ve moverse va a su ritmo realista aunque la semana pase deprisa. sim.js lleva las cuentas con su reloj;
-// aquí cada remonte, esquiador, peatón y coche tiene una copia para la vista que avanza a la velocidad de siempre.
+// Lo que se ve moverse. Remontes y esquiadores son los visitantes de verdad de sim.js, uno a uno, a la misma velocidad que en las cuentas.
+// A pie y en coche hay una copia para la vista que rodea edificios y guarda distancias, y que va detrás de su visitante.
 window.MOV = (() => {
 'use strict';
 const S = SIM, { dist, clamp, height, LIFTS } = S, M = { dt: 0, gente: [], coches: [] };
-const PIE = 6.4, DESLIZA = 9.5, ESQUI = [8.6, 14, 18, 21.5], CAM = S.CAM;
-let G, R, D, cam, cerca, dir = null, W = new Map(), lif = {}, esq = [], tgt = {}, occ = {}, sueltos = [], dia = -1, t0 = 0, listo = 0, plano = 0, cupo = 0;
+const PIE = 6.4, DESLIZA = 12, SALTO = 11, CAM = S.CAM;
+let G, R, D, cam, cerca, dir = null, W = new Map(), K = new Map(), sueltos = [], dia = -1, t0 = 0, listo = 0, plano = 0, cupo = 0;
 M.paso = V => M.dt += V; // lo llama ui.js con el tiempo de movimiento de cada imagen
 const lejos = (x, y, z) => { if (listo < 1) return true; const a = x - cam.position.x, b = y - cam.position.y, c = z - cam.position.z, l = Math.hypot(a, b, c); return l > cerca || (a * dir.x + b * dir.y + c * dir.z) / l < .7; }; // aparece y desaparece gente solo donde no se nota
 const copia = (g, o) => Object.assign(Object.create(g), { g }, o);
-const fin = e => { e.fin = 1; if (e.g.vis == e) e.g.vis = null; };
+const fin = e => { e.fin = 1; };
 
 /* ---------- Remontes ---------- */
-function remonte(l) {
-  const r = R.lift[l.id], T = LIFTS[l.t]; if (!r) return; let v = lif[l.id];
-  if (v && v.r != r && v.car.length == r.n) v.r = r; // al rehacer la red, el mismo remonte sigue como estaba
-  if (!v || v.r != r) v = lif[l.id] = { r, ph: r.ph, w: 0, car: Array.from({ length: r.n }, () => []), ok: [] };
-  let n = 0; for (const c of r.car) n += c.length; const real = clamp(n / Math.max(1, T.cap * r.n / 2), 0, 1); occ[l.id] = listo < 1 ? real : (occ[l.id] || 0) + (real - (occ[l.id] || 0)) * Math.min(1, D * .8);
-  const pool = n ? r.car.flat() : r.q, abre = !S.off(l) && !l.ob && G.h < 16.8 && pool.length > 0, L2 = r.L * 2, sp = L2 / r.n;
-  const carga = c => { c.length = 0; if (!abre) return; const k = Math.min(T.cap, Math.floor(occ[l.id] * T.cap + Math.random())); for (let i = 0; i < k; i++) c.push(copia(pool[Math.random() * pool.length | 0], { x: l.ax, z: l.az })); };
-  let llenas = 0;
-  for (let i = 0; i < r.n; i++) { const d = (v.ph + i * sp) % L2, up = d < r.L, c = v.car[i]; // las que nadie está mirando se ponen al día de golpe
-    if (up && (!v.ok[i] && abre && n || G.h > 17.5 && c.length || listo < 1)) { const f = d / r.L, x = l.ax + (l.bx - l.ax) * f, z = l.az + (l.bz - l.az) * f; if (G.h > 20.5 || lejos(x, height(x, z) + 3, z)) { if (G.h > 17.5) c.forEach(fin), c.length = 0; else carga(c); v.ok[i] = 1; } }
-    llenas += c.length; }
-  const noche = G.h > S.CLOSE + .2; let vel = T.sp / (T.rit || 1) * S.vel(l) * (G.fc[0]?.k == 'ventisca' ? T.wind : 1);
-  if (r.down > 0 || l.ob || G.sum || S.off(l) && !llenas) vel = 0; else if (noche && !llenas) vel = G.h > 18.8 && G.h < 23.5 && G.noc?.mec.includes(l.id) ? vel * .3 : 0;
-  if (v.w > 0) { v.w -= D * S.vel(l); return; }
-  const paso = vel * D; if (!paso) return;
-  for (let i = 0; i < r.n; i++) { const d0 = (v.ph + i * sp) % L2, d1 = d0 + paso, c = v.car[i];
-    if (d0 < r.L && d1 >= r.L) { for (const e of c) { fin(e); if (G.h < 18.5) baja(l, r, e.g); } c.length = 0; v.ok[i] = 0; }
-    if (d1 >= L2) { v.ok[i] = 1; carga(c); if (T.dwell) v.w = T.dwell * (T.rit || 1); } }
-  v.ph = (v.ph + paso) % L2;
-}
-M.fase = l => { const r = S.R.lift[l.id], v = lif[l.id]; return v && v.r == r ? v.ph : r.ph; };
-const NADIE = [];
-M.car = (l, i) => { const v = lif[l.id]; return v && v.r == S.R.lift[l.id] && v.car[i] || NADIE; };
+M.fase = l => S.R.lift[l.id].ph;
+M.car = (l, i) => S.R.lift[l.id].car[i];
 
-/* ---------- Esquiadores ---------- */
-const nace = (g, p, i) => { const e = copia(g, { st: 'ski', p, s: i * 2, v: 3, lane: (Math.random() - .5) * 1.1, w: Math.random() * 6, x: p.pts[0][0], z: p.pts[0][1], dir: 0, ent: 1, paso: null, hx: 0, hz: 0 }); esq.push(e); tgt[p.id] && tgt[p.id].v++; return e; };
-function baja(l, r, g) { // al llegar arriba sale esquiando por una de las pistas que nacen ahí
-  const c = r.out.filter(o => S.openP(o.p) && tgt[o.p.id] && tgt[o.p.id].v < tgt[o.p.id].n * 1.5 + 2); if (c.length) { const o = c[Math.random() * c.length | 0], e = nace(g, o.p, o.i); e.x = l.bx; e.z = l.bz; e.dir = Math.atan2(l.bx - l.ax, l.bz - l.az); e.ent = 0; e.paso = o.p.pts[o.i]; }
-}
-function esquia(e) {
-  if (e.paso) { const f = anda(e, ...e.paso); e.st = e.des ? 'ski' : 'walk'; if (f > .3) return; e.paso = null; e.st = 'ski'; e.v = e.des ? 6 : 3; e.ent = 0; const [x, z] = e.p.pts[Math.min(e.p.pts.length - 1, Math.floor(e.s / 2))]; e.hx = e.x - x; e.hz = e.z - z; } // del remonte a la pista, o de una pista a otra, sin saltos
-  const pts = e.p.pts, last = pts.length - 1, i = Math.min(last - 1, Math.floor(e.s / 2)), f = clamp(e.s / 2 - i, 0, 1), a = pts[i], b = pts[i + 1];
-  const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = ESQUI[e.skill] * clamp(.55 + s * 1.3, .45, 1.45);
-  e.v += (want - e.v) * Math.min(1, D * 1.5); e.s += e.v * D; e.w += D * (1.6 + e.v * .16);
-  const tx = (b[0] - a[0]) / 2, tz = (b[1] - a[1]) / 2, off = (e.lane + Math.sin(e.w) * (e.skill == 0 ? .6 : .45)) * (e.ent = Math.min(1, e.ent + D * 1.2));
-  e.x = a[0] + (b[0] - a[0]) * f - tz * off + e.hx * (1 - e.ent); e.z = a[1] + (b[1] - a[1]) * f + tx * off + e.hz * (1 - e.ent); e.dir = Math.atan2(tx, tz) - Math.cos(e.w) * .55;
-  if (e.s < last * 2) return;
-  let l, m = 1e9, sb = 0; for (const q of G.lifts) if (!S.off(q)) { const d = dist(q.ax, q.az, e.x, e.z); if (d > 120) continue; const u = CAM.sube(e.x, e.z, q.ax, q.az), k = d + u * 12; if (k < m) { m = k; l = q; sb = u; } } if (sb > CAM.DURO && R.lift[l.id]?.llega) l = null;
-  const c = R.pj[e.p.id]?.end.filter(o => S.openP(o.p) && o.up <= CAM.SUBE) || []; if (c.length && (m > 28 || Math.random() < .4)) { const o = c[Math.random() * c.length | 0]; e.p = o.p; e.s = o.i * 2; e.paso = o.p.pts[o.i]; return; }
-  e.st = 'walk'; e.acaba = 1; e.gear = true; [e.tx, e.tz] = l && G.h < 16.8 ? [l.ax, l.az] : [S.HUB.x, S.HUB.z]; sueltos.push(e); // se quita los esquís y va a la cola o a la plaza
-}
+/* ---------- Esquiadores: el visitante mismo; solo se suaviza el paso de una pista a otra ---------- */
 function esquiadores() {
-  const real = {}; for (const g of R.guests) if (g.st == 'ski') (real[g.p.id] ||= []).push(g);
-  for (const p of G.pistes) { const t = tgt[p.id] ||= { n: 0, v: 0 }, q = (real[p.id]?.length || 0) * 1.5; t.n = listo < 1 ? q : t.n + (q - t.n) * Math.min(1, D * .8); t.v = 0; }
-  for (const e of esq) if (tgt[e.p.id]) tgt[e.p.id].v++;
-  for (const p of G.pistes) { const t = tgt[p.id], g = real[p.id]; if (!g || G.h > 17.5) continue; let k = listo < 1 ? 60 : 2;
-    while (k-- > 0 && t.v < Math.floor(t.n)) { const i = Math.random() * (p.pts.length - 2) | 0, [x, z] = p.pts[i]; if (!lejos(x, height(x, z), z)) continue; const e = nace(g[Math.random() * g.length | 0], p, i); e.x = x; e.z = z; e.v = 8; } }
-  esq = esq.filter(e => { const t = tgt[e.p.id]; if (!G.pistes.includes(e.p) || G.h > 21 || (G.h > 17.5 || t.v > t.n * 1.5 + 3) && lejos(e.x, height(e.x, e.z), e.z)) { if (t) t.v--; fin(e); return false; } esquia(e); return !e.acaba; });
+  for (const [g, e] of K) if (g.st != 'ski') { K.delete(g); if (PIES[g.st] && !W.has(g)) W.set(g, Object.assign(nuevo(g, e.x, e.z), { dir: e.dir, vp: DESLIZA })); }
+  for (const g of R.guests) { if (g.st != 'ski') continue; let e = K.get(g);
+    if (!e) { const w = W.get(g); K.set(g, e = copia(g, { st: 'ski', p: g.p, seg: g.seg, hx: w ? w.x - g.x : 0, hz: w ? w.z - g.z : 0, dir: w ? w.dir : g.dir })); if (w) { W.delete(g); if (Math.hypot(e.hx, e.hz) > 45) e.hx = e.hz = 0; } }
+    else if (e.p != g.p) { e.hx = e.x - g.x; e.hz = e.z - g.z; e.p = g.p; }
+    const h = Math.hypot(e.hx, e.hz), k = h > .02 ? Math.max(0, h - SALTO * D) / h : 0; e.hx *= k; e.hz *= k; let a = g.dir - e.dir; a = Math.atan2(Math.sin(a), Math.cos(a)); e.dir += a * Math.min(1, D * 9); e.x = g.x + e.hx; e.z = g.z + e.hz; }
 }
 
 /* ---------- A pie ---------- */
@@ -79,7 +41,7 @@ function anda(e, x, z) { // hacia su sitio rodeando lo que haya en medio; devuel
 const PIES = { walk: 1, queue: 1, think: 1, hurt: 1, stop: 1, home: 1 }, nuevo = (g, x, z) => { [x, z] = CAM.sal(x, z); return copia(g, { x, z, dir: g.dir, ruta: null, des: false, vp: PIE, w: g.w }); };
 function peatones() {
   const vivos = new Set(R.guests);
-  for (const [g, e] of W) if (!vivos.has(g) || !PIES[g.st]) { W.delete(g); e.leave = g.leave; e.gear = g.gear; e.tx = e.rx ?? e.x; e.tz = e.rz ?? e.z; sueltos.push(e); }
+  for (const [g, e] of W) if (!vivos.has(g) || !PIES[g.st]) { W.delete(g); if (dist(e.x, e.z, g.x, g.z) < 1.2 && g.st != 'out') { fin(e); continue; } e.leave = g.leave; e.gear = g.gear; e.tx = e.rx ?? e.x; e.tz = e.rz ?? e.z; sueltos.push(e); }
   for (const g of R.guests) { if (!PIES[g.st]) continue; let e = W.get(g);
     if (e && e.oculta) { if (g.st == 'walk' && Math.abs(e.rx - g.tx) + Math.abs(e.rz - g.tz) < .9) continue; fin(e); W.delete(g); e = null; } // ya se fue en remonte
     if (!e) { if (g.car && !g.leave) { const c = autos.get(g.car); if (c && c.st == 'in') continue; } e = nuevo(g, g.x, g.z); W.set(g, e); } // no sale del coche hasta que se le ve aparcar
@@ -113,7 +75,7 @@ function coches() {
     if (c.st == 'park' || c.st == 'stop') { c.t += D; if (vuelve && c.t > (c.bus ? 6 : 2)) { c.path = c.q.st == 'out' && !c.bus && c.q.path.length > 1 ? c.q.path : [...c.ida].reverse(); c.L = largo(c.path); c.sale = dist(...c.path[0], ...c.path[1]); c.v = 1; c.s = 0; c.st = 'out'; } continue; }
     const r = via(c), far = c.st == 'in' ? c.rl - c.s : c.s - (c.L - c.rl), gap = c.bus ? 3 : 1.6, sx = Math.sin(c.dir), cz = Math.cos(c.dir); let de = null, cerca = 9; if (c.st == 'in' || c.s > c.sale) for (const o of todos) if (o != c && (o.st == 'in' || o.st == 'out')) { const x = o.x - c.x, z = o.z - c.z, d = Math.hypot(x, z); if (d < cerca && d < Math.max(gap, o.bus ? 3 : 0) * (1 + c.v * .03) && x * sx + z * cz > d * .75 && Math.sin(o.dir) * sx + Math.cos(o.dir) * cz > .3) { de = o; cerca = d; } }
     if (de && c.v < .4) { if ((c.esp = (c.esp || 0) + D) > 1.6) { c.esp = -.8; } } else if (!de) c.esp = 0; if (c.esp < 0) { de = null; c.esp = Math.min(0, c.esp + D); } // quien lleva un rato parado se abre paso despacio
-    const plaza = c.st == 'in' ? c.L - c.s : c.s; c.v += ((c.esp < 0 ? 3 : de ? cerca < (c.bus || de.bus ? 2 : 1.25) ? 0 : de.v * .85 : r ? clamp(9 + far * .25, 10, 36) : plaza < 4 ? 4.5 : 9.5) - c.v) * Math.min(1, D * (de ? 9 : 2)); const antes = c.s; c.s += c.v * D; if (D && lejos(c.x, height(c.x, c.z), c.z)) { if (c.st == 'out' || vuelve) { if (c.s > 4 || vuelve) { autos.delete(c.q); continue; } } else if (!c.bus && lejos(...plz(c))) { aparca(c); continue; } else if (c.s < c.L - 25) { c.s = Math.min(c.L - 25, c.s + 40 * D * 8); pon(c); if (todos.some(o => o != c && o.st == 'in' && o.s > antes && dist(o.x, o.z, c.x, c.z) < 1.7)) c.s = antes; } } // por donde nadie mira, el viaje se acorta
+    const plaza = c.st == 'in' ? c.L - c.s : c.s; c.v += ((c.esp < 0 ? 3 : de ? cerca < (c.bus || de.bus ? 2 : 1.25) ? 0 : de.v * .85 : r ? clamp(9 + far * .25, 10, 36) : plaza < 4 ? 4.5 : 9.5) - c.v) * Math.min(1, D * (de ? 9 : 2)); const antes = c.s; c.s += c.v * 1.4 * D; if (D && lejos(c.x, height(c.x, c.z), c.z)) { if (c.st == 'out' || vuelve) { if (c.s > 4 || vuelve) { autos.delete(c.q); continue; } } else if (!c.bus && lejos(...plz(c))) { aparca(c); continue; } else if (c.s < c.L - 25) { c.s = Math.min(c.L - 25, c.s + 40 * D * 8); pon(c); if (todos.some(o => o != c && o.st == 'in' && o.s > antes && dist(o.x, o.z, c.x, c.z) < 1.7)) c.s = antes; } } // por donde nadie mira, el viaje se acorta
     if (pon(c)) continue;
     if (c.st == 'out') autos.delete(c.q); else if (c.bus) { c.st = 'stop'; c.t = 0; } else aparca(c); }
   M.coches = [...autos.values()];
@@ -122,11 +84,12 @@ function coches() {
 /* ---------- Cada imagen ---------- */
 M.sigue = (camara, ve) => {
   G = S.G; R = S.R; cam = camara; cerca = ve; D = Math.min(M.dt, .2); M.dt = 0; dir ||= cam.position.clone(); cam.getWorldDirection(dir);
-  if (M.G != G || M.R != R || Math.abs(G.t - t0) > 6 || G.day != dia) { if (M.G != G || M.R != R || Math.abs(G.t - t0) > 6) { lif = {}; autos = new Map(); } for (const e of esq) fin(e); if (M.G != G) { noct = []; molde = []; } W = new Map(); esq = []; sueltos = []; tgt = {}; for (const [q, c] of autos) if (c.st != 'out') autos.delete(q); M.G = G; M.R = R; for (const id in lif) lif[id].ok = []; dia = G.day; listo = 0; } t0 = G.t; // partida nueva o salto de tiempo: todo en su sitio de golpe
+  const salto = M.G != G || M.R != R || Math.abs(G.t - t0) > 6; if (salto || G.day != dia) { if (salto) autos = new Map(); if (M.G != G) { noct = []; molde = []; } W = new Map(); K = new Map(); sueltos = []; for (const [q, c] of autos) if (c.st != 'out') autos.delete(q); M.G = G; M.R = R; dia = G.day; listo = 0; } t0 = G.t; // partida nueva o salto de tiempo: todo en su sitio de golpe
   if (!D && listo && !G.sum) return; // en pausa, todo quieto
-  if (G.sum) { M.gente = []; M.coches = []; lif = {}; return; }
-  plano = CAM.mira(); CAM.vale = true; cupo = 14; coches(); esquiadores(); for (const l of G.lifts) remonte(l); peatones(); paseo(); CAM.vale = false; listo = 1; M.gente = [...[...W.values()].filter(e => !e.oculta), ...esq, ...sueltos, ...noct];
+  if (G.sum) { M.gente = []; M.coches = []; return; }
+  plano = CAM.mira(); CAM.vale = true; cupo = 14; coches(); esquiadores(); peatones(); paseo(); CAM.vale = false; listo = 1; M.gente = [...[...W.values()].filter(e => !e.oculta), ...K.values(), ...sueltos, ...noct];
 };
-M.cada = f => { for (const e of M.gente) if (!e.noct) f(e); for (const id in lif) for (const c of lif[id].car) for (const e of c) f(e); };
+M.cada = f => { for (const e of M.gente) if (!e.noct) f(e); for (const id in S.R.lift) for (const c of S.R.lift[id].car) for (const g of c) f(g); };
+M.donde = g => g.st == 'out' || !R || !R.guests.includes(g) ? null : K.get(g) || W.get(g) || g; // dónde se ve ahora a un visitante, para seguirlo todo el día
 return M;
 })();

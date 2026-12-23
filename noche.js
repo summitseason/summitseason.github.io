@@ -46,7 +46,7 @@ N.gente = (put, clock) => {
 };
 
 /* ---------- Pisanieves ---------- */
-N.maquinas = pon => { M.length = 0; if (!plan || !noche() || G.h < 18.2 || G.h > 31.4) return; const t = seg() - S.NOC.seg(18.2);
+N.maquinas = pon => { M.length = 0; if (!plan || !noche() || G.h < 19 || G.h > 31.4) return; const t = seg() - S.NOC.seg(19);
   for (const q of plan.maq) { const s = q.s0 + Math.max(0, t - q.d) * q.v, T = q.a[q.a.length - 1]; if (t < q.d || s > T - .5) continue; const [x, z] = punto(q.r, q.a, s), [u, v] = punto(q.r, q.a, Math.min(T, s + 1.4)), [i, j] = punto(q.r, q.a, Math.max(0, s - .7)), d = Math.atan2(u - i, v - j), e = .8, sx = Math.sin(d), cz = Math.cos(d); pon(x, z, d, -Math.atan2(height(x + sx * e, z + cz * e) - height(x - sx * e, z - cz * e), 2 * e)); M.push([x, z, sx, cz]); } };
 
 /* ---------- Luz: halos en el mismo montón que las farolas y el humo ---------- */
