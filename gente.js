@@ -9,7 +9,9 @@ const lin = h => { const c = new T.Color(h).convertSRGBToLinear(); return V(c.r,
 
 /* Malla: anillos unidos con tapas */
 function Mesh() { return { p: [], n: [], c: [], z: [], ix: [] }; }
+let TOPE = 99; // lados por anillo de las figuras que se ven desde lejos
 function sweep(M, rings, seg, col, zone, e = 2) { // anillo: [centro, eje derecho, eje delantero, radio derecho, radio delantero]
+  if (seg > TOPE) { seg = TOPE; if (rings.length > 3) rings = [rings[0], rings[rings.length >> 1], rings[rings.length - 1]]; }
   const o = M.p.length / 3, sg = (c, k) => Math.sign(c) * Math.pow(Math.abs(c), 2 / k), c = lin(col), P = [];
   rings.forEach(([q, r, f, a, b]) => { for (let k = 0; k < seg; k++) { const t = k / seg * PI * 2 + PI / seg; P.push(q.clone().addScaledVector(r, sg(Math.cos(t), e) * a).addScaledVector(f, sg(Math.sin(t), e) * b)); } });
   P.push(rings[0][0].clone(), rings[rings.length - 1][0].clone()); const ix = [], L = rings.length;
@@ -72,7 +74,7 @@ const POSE = {
     if (g == 1) for (const q of [0, 1]) J.skis.push({ c: V(.19 + q * .02, 1.5 + q * .035, -.12), f: n(V(-.06, .3, 1)), u: n(V(q ? .3 : -.3, 1, -.3)) }); if (g == 2) J.bd = { c: V(.33, 1.0, .02), f: n(V(0, .16, 1)), u: n(V(1, .05, 0)) }; return J; }
 };
 F.KIND = { ski: l => [POSE.esqui(-1), POSE.esqui(1)], tabla: l => [POSE.tabla(-1), POSE.tabla(1)], cola: () => [POSE.cola(-1), POSE.cola(1)], sillaS: () => [POSE.silla(-1), POSE.silla(1)], sillaT: () => [POSE.silla(-1, 1), POSE.silla(1, 1)], andaS: () => [POSE.anda(-1, 1), POSE.anda(1, 1)], andaT: () => [POSE.anda(-1, 2), POSE.anda(1, 2)], paseo: () => [POSE.anda(-1), POSE.anda(1)] };
-F.geo = (kind, k, lo, fp) => { const [a, b] = F.KIND[kind]().map(j => body(j, lo, fp)), g = new T.BufferGeometry(), f = (q, z = 1) => new T.Float32BufferAttribute(q.map(v => v * z), 3); g.setAttribute('position', f(a.p, k)); g.setAttribute('normal', f(a.n)); g.setAttribute('pos2', f(b.p, k)); g.setAttribute('nor2', f(b.n)); g.setAttribute('color', f(a.c)); g.setAttribute('zone', new T.Float32BufferAttribute(a.z, 1)); g.setIndex(a.ix); return g; };
+F.geo = (kind, k, lo, fp) => { TOPE = lo === 2 ? 4 : 99; const [a, b] = F.KIND[kind]().map(j => body(j, lo, fp)); TOPE = 99; const g = new T.BufferGeometry(), f = (q, z = 1) => new T.Float32BufferAttribute(q.map(v => v * z), 3); g.setAttribute('position', f(a.p, k)); g.setAttribute('normal', f(a.n)); g.setAttribute('pos2', f(b.p, k)); g.setAttribute('nor2', f(b.n)); g.setAttribute('color', f(a.c)); g.setAttribute('zone', new T.Float32BufferAttribute(a.z, 1)); g.setIndex(a.ix); return g; };
 F.material = noise => { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8 }); m.extensions = { derivatives: true }; m.onBeforeCompile = s => { Object.assign(s.uniforms, { J: { value: JACKET.map(lin) }, P: { value: PANTS.map(lin) }, H: { value: HELMET.map(lin) }, tN: { value: noise } });
   s.vertexShader = `attribute vec3 pos2,nor2;attribute vec4 look;attribute float zone;uniform vec3 J[${F.NJ}],P[${F.NP}],H[${F.NH}];varying float vZ;varying vec3 vL;\n` + s.vertexShader.replace('#include <beginnormal_vertex>', 'float mz=look.x;vec3 objectNormal=normalize(mix(normal,nor2,mz));').replace('#include <begin_vertex>', 'vec3 transformed=mix(position,pos2,mz);').replace('#include <color_vertex>', '#include <color_vertex>\nvZ=zone;vL=position;int ij=int(look.y),ip=int(look.z),ih=int(look.w);vec3 q=vColor;if(zone>.5&&zone<1.5)q=J[ij];else if(zone>1.5&&zone<2.5)q=P[ip];else if(zone>2.5&&zone<3.5)q=H[ih];else if(zone>4.5)q=mix(J[int(mod(look.y+look.w*3.+4.,' + F.NJ + '.))],vec3(.06),.25);vColor=q;');
   s.fragmentShader = 'uniform sampler2D tN;varying float vZ;varying vec3 vL;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
