@@ -85,8 +85,8 @@ S.setMap = id => {
   for (let k = 0; k < FM.length; k++) FM[k] = y(f[k]);
 };
 const HM0 = new Float32Array((N + 1) ** 2);
-function level(x, z, r) { // allana el suelo bajo un edificio
-  const y = height(x, z), m = Math.ceil(r * 2.1), ci = Math.round(x + HALF), cj = Math.round(z - Z0);
+function level(x, z, r, y = height(x, z)) { // allana el suelo bajo un edificio
+  const m = Math.ceil(r * 2.1), ci = Math.round(x + HALF), cj = Math.round(z - Z0);
   for (let j = Math.max(0, cj - m); j <= Math.min(N, cj + m); j++) for (let i = Math.max(0, ci - m); i <= Math.min(N, ci + m); i++) { const w = smooth((r * 2.1 - Math.hypot(i - HALF - x, j + Z0 - z)) / (r * .9)), k = j * (N + 1) + i; HM[k] += (y - HM[k]) * w; }
 }
 S.forest = (x, z) => { const fx = clamp((x + HALF) / 4, 0, HALF / 2 - .01), fz = clamp((z - Z0) / 4, 0, HALF / 2 - .01), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, a = MAP.treeA, w = HALF / 2 + 1, k = j * w + i; return ((a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + w] * (1 - u) + a[k + w + 1] * u) * v) / 255; };
@@ -406,23 +406,29 @@ function segDist(x, z, ax, az, bx, bz) {
 }
 S.segDist = segDist;
 // Torres y altura del cable
+S.estY = t => ({ cabina: .87, telemix: .87, tricable: 1.4, teleferico: 2.3, telecuerda: .3, cinta: 0, funicular: .2 })[t] ?? (LIFTS[t].cls == 'silla' ? .8 : Math.min(LIFTS[t].y, 1.15)); // altura del cable en las estaciones: el asiento queda a medio metro de la nieve
 S.liftPath = l => {
   const T = LIFTS[l.t], L = dist(l.ax, l.az, l.bx, l.bz), ground = T.cls == 'suelo' || T.cls == 'tren', n = Math.max(1, Math.round(L / ({ cinta: 3, telecuerda: 5, tricable: 44, teleferico: 90, cabina: 13, funicular: 3 }[l.t] || 9)));
   const at = f => height(l.ax + (l.bx - l.ax) * f, l.az + (l.bz - l.az) * f);
   const base = T.y, y = [], big = l.t == 'teleferico' || l.t == 'tricable', clear = big ? 1.9 : 1.05, sag = ground ? .02 : l.t == 'teleferico' ? L / n * .035 : l.t == 'tricable' ? L / n * .02 : .1;
-  for (let i = 0; i <= n; i++) y.push(at(i / n) + (i == 0 || i == n ? Math.min(base, big ? 1.7 : 1.15) : base));
+  for (let i = 0; i <= n; i++) y.push(at(i / n) + (i == 0 || i == n ? S.estY(l.t) : base));
+  // dentro de la estación el cable va a nivel; e: parte del primer y del último vano que ocupa
+  const e = ground ? 0 : Math.min(.45, ({ rapido: 2.7, burbuja: 3, telemix: 3.2, cabina: 3.2, tricable: 4.6, teleferico: .9 }[l.t] || 1.4) * n / L), tr = (i, u) => { if (i == 0) u = Math.max(0, u - e) / (1 - e); if (i == n - 1) u = Math.min(1, u / (1 - e)); return u; };
+  const recta = f => { const k = clamp(f, 0, 1) * n, i = Math.min(n - 1, Math.floor(k)), u = n == 1 && e ? smooth(clamp((k - e) / (1 - 2 * e), 0, 1)) : tr(i, k - i); return y[i] * (1 - u) + y[i + 1] * u - Math.sin(u * Math.PI) * sag; };
+  const rq = ground ? .25 : big ? .9 : .5, cable = f => { const k = clamp(f, 0, 1) * n, i = Math.round(k), q = Math.min(.3, rq * n / L), t = (k - i) / q; if (i < 1 || i >= n || Math.abs(t) >= 1) return recta(f); const u = (t + 1) / 2; return recta((i - q) / n) * (1 - u) * (1 - u) + 2 * u * (1 - u) * y[i] + recta((i + q) / n) * u * u; }; // en cada torre el cable se curva sobre el tren de poleas
   if (T.cls == 'tren') for (let k = 0; k < 40; k++) for (let i = 1; i < n; i++) y[i] = Math.max(at(i / n) + .12, (y[i - 1] + y[i + 1]) / 2 * .5 + y[i] * .5); // la vía suaviza la cuesta y va sobre un viaducto donde haga falta
   if (!ground) for (let k = 0; k < 12; k++) for (let i = 0; i < n; i++) for (let s = 1; s < (big ? 24 : 6); s++) {
-    const f = s / (big ? 24 : 6), c = y[i] * (1 - f) + y[i + 1] * f, miss = at((i + f) / n) + clear + (big ? sag * Math.sin(f * Math.PI) : 0) - c;
+    const f = s / (big ? 24 : 6), q = tr(i, f), c = y[i] * (1 - q) + y[i + 1] * q, miss = at((i + f) / n) + clear + (big ? sag * Math.sin(f * Math.PI) : 0) - c;
     if (miss > 0) { if (i > 0) y[i] += miss * .7; if (i + 1 < n) y[i + 1] += miss * .7; }
   }
-  return { L, n, y, cable: f => { const k = clamp(f, 0, 1) * n, i = Math.min(n - 1, Math.floor(k)), u = k - i; return y[i] * (1 - u) + y[i + 1] * u - Math.sin(u * Math.PI) * sag; } };
+  return { L, n, y, cable };
 };
 
 /* ---------- Red: qué conecta con qué ---------- */
 S.rebuild = () => {
   HM.set(HM0); RD.set(RD0); for (const b of G.blds) if (b.t != 'canon') level(b.x, b.z, (BLDS[b.t]?.r || 1.6));
   for (const b of G.blds) if (b.road) carve(b.road, roadH(b.road), 3.4, 2.2);
+  for (const l of G.lifts) { const r = { suelo: 1.3, vaiven: 2.6 }[LIFTS[l.t].cls] || 1.9; if (l.t != 'telecuerda' && l.t != 'cinta') { const L = dist(l.ax, l.az, l.bx, l.bz) || 1, y = height(l.ax, l.az), k = r + .3; level(l.ax - (l.bx - l.ax) / L * k, l.az - (l.bz - l.az) / L * k, r * .8, y); level(l.ax, l.az, r, y); level(l.bx, l.bz, r); } }
   for (const p of G.pistes) if (!p.len) Object.assign(p, S.pisteInfo(p.pts));
   const near = (p, x, z, r) => { let b = -1, m = r; p.pts.forEach((q, i) => { const d = dist(q[0], q[1], x, z); if (d < m) { m = d; b = i; } }); return b; };
   for (const l of G.lifts) {

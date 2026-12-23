@@ -588,6 +588,7 @@
 "En primera persona": "Première personne",
 "Snowboard": "Snowboard",
 "Esquís": "Skis",
+"Desliza el pulgar a los lados para girar y hacia abajo para frenar": "Glissez le pouce sur les côtés pour tourner et vers le bas pour freiner",
 "Desliza el pulgar a los lados para girar": "Glissez le pouce sur les côtés pour tourner",
 "Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Flèches ou A et D pour tourner, bas pour freiner, C change la vue",
 "Privacidad y cookies": "Confidentialité et cookies",

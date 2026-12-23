@@ -588,6 +588,7 @@
 "En primera persona": "In prima persona",
 "Snowboard": "Snowboard",
 "Esquís": "Sci",
+"Desliza el pulgar a los lados para girar y hacia abajo para frenar": "Fai scorrere il pollice di lato per curvare e in basso per frenare",
 "Desliza el pulgar a los lados para girar": "Fai scorrere il pollice di lato per curvare",
 "Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Frecce o A e D per curvare, giù per frenare, C cambia visuale",
 "Privacidad y cookies": "Privacy e cookie",

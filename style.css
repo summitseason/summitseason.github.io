@@ -132,4 +132,13 @@ dt{font-size:12.500px}
 /* en táctil, sin desenfoque de fondo: sobre una escena que se mueve cuesta mucho */
 @media (pointer:coarse){#top,#sheet,#goal,#dock,#season,#event,#plan,#tip,.toast,#side button,#kend{-webkit-backdrop-filter:none;backdrop-filter:none}:root{--p:rgba(11,27,47,.94)}}
 
+/* bajada-7 */
+#kpad{inset:80px 0 0 0}#kb{display:none}
+#kspeed{left:22px;right:auto;transform:none;text-align:left}#kmh{font-size:46px}
+#ski:before{background:linear-gradient(rgba(10,20,36,.36),transparent 15%)}
+#knob:after{content:"";position:absolute;left:-1px;top:26px;width:2px;height:34px;background:linear-gradient(rgba(255,255,255,.55),transparent)}#knob.freno:before{box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+#kguide{padding:9px 16px;border-radius:20px;background:rgba(16,21,28,.42);font-size:16px;top:19%}
+@media(max-width:700px){#kopt{top:calc(74px + env(safe-area-inset-top));bottom:auto;right:14px;flex-direction:row}#kopt button{min-height:44px}}
+@media(min-width:701px){#kspeed{left:32px;right:auto;text-align:left}#kmh{font-size:60px}}
+
 #home .cred{margin:14px 0 0;font-size:14px}.cred{display:flex;flex-wrap:wrap;gap:0 18px}.cred a{color:#d3d9df;text-underline-offset:3px;display:inline-block;padding:6px 0}

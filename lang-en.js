@@ -588,6 +588,7 @@
 "En primera persona": "First person",
 "Snowboard": "Snowboard",
 "Esquís": "Skis",
+"Desliza el pulgar a los lados para girar y hacia abajo para frenar": "Slide your thumb sideways to turn and pull down to brake",
 "Desliza el pulgar a los lados para girar": "Slide your thumb sideways to turn",
 "Flechas o A y D para girar, abajo para frenar, C cambia la vista": "Arrows or A and D to turn, down to brake, C changes the view",
 "Privacidad y cookies": "Privacy and cookies",
