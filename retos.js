@@ -33,8 +33,9 @@ const cob = () => Math.round(Math.min(S.PER.total('garaje'), S.PER.total('socorr
 const nivel = l => S.mjn(l, 'vel') + S.mjn(l, 'com') + S.mjn(l, 'fia');
 const K = T.K = {
   // Primeros pasos: van en orden
-  t1: dia(() => tx('Pon tu primer remonte'), () => tx('Pulsa Construir, elige un remonte y toca dos puntos: uno junto a la taquilla y otro más arriba.'), 0, () => +(G.lifts.length > 0), { tut: 1, r: 2000, go: 'lift' }),
+  t1: dia(() => tx('Pon tu primer remonte'), () => tx('Pulsa Construir, elige un remonte y toca dos puntos: uno junto a la taquilla y otro lo más arriba que puedas. Arriba la nieve llega antes y dura más.'), 0, () => +(G.lifts.length > 0), { tut: 1, r: 2000, go: 'lift' }),
   t2: dia(() => tx('Dibuja la primera pista'), () => tx('En Construir, Pistas, toca la salida del remonte y sigue tocando cuesta abajo hasta el pueblo.'), 0, () => +G.lifts.some(l => R.lift[l.id]?.out.length), { tut: 1, r: 2000, go: 'piste' }),
+  tn: dia(() => tx('Asegura la nieve'), () => tx(G.sum ? 'Abajo la nieve natural suele tardar hasta enero. Pon cañones en tu pista: fabrican nieve desde noviembre y podrás abrir el 1 de diciembre.' : 'Abajo la nieve natural suele tardar hasta enero. En invierno puedes encargar cañones: se instalan en verano y trabajan desde noviembre.'), 0, () => +G.pistes.some(p => (S.alDia(p) || !G.sum && S.conGun(p)) && S.linked(p)), { tut: 1, r: 2500, go: 'snow' }),
   t3: dia(() => tx('Abre la temporada'), () => tx('Cuando lo tengas listo, pulsa «Abrir temporada». El invierno dura 17 semanas, hasta finales de marzo.'), 0, () => +!G.sum, { tut: 1, r: 1500 }),
   t4: dia(() => tx('Que nadie pase hambre'), () => tx('Construye una cafetería y unos aseos cerca de la taquilla.'), 0, () => +G.blds.some(b => b.t == 'cafe') + +G.blds.some(b => b.t == 'aseos'), { tut: 1, n: 2, r: 2500, go: 'build' }),
   t5: dia(() => tx('Baja tú'), () => tx('Toca una pista y pulsa «Esquiarla». Llega hasta abajo.'), 0, () => +(G.skied > 0), { tut: 1, r: 1500 }),
@@ -70,7 +71,7 @@ const K = T.K = {
   puerta: edi('acceso', () => tx('Otra puerta de entrada'), () => tx('Construye un acceso por carretera en otro punto de la montaña, con un remonte al lado.'), () => G.lifts.length > 3),
   plaza: pro(() => tx('Un pueblo con vida'), () => tx('Remodela la plaza del pueblo en verano.'), () => G.vil < 3 && G.stars > 2 && { n: 1, q: G.vil, r: G.vil > 1 ? 30000 : 13000 }, o => +(G.vil > o.q), { va: () => G.obg.some(w => w.k == 'vil') })
 };
-const TUT = ['t1', 't2', 't3', 't4', 't5', 't6'];
+const TUT = ['t1', 't2', 'tn', 't3', 't4', 't5', 't6'];
 const nuevo = s => { // elige un reto que tenga sentido ahora y que no se haya visto hace poco
   if (s == 0) { const t = TUT.find(k => !G.ret.hechos.includes(k)); if (t && !G.ready) return { k: t, n: K[t].n || 1, r: K[t].r }; }
   if (G.sum && s < 2 || s && !G.lifts.length || s == 1 && !G.season) return null;
@@ -98,6 +99,6 @@ T.temporada = () => { G.ant = { v: G.vt | 0, net: G.nt | 0 }; const o = G.ret.s[
 T.start = g => { G = g; R = S.R; if (!g.lib) { const viejo = g.lifts.length || g.visitors || g.ready; // partidas anteriores: conserva todo lo que ya tenía desbloqueado
     g.lib = viejo ? [...new Set([...T.INI, ...Object.keys(L).filter(t => L[t].star <= g.stars), ...Object.keys(B).filter(t => B[t].star <= g.stars)])] : [...T.INI]; g.paso = viejo ? T.COLA.filter(t => g.lib.includes(t)).length : 0; g.pres = T.PASOS[g.paso - 1] || 0; g.elige = 0; }
   if (!g.sand && !g.lib.includes('garaje')) { if (g.lib.includes('socorro') && T.COLA.some(t => !g.lib.includes(t))) g.elige = (g.elige | 0) + 1; for (const t of T.INI) if (!g.lib.includes(t)) g.lib.push(t); } // el puesto de socorro ya no gasta una novedad: se devuelve
-  if (!g.ret) g.ret = { s: [null, null, null], vis: [], hechos: g.visitors ? [...TUT] : [], n: 0, pausa: [0, 0, 0] }; g.alm = g.alm || []; };
+  if (!g.ret) g.ret = { s: [null, null, null], vis: [], hechos: g.visitors ? [...TUT] : [], n: 0, pausa: [0, 0, 0] }; g.alm = g.alm || []; if (g.ret.hechos.includes('t3') && !g.ret.hechos.includes('tn')) g.ret.hechos.push('tn'); };
 return T; };
 })(typeof window != 'undefined' ? window : globalThis);

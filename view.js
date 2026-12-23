@@ -675,7 +675,7 @@ function quads(n) { // cuadrados que miran a la cámara: humo, halos, nieve fabr
   const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('pos', new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('dat', new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)); g.instanceCount = 0; return g;
 }
 function quadMesh(g) {
-  const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { b: { value: 1 } }, vertexShader: 'attribute vec3 pos;attribute vec4 dat;varying vec4 v;varying vec2 q;void main(){v=dat;q=position.xy;vec4 p=modelViewMatrix*vec4(pos,1.);p.xy+=q*dat.x*.5;v.y*=smoothstep(.08,.5,-p.z)*mix(1.,smoothstep(1.,4.,-p.z),step(dat.x,.16)*step(.88,dat.y));gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float b;varying vec4 v;varying vec2 q;void main(){float a=1.-smoothstep(0.,1.,length(q));a*=v.y*mix(1.,a,.5);vec3 c=v.z>.5?vec3(1.,.72,.36):vec3(v.w*b);gl_FragColor=vec4(c,a);}' }));
+  const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { b: { value: 1 } }, vertexShader: 'attribute vec3 pos;attribute vec4 dat;varying vec4 v;varying vec2 q;void main(){v=dat;q=position.xy;vec4 p=modelViewMatrix*vec4(pos,1.);p.xy+=q*dat.x*.5;v.y*=smoothstep(.08,.5,-p.z)*mix(1.,smoothstep(1.,4.,-p.z),step(dat.x,.16)*step(.88,dat.y));gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float b;varying vec4 v;varying vec2 q;void main(){float a=1.-smoothstep(0.,1.,length(q));a*=v.y*mix(1.,a,.5);vec3 c=v.z>.5?vec3(1.,.72,.36):vec3(v.w*b)*mix(vec3(1.),vec3(.93,.97,1.03),step(.1,v.z));gl_FragColor=vec4(c,a);}' }));
   m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m;
 }
 function puffInit() {
@@ -684,15 +684,16 @@ function puffInit() {
 }
 function guns() { // cañones a lo largo de las pistas que los tienen
   if (gunMesh) { scene.remove(gunMesh); gunMesh.geometry.dispose(); } gunMesh = null; gunL = []; const pr = [];
-  for (const p of enteras()) if (p.gun) for (let i = 3; i < p.pts.length - 2; i += 5) { const a = p.pts[i - 1], b = p.pts[i + 1], l = dist(...a, ...b) || 1, s = (i % 10 < 5 ? 1 : -1) * (p.wide ? 2.35 : 1.85), x = p.pts[i][0] - (b[1] - a[1]) / l * s, z = p.pts[i][1] + (b[0] - a[0]) / l * s, y = height(x, z), an = Math.atan2(p.pts[i][0] - x, p.pts[i][1] - z); gunL.push([x, y + .85, z, Math.sin(an), Math.cos(an), p]);
+  for (const p of enteras()) if (p.gun) for (let i = 3; i < p.pts.length - 2; i += 5) { const a = p.pts[i - 1], b = p.pts[i + 1], l = dist(...a, ...b) || 1, s = (i % 10 < 5 ? 1 : -1) * (p.wide ? 2.35 : 1.85), x = p.pts[i][0] - (b[1] - a[1]) / l * s, z = p.pts[i][1] + (b[0] - a[0]) / l * s, y = height(x, z), an = Math.atan2(p.pts[i][0] - x, p.pts[i][1] - z); gunL.push([x, y + .85, z, Math.sin(an), Math.cos(an), [p.id]]);
     pr.push(['cyl', STEEL, [x, y + .38, z], [.05, .85, .05]], ['cyl', p.gun == 2 ? '#a5402a' : '#c2a53a', [x, y + .85, z], [.26, .36, .26], [1.25, an, 0]], ['box', '#2b2f33', [x, y + .55, z], [.14, .2, .1], [0, an, 0]], ['box', '#39434d', [x, y + .06, z], [.3, .14, .3], [0, an, 0]]); }
+  for (const b of S.G.blds) if (b.t == 'canon' && !b.ob) { const l = tramos().filter(p => p.pts.some(q => dist(...q, b.x, b.z) < S.BLDS.canon.range)).map(p => p.id); if (l.length) gunL.push([b.x, height(b.x, b.z) + .95, b.z, Math.sin(b.a || 0), Math.cos(b.a || 0), l]); }
   if (pr.length) { E.order = 'YXZ'; gunMesh = mesh(pr, 1, metal); E.order = 'XYZ'; scene.add(gunMesh); }
 }
 function puffs(dt) {
   const a = puffG.attributes.pos, d = puffG.attributes.dat, G = S.G, br = Math.max(.12, 1 - nite * .86); let n = 0; const add = (x, y, z, s, al, w, c) => { if (n < PN) { a.setXYZ(n, x, y, z); d.setXYZW(n++, s, al, w, c); } };
   if (C.d < 170) for (let i = 0; i < smokes.length; i++) { const [x, y, z] = smokes[i]; if (!G.sum) for (let k = 0; k < 7; k++) { const f = (clock * .11 + k / 7 + rnd(i)) % 1; add(x + f * 1.5 + Math.sin(f * 7 + i) * .12, y + f * 2.1, z + f * .3, .18 + f * .75, .6 * (1 - f) * Math.min(1, f * 9), 0, .82 * br); } }
   if (nite > .05) for (const [x, y, z, k] of lamps) add(x, y, z, (k || 1) * 1.15, nite * .62, 1, 1); if (nite > .05 && !G.sum && G.season) for (let i = 0; i < 46; i++) { const f = i / 46, r = (1 - f) * .95, q = i * 2.4; add(-8.2 + Math.cos(q) * r, height(-8.2, 93) + .45 + f * 2.9, 93 + Math.sin(q) * r, .26, nite * (.6 + .3 * Math.sin(clock * 2 + i)), 1, 1); }
-  if (nite > .05 && !G.sum) NOCHE.luces(add, nite, clock, C.d); if (NOCHE.canones(add, gunL, nite, clock, br, C, cam)) ; else if (S.R.guns) for (let i = 0; i < gunL.length; i++) { const [x, y, z, dx, dz, p] = gunL[i]; if (!S.R.guns[p.id]) continue; for (let k = 0; k < 11; k++) { const f = (clock * .55 + k / 11 + rnd(i)) % 1, q = f * 2.6; add(x + dx * q + Math.sin(k * 5 + i) * f * .3, y + .15 + f * .75 - f * f * 1.5, z + dz * q, .16 + f * 1.15, .55 * (1 - f), 0, .97 * br); } }
+  if (nite > .05 && !G.sum) NOCHE.luces(add, nite, clock, C.d); NOCHE.canones(add, gunL, nite, clock, br, C, cam);
   if (!V.ride) obras().polvo(add, br); for (const f of V.extra) f(add, br);
   puffG.instanceCount = n; a.needsUpdate = d.needsUpdate = true;
 }

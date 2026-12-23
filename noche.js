@@ -60,10 +60,13 @@ N.luces = (add, nite, clock, D) => { // D: distancia de la cámara; de lejos los
   for (const [x, y, z] of fue) { add(x, y, z, (.26 + .07 * Math.sin(clock * 13 + x * 9)) * Math.min(2.2, lj), k, 1, 1); add(x, y - .25, z, 1.1, k * .22, 1, 1); }
   if (G.h < 27.5) for (const [id, , q] of G.noc.v) { const b = G.blds.find(b => b.id == id); if (!b) continue; const r = (S.BLDS[b.t]?.r || 1.6) + .15, y = height(b.x, b.z); add(b.x, y + .5, b.z, r * 1.9, k * .26, 1, 1); if (b.t == 'hotel' || b.t == 'cafe') continue; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, s = r + .25; add(b.x + Math.sin(a) * s, y + .78 + Math.cos(i * 3.14) * .05, b.z + Math.cos(a) * s, .15, k * .85, 1, 1); } } // guirnaldas en terrazas y restaurantes
 };
-N.canones = (add, L, nite, clock, br, C, cam) => { // de noche cada chorro va iluminado por su foco; si hay muchos, los lejanos llevan menos nieve
-  if (!S.R.guns || nite < .3) return 0; const on = L.filter(g => S.R.guns[g[5].id]); if (!on.length) return 1; const k0 = clamp(Math.floor(1300 / on.length), 3, 11);
-  on.forEach(([x, y, z, dx, dz], i) => { const far = Math.abs(x - cam.position.x) + Math.abs(z - cam.position.z) > 260, n = far ? Math.min(3, k0) : k0; for (let k = 0; k < n; k++) { const f = (clock * .55 + k / n + rnd(i)) % 1, q = f * 2.6; add(x + dx * q + Math.sin(k * 5 + i) * f * .3, y + .15 + f * .75 - f * f * 1.5, z + dz * q, .16 + f * 1.15, .6 * (1 - f), 0, .16 + .74 * (1 - f) * nite); }
-    if (i % 2 == 0 || n > 5) add(x + dx * .1, y + .3, z + dz * .1, .36 * Math.max(1, Math.min(3, C.d / 80)), nite * .8, 0, 1); if (!far) add(x + dx * 1.2, y - .2, z + dz * 1.2, 2.2, nite * .2, 0, 1); }); return 1; };
+N.canones = (add, L, nite, clock, br, C, cam) => { // el chorro sale en arco, se abre en niebla y cae sobre la pista; de lejos crece para que se vea quién trabaja, y si hay muchos, cada uno lleva menos nieve
+  const g = S.R.guns; if (!g) return; const on = L.filter(o => o[5].some(id => g[id])); if (!on.length) return; const n0 = clamp(Math.floor(1700 / on.length), 5, 24), lj = clamp(C.d / 52, 1, 3.3), al = Math.min(1, .75 + nite * .25);
+  on.forEach(([x, y, z, dx, dz], i) => { const far = Math.abs(x - cam.position.x) + Math.abs(z - cam.position.z) > 260, n = far ? Math.min(6, n0) : n0, gi = Math.sin(clock * .35 + i * 1.7) * .4, sx = dx * Math.cos(gi) - dz * Math.sin(gi), sz = dz * Math.cos(gi) + dx * Math.sin(gi), e = Math.sqrt(lj); // el cabezal barre de lado a lado
+    for (const s of [1, 0]) for (let k = s; k < n; k += 2) { const f = (clock * .3 + k / n + rnd(i)) % 1, q = .25 + f * 7 * e, o = Math.sin(k * 5 + i) * f * .8, v = Math.min(1, f * 12) * (1 - f * f) * al; // primero la sombra de la nube, que le da cuerpo sobre la nieve blanca, y encima el polvo iluminado
+      add(x + sx * q - sz * o, y + .1 + (f * 4.6 - f * f * 4.6) * e - (s ? .1 + .45 * f : 0), z + sz * q + sx * o, (.35 + f * 3.6) * lj, v * (s ? .62 : 1), .3, s ? nite > .3 ? .3 : .52 : nite > .3 ? .3 + .8 * (1 - f) * nite : 1.05); }
+    if (nite <= .3) add(x, y + .28, z, (.3 + .16 * Math.sin(clock * 5 + i)) * lj, .95, 1, 1); // piloto encendido
+    if (nite > .3) { if (i % 2 == 0 || n > 5) add(x + dx * .1, y + .3, z + dz * .1, .36 * Math.max(1, Math.min(3, C.d / 80)), nite * .8, 0, 1); if (!far) add(x + dx * 1.2, y - .2, z + dz * 1.2, 2.2, nite * .2, 0, 1); } }); };
 N._d = () => ({ M, cab, fue, plan });
 return N;
 })();
