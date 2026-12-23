@@ -23,6 +23,28 @@ root.CARRETERAS = (S, e) => {
   const K = 4, W = HALF * 2 / K, w1 = W + 1, n = w1 * w1, X = k => k % w1 * K - HALF, Z = k => Math.floor(k / w1) * K + Z0, id = (u, v) => clamp(Math.round((v - Z0) / K), 0, W) * w1 + clamp(Math.round((u + HALF) / K), 0, W);
   const J = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if ((i || j) && !(Math.abs(i) == 2 && j % 2 == 0) && !(Math.abs(j) == 2 && i % 2 == 0)) J.push([i, j, Math.hypot(i, j) * K]);
   let campo = null;
+  /* ---------- Curvas ---------- */
+  // Busca el camino recordando hacia dónde mira la carretera: en cada paso gira 45 grados como mucho, así las horquillas salen anchas y los tramos separados.
+  const GI = J.map(q => [...q, Math.atan2(q[1], q[0])]).sort((p, q) => p[3] - q[3]); C.rumbo = (dx, dz) => ((Math.round(Math.atan2(dz, dx) / Math.PI * 8) + 7) % 16 + 16) % 16;
+  C.giro = ({ hs, no, llano, max, peso, salidas, fin, zona }) => {
+    const D = new Float32Array(n * 16).fill(1e9), P = new Int32Array(n * 16).fill(-1), F = new Uint8Array(n * 16), hd = [], hk = [];
+    const push = (d, k) => { let i = hd.length; hd.push(d); hk.push(k); while (i) { const p = (i - 1) >> 1; if (hd[p] <= d) break; hd[i] = hd[p]; hk[i] = hk[p]; i = p; } hd[i] = d; hk[i] = k; };
+    const pop = () => { const t = hk[0], d = hd.pop(), k = hk.pop(), L = hd.length; if (L) { let i = 0; for (; ;) { let c = i * 2 + 1; if (c >= L) break; if (c + 1 < L && hd[c + 1] < hd[c]) c++; if (hd[c] >= d) break; hd[i] = hd[c]; hk[i] = hk[c]; i = c; } hd[i] = d; hk[i] = k; } return t; };
+    for (const [k, r, c] of salidas) for (let d = 0; d < 16; d++) { if (r >= 0 && Math.min((d - r + 16) % 16, (r - d + 16) % 16) > 1) continue; const q = k * 16 + d; if (c < D[q]) { D[q] = c; push(c, q); } }
+    while (hd.length) { const q = pop(); if (F[q]) continue; F[q] = 1; const d = q & 15, k = q >> 4, i = k % w1, j = (k - i) / w1; if (P[q] >= 0 && fin(k, d)) { const o = []; for (let v = q; v >= 0; v = P[v]) o.unshift(v >> 4); return o; }
+      for (let t = -2; t <= 2; t++) { const e = d + t & 15, [u, v, l] = GI[e], p = i + u, r = j + v; if (p < 0 || p > W || r < 0 || r > W) continue; const m = r * w1 + p, s = m * 16 + e; if (F[s] || no[m] == 2 || zona && !zona[m]) continue; const g = Math.abs(hs[k] - hs[m]) / l; if (g > max) continue; const c = D[q] + l * (peso(g) + llano(m) + no[m] * 30) + (t ? t & 1 ? 1 : 5 : 0); if (c < D[s]) { D[s] = c; P[s] = q; push(c, s); } } }
+    return null;
+  };
+  C.redonda = p => { let o = p; for (let k = 0; k < 3; k++) { const q = [o[0]]; for (let i = 0; i < o.length - 1; i++) { const A = o[i], B = o[i + 1]; q.push([A[0] * .75 + B[0] * .25, A[1] * .75 + B[1] * .25], [A[0] * .25 + B[0] * .75, A[1] * .25 + B[1] * .75]); } q.push(o[o.length - 1]); o = q; } return o; };
+  C.fea = r => { // curva demasiado cerrada o tramos que se pisan
+    const s = largos(r); for (let i = 1; i < r.length - 1; i++) { const a = r[i - 1], b = r[i], c = r[i + 1], A = dist(...a, ...b), B = dist(...b, ...c), k = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); if (A > 1.5 && B > 1.5 && A * B * dist(...a, ...c) < 2.6 * 2 * k) return true; }
+    for (let i = 0; i < r.length; i++) for (let j = i + 4; j < r.length; j++) if (s[j] - s[i] > 14 && dist(...r[i], ...r[j]) < 6) return true; return false; };
+  C.principal = (Y0, evita) => { // carretera del pueblo: sale hacia abajo y busca el borde del mapa
+    const hs = new Float32Array(n), no = new Uint8Array(n), sin = new Float32Array(n); for (let k = 0; k < n; k++) { hs[k] = height(X(k), Z(k)); if (Z(k) < Y0) no[k] = 2; }
+    for (const [u, v, R] of evita) { const c = Math.ceil(R / K); for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) { const k = id(u + i * K, v + j * K); if (dist(X(k), Z(k), u, v) < R && !(Math.abs(X(k) + 7) < 5 && Z(k) < 128)) no[k] = 2; } }
+    const s = id(-7, 122), f = max => C.giro({ hs, no, max, llano: k => sin[k], peso: g => 1 + g * 9 + g * g * 130 + (g > .15 ? 8 : 0), salidas: [[s, C.rumbo(0, 1), 0]], fin: k => { const i = k % w1, j = (k - i) / w1; return i == 0 || i == W || j == W; } });
+    const o = f(.3) || f(.5); return o && o.reverse().map(k => [X(k), Z(k)]);
+  };
   const mira = (ot, menos) => {
     const key = [S.R.graph, G().pistes.length, G().lifts.length, G().blds.length, ot.map(b => b.id), menos && menos.id].join('|'); if (campo && campo.key == key && campo.g == G()) return campo;
     const D = new Float32Array(n).fill(1e9), P = new Int32Array(n).fill(-1), done = new Uint8Array(n), no = new Uint8Array(n), hs = new Float32Array(n), sl = new Float32Array(n).fill(-1), heap = []; for (let k = 0; k < n; k++) hs[k] = height(X(k), Z(k));
@@ -36,17 +58,21 @@ root.CARRETERAS = (S, e) => {
     for (let i = 0; i <= W; i++) { sale(i, 0); sale(W * w1 + i, 90); sale(i * w1, 90); sale(i * w1 + W, 90); }
     const llega = t => { while (heap.length && !done[t]) { const [, k] = pop(); if (done[k]) continue; // sigue donde se quedó, solo hasta el punto pedido
       done[k] = 1; const i = k % w1, j = (k - i) / w1; for (const [u, v, l] of J) { const p = i + u, q = j + v; if (p < 0 || p > W || q < 0 || q > W) continue; const m = q * w1 + p; if (done[m] || no[m] == 2) continue; const g = Math.abs(hs[k] - hs[m]) / l; if (g > .3) continue; if (sl[m] < 0) sl[m] = Math.max(0, slope(X(m), Z(m)) - .5) * 5; const c = D[k] + l * (1 + (g / .1) ** 2 + (g > .15 ? 8 : 0) + sl[m] + no[m] * 30); if (c < D[m]) { D[m] = c; P[m] = k; push(c, m); } } } return done[t]; };
-    return campo = { key, g: G(), D, P, no, via, llega };
+    return campo = { key, g: G(), D, P, no, via, llega, hs, plano: m => sl[m] < 0 ? sl[m] = Math.max(0, slope(X(m), Z(m)) - .5) * 5 : sl[m] };
   };
   S.planAcc = (x, z, ya) => { // por dónde llegaría la carretera. ya: acceso que ya existe y las carreteras a las que se puede unir
     const T = BLDS.acceso, [gx, gz] = grad(x, z), a = ya ? ya.b.a || 0 : Math.hypot(gx, gz) > .02 ? Math.atan2(gx, gz) : 0; // el aparcamiento se pone a lo largo de la ladera, con la taquilla cuesta arriba
     const r = { x, z, a, err: ya ? '' : S.checkBld('acceso', x, z) }; if (r.err) return r; const nada = () => { r.err = tx('No hay forma de llevar una carretera hasta aquí'); return r; };
-    const ot = ya ? ya.ot : G().blds.filter(b => b.road), { D, P, no, via, llega } = mira(ot, ya && ya.b), kx = Math.cos(a), kz = -Math.sin(a), lados = [1, -1].map(s => [id(x + kx * 8.5 * s, z + kz * 8.5 * s), s]).filter(q => llega(q[0])).sort((p, q) => D[p[0]] + no[p[0]] * 1e5 - D[q[0]] - no[q[0]] * 1e5);
+    const ot = ya ? ya.ot : G().blds.filter(b => b.road), { D, P, no, via, llega, hs, plano } = mira(ot, ya && ya.b), kx = Math.cos(a), kz = -Math.sin(a), lados = [1, -1].map(s => [id(x + kx * 8.5 * s, z + kz * 8.5 * s), s]).filter(q => llega(q[0])).sort((p, q) => D[p[0]] + no[p[0]] * 1e5 - D[q[0]] - no[q[0]] * 1e5);
     let peor = null; for (const [k0, s] of lados) { const v = traza(k0, s); if (!v.err) return v; peor = peor || v; } return peor || nada();
     function traza(k0, s) {
-      const r = { x, z, a, err: '' }; let o = [], k = k0; for (; k >= 0; k = P[k]) o.unshift([X(k), Z(k)]); const e = id(...o[0]);
+      const r = { x, z, a, err: '' }; let o = [], k = k0; for (; k >= 0; k = P[k]) o.unshift([X(k), Z(k)]);
+      const hacia = C.rumbo(-kx * s, -kz * s), pasillo = R => { const m = new Uint8Array(n), c = Math.ceil(R / K); for (const [u, v] of o) for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) if (i * i + j * j <= c * c) m[id(u + i * K, v + j * K)] = 1; return m; };
+      let fino = null; for (const R of [28, 64]) { const zona = pasillo(R), sal = []; for (let q = 0; q < n; q++) if (zona[q] && q != k0) { const i = q % w1, j = (q - i) / w1; if (via[q]) sal.push([q, -1, 0]); else if (no[q] != 2 && (i == 0 || i == W || j == 0 || j == W)) sal.push([q, -1, j == 0 ? 0 : 90]); } fino = C.giro({ hs, no, zona, max: .3, llano: plano, peso: g => 1 + (g / .1) ** 2 + (g > .15 ? 8 : 0), salidas: sal, fin: (q, d) => q == k0 && Math.min((d - hacia + 16) % 16, (hacia - d + 16) % 16) < 4 }); if (fino) break; }
+      if (!fino) { r.err = tx('No hay forma de llevar una carretera hasta aquí'); return r; } o = fino.map(q => [X(q), Z(q)]); const e = id(...o[0]);
+      if (via[e]) { const cerca = q => Math.min(...[null, ...ot].map(b => { let m = 1e9; (b ? b.road : ROAD).forEach((p, i, l) => { if (!(b && i > l.length - 5)) m = Math.min(m, dist(...p, ...q)); }); return m; })); while (o.length > 3 && cerca(o[1]) < 6.5) o.shift(); } // el desvío sale de donde se separa de la otra carretera, sin ir pegado a ella
       let pre = null; if (via[e]) { let m = 1e9, b0, i0; for (const b of [null, ...ot]) (b ? b.road : ROAD).forEach((q, i, l) => { const d = dist(q[0], q[1], ...o[0]); if (d < m && !(b && i > l.length - 5)) { m = d; b0 = b; i0 = i; } }); o[0] = [...(b0 ? b0.road : ROAD)[i0]]; r.main = !b0 || b0.main; if (b0) pre = b0.road.slice(0, i0); }
-      o.push([x + kx * 5.2 * s, z + kz * 5.2 * s]); for (let k = 0; k < 3; k++) { const q = [o[0]]; for (let i = 0; i < o.length - 1; i++) { const A = o[i], B = o[i + 1]; q.push([A[0] * .75 + B[0] * .25, A[1] * .75 + B[1] * .25], [A[0] * .25 + B[0] * .75, A[1] * .25 + B[1] * .75]); } q.push(o[o.length - 1]); o = q; }
+      o[o.length - 1] = [x + kx * 9 * s, z + kz * 9 * s]; o.push([x + kx * 5.2 * s, z + kz * 5.2 * s]); o = C.redonda(o);
       o = even(o, 3); if (o.length > 2 && dist(...o[o.length - 1], ...o[o.length - 2]) < 1) o.splice(o.length - 2, 1); const h = roadH(o); r.grade = 0; for (let i = 2; i < o.length; i++) r.grade = Math.max(r.grade, Math.abs(h[i] - h[i - 2]) / dist(...o[i], ...o[i - 2]));
       r.len = o.length * 3; r.neu = o; r.road = [...(pre || []), ...o].map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]); r.main = !!r.main; const t = C.prueba(r.road), u = C.prueba(o); r.tun = t.n; r.cost = Math.round((T.cost + T.per * r.len) / 100) * 100 + C.precio(u.n, u.largo);
       if (t.mal || t.n > 2) r.err = tx('No hay forma de llevar una carretera hasta aquí'); else if (r.grade > (S.R.quiet ? .27 : .2)) r.err = tx('La carretera tendría demasiada cuesta'); else if (G().money < r.cost) r.err = tx('No te llega el dinero'); return r;
@@ -88,12 +114,13 @@ root.CARRETERAS = (S, e) => {
   C.bases = () => { const o = [], l = G().lifts.filter(l => dist(l.ax, l.az, HUB.x, HUB.z) > 130).map(l => [l.ax, l.az, S.near(l.ax, l.az) * 14 - (height(l.ax, l.az) - S.H0) * .5]).sort((a, b) => b[2] - a[2]); for (const q of l) if (!o.some(p => dist(...p, q[0], q[1]) < 40)) o.push([q[0], q[1]]); return o; }; // remontes bajos que quedan lejos del pueblo
   C.lejos = (x, z, d = 150) => !accesos().some(b => dist(b.x, b.z, x, z) < d);
   C.busca = (x, z) => { // cerca de ese punto, un sitio donde la carretera no toque pistas; si no lo hay, como mucho con un túnel
-    let m = null; for (let r = 0; r < 41; r += 3) for (let k = 0; k < (r ? 16 : 1); k++) { const u = +(x + Math.cos(k * .3927) * r).toFixed(2), v = +(z + Math.sin(k * .3927) * r).toFixed(2); if (S.checkBld('acceso', u, v)) continue; const q = S.planAcc(u, v), f = q.tun + (q.grade > .2 ? .5 : 0); if (q.err || q.tun > 1) continue; if (!f) return q; if (!m || f < m.f) { m = q; m.f = f; } } return m;
+    let m = null; for (let r = 0; r < 41; r += 3) for (let k = 0; k < (r ? 16 : 1); k++) { const u = +(x + Math.cos(k * .3927) * r).toFixed(2), v = +(z + Math.sin(k * .3927) * r).toFixed(2); if (S.checkBld('acceso', u, v)) continue; const q = S.planAcc(u, v), f = q.tun + (q.grade > .2 ? .5 : 0) + (!q.err && C.fea(q.neu) ? .6 : 0); if (q.err || q.tun > 1) continue; if (!f) return q; if (!m || f < m.f) { m = q; m.f = f; } } return m;
   };
-  C.arregla = () => { // partidas de antes: si un acceso cortaba pistas, su carretera busca otro camino; si no lo hay, el acceso se traslada gratis al sitio bueno más cercano
-    const g = G(); if (g.vias) return; g.vias = 1; const l = accesos(), obs = C.obstaculos(); if (!l.some(b => C.prueba(b.road, obs).n)) return;
+  C.suelta = b => b.main && !ROAD.some(q => dist(...q, ...b.road[0]) < 2.5); // salía de la carretera del pueblo, que ahora va por otro sitio
+  C.arregla = () => { // partidas de antes: si un acceso cortaba pistas, tenía curvas imposibles o quedó suelto, su carretera busca otro camino; si no lo hay, el acceso se traslada gratis al sitio bueno más cercano
+    const g = G(); if (g.vias == 2) return; const antes = g.vias; g.vias = 2; const l = accesos(), obs = C.obstaculos(), mal = b => C.suelta(b) || C.fea(b.road); if (!l.some(b => mal(b) || !antes && C.prueba(b.road, obs).n)) return;
     const hechas = [], malas = [], R = S.R, q = R.quiet, m = g.money; R.quiet = 1; g.money = 1e9; let n = 0; const usa = (b, r) => { b.road = r.road; b.main = r.main; };
-    for (const b of l) { const v = C.prueba(b.road, obs), r = v.n ? S.planAcc(b.x, b.z, { b, ot: hechas }) : null; if (r && !r.err && r.tun < 2) { usa(b, r); hechas.push(b); } else v.n > 1 || v.mal ? malas.push(b) : hechas.push(b); }
+    for (const b of l) { const v = C.prueba(b.road, obs), f = mal(b), r = v.n || f ? S.planAcc(b.x, b.z, { b, ot: hechas }) : null; if (r && !r.err && r.tun < 2) { usa(b, r); hechas.push(b); } else !antes && (v.n > 1 || v.mal) || C.suelta(b) ? malas.push(b) : hechas.push(b); }
     const todos = g.blds; for (const b of malas) { g.blds = todos.filter(o => o != b && !malas.includes(o) || hechas.includes(o)); const c = C.bases().sort((p, q) => dist(...p, b.x, b.z) - dist(...q, b.x, b.z)); for (const [p, d] of [...c.map(p => [p, 150]), ...c.map(p => [p, 80])]) { const r = C.lejos(...p, d) && C.busca(...p); if (r) { Object.assign(b, { x: r.x, z: r.z, a: r.a }); usa(b, r); n++; break; } } hechas.push(b); } g.blds = todos;
     R.quiet = q; g.money = m; R.viaMov = n; S.rebuild();
   };

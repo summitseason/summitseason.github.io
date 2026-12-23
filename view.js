@@ -552,7 +552,7 @@ function paintVillage() { // calles, aceras, plaza y señales pintadas a buena r
   // losas de las aceras
   c.fillStyle = 'rgba(40,36,30,.35)'; for (const [st, w] of [[S.CALLE, 1.9], [S.ATRAS, 1.5]]) for (let x = st.a; x < st.b; x += .5) for (const s of [-1, 1]) if (Math.abs(x + 5) > 2.4) c.fillRect(vx(x), vz(st.at(x) + s * (w / 2 + .32)) - .28 * u, .03 * u, .56 * u);
   line(main.filter(q => q[1] > 99), .055, 'rgba(228,228,222,.85)', [.9, .8]); for (const [x0, x1] of [[S.CALLE.a, -9.5], [1, S.CALLE.b]]) line(via(S.CALLE, x0, x1), .055, 'rgba(228,228,222,.85)', [.9, .8]);
-  for (const s of [-1, 1]) line(main.filter(q => q[1] > 119).map(q => [q[0] + s * .82, q[1]]), .05, 'rgba(228,228,222,.7)');
+  for (const s of [-1, 1]) line(main.map((q, i) => { const a = main[Math.max(0, i - 1)], b = main[Math.min(main.length - 1, i + 1)], l = dist(...a, ...b) || 1; return [q[0] + (b[1] - a[1]) / l * s * .82, q[1] - (b[0] - a[0]) / l * s * .82]; }).filter((_, i) => main[i][1] > 119), .05, 'rgba(228,228,222,.7)');
   for (const x of [-9, 2.6, 19.5]) for (let i = 0; i < 6; i++) rect(x, S.CALLE.at(x) - .86 + i * .3, .85, .16, 'rgba(232,232,226,.88)'); for (let i = 0; i < 6; i++) rect(-6.1 + i * .3, 101.6, .16, .85, 'rgba(232,232,226,.88)');
   // parada de autobús y plazas de aparcamiento en la calle
   c.fillStyle = 'rgba(214,178,70,.75)'; c.font = `600 ${.5 * u}px Archivo,Arial`; c.textAlign = 'center'; c.save(); c.translate(vx(-1.6), vz(96.45)); c.fillText('BUS', 0, .18 * u); c.restore(); c.strokeStyle = 'rgba(214,178,70,.7)'; c.lineWidth = .05 * u; c.strokeRect(vx(-3.2), vz(96.12), 3.3 * u, .75 * u);
@@ -714,7 +714,7 @@ let surf; let peiA = null; V.peina = p => { // para cada vértice junto a la pis
   peiA.needsUpdate = true;
 };
 V.setMap = () => {
-  if (shown == S.MAP.id) return; shown = S.MAP.id; for (const k in V.sat) if (k != shown) { for (const t of V.sat[k]) t.dispose(); delete V.sat[k]; for (const f in imgs) if (f == k || f.startsWith(k + '-')) delete imgs[f]; } V.reset = true; for (const o of [ground, far, decor, banks]) if (o) { scene.remove(o); o.traverse(k => k.geometry && k.geometry.dispose()); }
+  if (shown == S.MAP.id && V.cual == S.cual) return; V.cual = S.cual; shown = S.MAP.id; for (const k in V.sat) if (k != shown) { for (const t of V.sat[k]) t.dispose(); delete V.sat[k]; for (const f in imgs) if (f == k || f.startsWith(k + '-')) delete imgs[f]; } V.reset = true; for (const o of [ground, far, decor, banks]) if (o) { scene.remove(o); o.traverse(k => k.geometry && k.geometry.dispose()); }
   if (treeT) treeT.dispose(); const floor = new Uint8Array(S.MAP.treeA); const tw = HALF / 2 + 1; for (let j = 158; j < tw; j++) for (let i = 0; i < tw; i++) if (clearing(i * 4 - HALF, j * 4 + Z0)) floor[j * tw + i] = 0; treeT = new T.DataTexture(floor, tw, tw, T.LuminanceFormat); treeT.unpackAlignment = 1; treeT.magFilter = treeT.minFilter = T.LinearFilter; treeT.needsUpdate = true;
   const [a, b, a2, b2] = V.sat[shown]; uSnow.uLH.value.set(S.lo, S.hi); surf = surface(S.N, S.CELL, -HALF, Z0, (i, j, k) => S.HM[k], 16, [1, 2, 4]); paintVillage(); ground = meshes(surf, terrainMat(true, a, a2), true); scene.add(ground);
   far = meshes(surface(S.FN, FC, -FAR, FZ, (i, j, k) => { const x = i * FC - FAR, z = j * FC + FZ, m = S.dentro(x, z); return m > 10 ? S.FM[k] - 60 : m >= 0 ? height(x, z) - .2 : S.FM[k]; }, 4), terrainMat(false, b, b2), false); scene.add(far);

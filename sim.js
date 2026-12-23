@@ -49,7 +49,7 @@ const words = b => { const u = bytes(b); return new Uint16Array(u.buffer.slice(u
 const MAPS = root.MAPS || (typeof require != 'undefined' && require('./maps.js')), FM = new Float32Array((FN + 1) ** 2); let MAP;
 const RD = new Float32Array((N + 1) ** 2), RD0 = new Float32Array((N + 1) ** 2); // distancia a la carretera
 S.roadD = (x, z) => RD[clamp(Math.round(z - Z0), 0, N) * (N + 1) + clamp(Math.round(x + HALF), 0, N)];
-function makeRoad() { // la carretera baja por donde menos cuesta hasta el borde del mapa
+function makeRoad(evita) { // la carretera baja por donde menos cuesta hasta el borde del mapa
   const K = 4, W = HALF * 2 / K, J0 = Math.ceil((118 - Z0) / K), n = (W + 1) ** 2, D = new Float32Array(n).fill(1e9), P = new Int32Array(n).fill(-1), open = new Set(), X = k => k % (W + 1) * K - HALF, Z = k => Math.floor(k / (W + 1)) * K + Z0;
   const s = Math.round((122 - Z0) / K) * (W + 1) + Math.round((-7 + HALF) / K); D[s] = 0; open.add(s); let e = -1;
   while (open.size) {
@@ -58,7 +58,8 @@ function makeRoad() { // la carretera baja por donde menos cuesta hasta el borde
   }
   let r = []; for (let k = e; k >= 0; k = P[k]) r.push([X(k), Z(k)]); r.push([-7, 114], [-5, 104], [-4, 97]);
   for (let k = 0; k < 3; k++) { const q = [r[0]]; for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1]; q.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } q.push(r[r.length - 1]); r = q; }
-  ROAD.length = 0; ROAD.push(...even(r, 3)); RD.fill(99);
+  r = even(r, 3); if (evita.length || VIA.fea(r)) { const q = VIA.principal(118, evita); if (q) { q[q.length - 1] = [-7, 120]; r = even(VIA.redonda([...q, [-7, 114], [-5, 104], [-4, 97]]), 3); } } // si las curvas salen cerradas, otro trazado más amplio
+  ROAD.length = 0; ROAD.push(...r); RD.fill(99);
   let h = ROAD.map(q => height(q[0], q[1])); for (let k = 0; k < 14; k++) h = h.map((v, i) => i && i < h.length - 1 ? (h[i - 1] + v * 2 + h[i + 1]) / 4 : v);
   carve(ROAD, h, 1.55 * 3.6, 3.6); RD0.set(RD);
 }
@@ -68,8 +69,8 @@ function carve(ROAD, h, far, soft) { // explana el terreno bajo una carretera de
 }
 function even(p, need) { const out = [p[0]]; let left = need; for (let i = 1; i < p.length; i++) { let [ax, az] = p[i - 1]; const [bx, bz] = p[i]; let d = dist(ax, az, bx, bz); while (d >= left) { const f = left / d; ax += (bx - ax) * f; az += (bz - az) * f; out.push([ax, az]); d -= left; left = need; } left -= d; } out.push(p[p.length - 1]); return out; }
 const esc = (x, z) => [+(x * ESC).toFixed(2), +(HUB.z + (z - HUB.z) * ESC).toFixed(2)]; // de las coordenadas de los datos a las del juego
-S.setMap = id => {
-  if (MAP && MAP.id == id) return; MAP = S.MAP = MAPS[id]; MAP.id = id; L.sur = !!MAP.sur; if (!MAP.esc) { MAP.esc = 1; MAP.sc /= ESC; MAP.real = MAP.real.map(q => [q[0], q[1], ...esc(q[2], q[3]), ...esc(q[4], q[5])]); } for (const T of Object.values(LIFTS)) T.max = T.m / MAP.sc; const y = m => H0 + (m / 10 + MAP.zero - MAP.h0) / MAP.sc, h = words(MAP.hm), f = words(MAP.far);
+S.setMap = (id, evita = []) => { // evita: [x, z, radio] de lo que ya había construido donde ahora pasaría la carretera
+  const cual = id + evita.join(); if (MAP && S.cual == cual) return; S.cual = cual; MAP = S.MAP = MAPS[id]; MAP.id = id; L.sur = !!MAP.sur; if (!MAP.esc) { MAP.esc = 1; MAP.sc /= ESC; MAP.real = MAP.real.map(q => [q[0], q[1], ...esc(q[2], q[3]), ...esc(q[4], q[5])]); } for (const T of Object.values(LIFTS)) T.max = T.m / MAP.sc; const y = m => H0 + (m / 10 + MAP.zero - MAP.h0) / MAP.sc, h = words(MAP.hm), f = words(MAP.far);
   MAP.treeA = MAP.treeA || bytes(MAP.tree); S.lo = 1e9; S.hi = -1e9; const M = N / ESC, g = (i, j) => h[(j < 0 ? 0 : j > M ? M : j) * (M + 1) + (i < 0 ? 0 : i > M ? M : i)], cu = (a, b, c, d) => (9 * (b + c) - a - d) / 16, fila = (i, j) => i % 2 ? cu(g((i - 3) / 2, j), g((i - 1) / 2, j), g((i + 1) / 2, j), g((i + 3) / 2, j)) : g(i / 2, j);
   const raw = new Float32Array((N + 1) ** 2); for (let j = 0; j <= N; j += 2) for (let i = 0; i <= N; i++) raw[j * (N + 1) + i] = fila(i, j / 2); for (let j = 1; j < N; j += 2) for (let i = 0; i <= N; i++) { const q = a => raw[clamp(a, 0, N) * (N + 1) + i]; raw[j * (N + 1) + i] = cu(q(j - 3), q(j - 1), q(j + 1), q(j + 3)); }
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -78,7 +79,7 @@ S.setMap = id => {
     const pad = smooth(1.5 - Math.hypot(Math.max(0, Math.abs(x + 2) - 27) / 30, Math.max(0, Math.abs(z - 100) - 12) / 24) * 1.8);
     HM[k] = e + (H0 - e) * pad; if (HM[k] < S.lo) S.lo = HM[k]; if (HM[k] > S.hi) S.hi = HM[k];
   }
-  makeRoad();
+  makeRoad(evita);
   trazaPueblo();
   HM0.set(HM);
   for (let k = 0; k < FM.length; k++) FM[k] = y(f[k]);
@@ -214,7 +215,8 @@ S.fresh = (map, name) => ({
 });
 S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
-  S.setMap(g.map); G = S.G = g; NOC.start(g, R); old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
+  S.setMap(g.map, g.desvio); if (!g.desvio) { const t = [...g.blds.filter(b => b.t != 'taquilla' && !b.road).map(b => [b.x, b.z, BLDS[b.t]?.r || 1.6]), ...g.lifts.flatMap(l => [[l.ax, l.az, 2], [l.bx, l.bz, 2]])]; if (t.some(q => S.roadD(q[0], q[1]) < q[2] + .8)) { g.desvio = t.map(q => [+q[0].toFixed(1), +q[1].toFixed(1), q[2] + 3.5]).filter(q => q[1] > 100); S.setMap(g.map, g.desvio); } else g.desvio = []; } // la carretera nueva rodea lo que ya estaba hecho
+  G = S.G = g; NOC.start(g, R); old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
   S.rebuild(); PER.alta();
   S.crece(); VIA.arregla(); const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
@@ -699,7 +701,7 @@ S.ready = (map, name) => { // remontes reales más representativos y pistas apro
   for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 4)) { const e = p.pts[p.pts.length - 7]; put('canon', e[0] + 2.6, e[1], 0); }
   for (const k of ['lifts', 'pistes', 'blds']) for (const o of G[k]) o.cost = Math.round((o.cost || 0) * .3);
   for (const p of G.pistes) { p.sn = 45; p.sec = p.sec.map(() => 45); } g.money = 90000; g.fin = newFin(); g.price = S.fair(); for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 2)) p.gun = 1;
-  G.staff = { pisa: 9, soc: 3, mec: 6 }; G.per = 1; PER.reparte(); const caja = G.money; S.openSeason(); G.money = caja; G.fin = newFin(); G.lastFin = null; S.on = on; g.vias = 1; return g; // la estación hecha se enseña ya nevada y abierta, el primer día de la temporada
+  G.staff = { pisa: 9, soc: 3, mec: 6 }; G.per = 1; PER.reparte(); const caja = G.money; S.openSeason(); G.money = caja; G.fin = newFin(); G.lastFin = null; S.on = on; g.vias = 2; return g; // la estación hecha se enseña ya nevada y abierta, el primer día de la temporada
 };
 
 /* ---------- Demanda ---------- */
