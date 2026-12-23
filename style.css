@@ -186,4 +186,10 @@ dt{font-size:12.500px}
 @media(max-width:560px){#season span b{overflow:hidden;text-overflow:ellipsis}}@media(max-width:400px){#season{gap:6px;padding-left:12px}#season button{padding:0 10px;font-size:13.500px}#season span b{font-size:14px}}
 @media(max-height:520px) and (min-width:561px){#home h1 img{width:300px}#home>p{margin:12px 0 16px;font-size:17px}#home{margin:4px 0 auto}#start>button{min-height:52px}}
 
+/* mejoras por niveles: remontes y edificios */
+.mej{padding:12px 0 4px}.mej+.mej{border-top:1px solid var(--line);margin-top:10px}.mt{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}.mt b{font-size:16px}.mt span{font-size:14px;color:var(--mut)}.mt i{grid-column:1/-1;display:flex;gap:4px;margin-top:5px}.mt s{flex:1;height:5px;border-radius:3px;background:var(--p3)}.mt s.on{background:var(--ok)}.mej p{margin:8px 0 0}
+.card dl{grid-column:1/-1;margin:6px 0 0;font-size:14px}.card dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:3px 0}.card dt{color:var(--mut)}.card dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}.card dd u{text-decoration:none;color:var(--mut)}.card dd b{font-size:inherit;color:var(--ok)}.card dd b.no{color:inherit}
+
+.veras{display:block;height:150px;border-radius:12px;margin-top:10px;background:#b9cfe2 center/cover}
+
 .cred{display:flex;flex-wrap:wrap;gap:0 18px}.cred a{color:#d3d9df;text-underline-offset:3px;display:inline-block;padding:6px 0}

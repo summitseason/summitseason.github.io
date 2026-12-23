@@ -125,7 +125,7 @@ const LIFTS = {
   teleferico: { n: 'Teleférico', g: 'Grandes obras', d: 'Dos cabinas de 45 plazas y casi sin torres. Con ventisca no funciona.', base: 160000, per: 300, sp: 17, cap: 45, dwell: 6, up: 2300, max: 460, grad: 1.2, star: 4, cls: 'vaiven', y: 3.6, w: 12, wind: 0, joy: .9, warm: 1, fair: 4 }
 };
 const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.max *= ESC; T.per /= ESC; T.sp *= RIT; if (T.gap) T.gap *= RIT; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
-S.rate = (t, L) => { const T = LIFTS[t]; return T.dwell ? T.cap / (L / T.sp + T.dwell) : T.cap * T.sp / T.gap; }; // personas por segundo de juego
+S.rate = (t, L, v = 1) => { const T = LIFTS[t]; return T.dwell ? T.cap / (L / T.sp / v + T.dwell / v) : T.cap * T.sp * v / T.gap; }; // personas por segundo de juego
 const BLDS = {
   cafe: { n: 'Cafetería', d: 'Quita el hambre.', cost: 5000, up: 70, r: 1.6, cap: 14, need: 'hun', pay: 8, joy: 4, star: 1, w: 2, inv: 1 },
   aseos: { n: 'Aseos', d: 'Nadie los pide hasta que faltan.', cost: 1800, up: 20, r: 1.1, cap: 8, need: 'wc', pay: 0, joy: 2, star: 1, w: 1, inv: 1 },
@@ -257,30 +257,73 @@ S.works = () => { // obras grandes que se pueden encargar: devuelve opciones por
   const o = []; if (G.vil < 3) o.push({ k: 'vil', o: null, t: G.vil == 1 ? 'Pista de hielo y mercado en la plaza' : 'Plaza iluminada con guirnaldas y fuente', d: tx`El pueblo atrae más gente: +${G.vil == 1 ? 10 : 12} % de demanda.`, c: VIL[G.vil + 1], w: G.vil == 1 ? 8 : 12 });
   if (G.res < 2) o.push({ k: 'res', o: null, t: G.res ? 'Ampliar la balsa de agua' : 'Construir una balsa de agua', d: tx`Guarda ${S.WATER[G.res + 1]} m³ para los cañones, en vez de ${S.WATER[G.res]}.`, c: RES[G.res + 1], w: 6 }); return o.filter(x => !G.obg.some(q => q.k == x.k));
 };
-S.upCost = (l, t) => Math.round(Math.max(.4 * liftCost(t, l), liftCost(t, l) - .5 * liftCost(l.t, l)) / 100) * 100;
+S.upCost = (l, t) => Math.round(Math.max(.4 * liftCost(t, l), liftCost(t, l) - .5 * (liftCost(l.t, l) + S.mejVale(l))) / 100) * 100; // las mejoras del antiguo no pasan al nuevo, pero descuentan la mitad
 const liftCost = (t, l) => LIFTS[t].base + LIFTS[t].per * dist(l.ax, l.az, l.bx, l.bz);
 S.canUp = (l, t) => { const T = LIFTS[t], L = dist(l.ax, l.az, l.bx, l.bz); return t != l.t && !T.fuera && LIFTS[t].base > LIFTS[l.t].base && S.libre(t) && L <= T.max && L >= 10 && Math.abs(height(l.bx, l.bz) - height(l.ax, l.az)) / L <= T.grad && sostiene(t, l); };
-S.LV = [null, { n: '' }, { cap: 1.5, joy: 1.25, up: 1.4 }, { cap: 2.1, joy: 1.5, up: 1.9 }];
-const lv = b => S.LV[b.lv || 1], capOf = b => Math.round(BLDS[b.t].cap * (lv(b).cap || 1)); S.capOf = capOf;
+/* ---------- Mejoras de los remontes ---------- */
+// l.mj = { vel, com }: 1 a 3, y si falta es 1. La fiabilidad va en l.over (0 a 2). Cada paso: [nombre, qué es]. Lo que no figura en un tipo, ese remonte no lo admite.
+S.LINEAS = { vel: 'Velocidad', com: 'Comodidad', fia: 'Fiabilidad' };
+const MEJ = (() => {
+  const mot = ['Motor más potente', 'El cable corre más y sube más gente por hora.'], alf = ['Cinta de embarque', 'La gente sube ya en marcha y el cable puede ir más rápido.'], and = ['Estaciones más largas', 'Más sitio para frenar, subir y volver a acelerar.'], aco = ['Asientos acolchados', 'Se nota en cada subida.'], rep = ['Respaldo alto y reposapiés', 'Se sube descansando las piernas.'], cal = ['Asientos calefactados', 'Nadie llega arriba helado.'],
+    fijo = { vel: [alf, mot], com: [aco, rep] }, cab = { vel: [mot, and], com: [aco, ['Calefacción y ventanales', 'Se viaja caliente y mirando la montaña.']] }, tel = { vel: [mot], com: [['Perchas con amortiguador', 'Arrancan sin tirón: a los debutantes deja de molestarles.']] };
+  return { telecuerda: {}, cinta: { com: [['Galería cubierta', 'Un túnel transparente que resguarda del viento y la nieve.']] }, telesqui: tel, ancla: tel, biplaza: fijo, telesilla: fijo, cuatro: fijo, rapido: { vel: [mot, and], com: [aco, cal] }, burbuja: { vel: [mot, and], com: [rep, ['Butacas individuales', 'Cada plaza con su butaca, como en un buen coche.']] },
+    telemix: cab, cabina: cab, tricable: cab, funicular: cab, teleferico: { vel: [mot, ['Andenes a los dos lados', 'Se sale por un lado y se entra por el otro.']], com: cab.com } };
+})(), FIA = [['Gran revisión', 'Queda como nuevo y se avería la mitad.'], ['Motor de reserva', 'Si falla el principal, la gente sigue subiendo. Las paradas duran la mitad.']];
+const VEL = [0, 1, 1.12, 1.25], CMX = [0, 0, .6, 1.3], AVE = [1, .5, .25], MEJC = { vel: [.12, .2], com: [.08, .16] }, MEJW = { vel: [2, 3], com: [1, 2], fia: [2, 2] };
+const linea = (t, k) => k == 'fia' ? t == 'telecuerda' ? [] : FIA : MEJ[t]?.[k] || [];
+S.mjn = (l, k) => k == 'fia' ? 1 + Math.min(2, +(l.over || 0)) : Math.min(l.mj?.[k] || 1, 1 + linea(l.t, k).length); // nivel actual, de 1 a 3
+S.vel = l => VEL[S.mjn(l, 'vel')];
+S.rateDe = (l, L) => S.rate(l.t, L ?? R.lift[l.id]?.L ?? dist(l.ax, l.az, l.bx, l.bz), S.vel(l));
+S.upDe = l => Math.round(LIFTS[l.t].up * (1 + .06 * (S.mjn(l, 'vel') - 1) + .04 * (S.mjn(l, 'com') - 1)));
+S.fairDe = l => LIFTS[l.t].cls == 'suelo' ? 0 : (LIFTS[l.t].fair || 0) + .3 * (S.mjn(l, 'vel') - 1) + .4 * (S.mjn(l, 'com') - 1);
+S.averia = l => (.012 + (1 - l.cond) * .22) * AVE[S.mjn(l, 'fia') - 1]; // probabilidad de avería en un día
+S.para = l => l.over > 1 ? 19 : 38; // cuánto dura parado
+S.gusto = l => { const T = LIFTS[l.t]; return Math.round(clamp(52 + 26 * (T.joy || 0) + 6 * (T.warm || 0) + 11 * (S.mjn(l, 'com') - 1) + 5 * (S.mjn(l, 'vel') - 1) - Math.min(36, Math.max(0, (l.cola || 0) - 5) * 2), 5, 100)); }; // de 0 a 100, lo que opina quien lo usa: tipo, comodidad, rapidez y cola
+const mejC = (l, k, n) => { const c = k == 'fia' ? LIFTS[l.t].base * [.08, .14][n - 1] + 500 : liftCost(l.t, l) * MEJC[k][n - 1]; return Math.max(400, Math.round(c / 100) * 100); }; // lo que cuesta pasar del nivel n al siguiente
+S.mejVale = l => ['vel', 'com'].reduce((a, k) => { for (let n = 1; n < S.mjn(l, k); n++) a += mejC(l, k, n); return a; }, 0);
+S.mejoras = l => { // filas del panel: qué nivel tiene cada línea y qué traería el siguiente
+  const w = l.prox || l.ob, abre = !w || w.k == 'mej' && (l.prox || w.w == w.W && G.sum);
+  return ['vel', 'com', 'fia'].filter(k => linea(l.t, k).length).map(k => {
+    const n = S.mjn(l, k), max = 1 + linea(l.t, k).length, q = linea(l.t, k)[n - 1], r = { k, n: S.LINEAS[k], lv: n, max }; if (!q) return r;
+    const f = k == 'fia' ? { ...l, over: n } : { ...l, mj: { ...l.mj, [k]: n + 1 } }, pc = o => (S.averia(o) * 100).toLocaleString(L.loc[L.id], { maximumFractionDigits: 1 }) + ' %', nu = v => Math.round(v).toLocaleString(L.loc[L.id], { useGrouping: 'always' });
+    if (k == 'fia' && n == 1) f.cond = 1;
+    return { ...r, t: q[0], d: q[1], c: mejC(l, k, n), w: MEJW[k][n - 1], enc: w?.k == 'mej' && !!w.m[k], abre: !!abre,
+      cambia: [...(k == 'vel' ? [['Viajes al día', nu(S.rateDe(l) * 125), nu(S.rateDe(f) * 125)]] : []), ...(k == 'fia' ? [['Riesgo de avería al día', pc(l), pc(f)]] : [['Satisfacción', S.gusto(l), S.gusto(f)]]), ...(k == 'fia' || G.sand ? [] : [['Coste diario', nu(S.upDe(l)) + ' €', nu(S.upDe(f)) + ' €', 1]])] };
+  });
+};
+S.mejora = (l, k) => { // encarga el siguiente paso de una línea; si ya hay otra mejora esperando, va en la misma obra
+  const q = S.mejoras(l).find(m => m.k == k); if (!q?.t || !q.abre || q.enc) return; if (G.money < q.c) return tx('No te llega el dinero');
+  const w = l.prox || l.ob; if (!w) return S.order(l, { k: 'mej', m: { [k]: q.lv + 1 }, w: q.w, c: q.c });
+  pay(-q.c, 'obras'); l.cost = (l.cost || 0) + Math.round(q.c * .5); w.m[k] = q.lv + 1; w.c += q.c; w.w++; w.W++; S.on('work');
+};
+const mejHecha = (l, m) => { for (const k in m) if (k == 'fia') { l.over = m.fia - 1; if (l.over == 1) l.cond = 1; } else l.mj = { ...l.mj, [k]: m[k] }; };
+/* ---------- Niveles de los edificios ---------- */
+S.NIVEL = ['', 'Básico', 'Bueno', 'De primera']; // b.lv: 1 a 3; si falta es 1
+S.LV = [null, { cap: 1, joy: 1, up: 1, pay: 1, al: .8, sp: 1 }, { cap: 1.6, joy: 1.3, up: 1.45, pay: 1.15, al: 1.15, sp: .85 }, { cap: 2.4, joy: 1.65, up: 2.1, pay: 1.35, al: 1.6, sp: .7 }]; // capacidad, gusto, coste diario, gasto por cliente, alcance y tiempo de espera
+const lv = b => S.LV[b.lv || 1], capOf = b => Math.round(BLDS[b.t].cap * lv(b).cap), LEJOS = 50; S.capOf = capOf;
+S.alcance = (b, n = b.lv || 1) => S.SERV?.[b.t] ? S.SERV[b.t].r[n - 1] : BLDS[b.t]?.need ? Math.round(LEJOS * S.LV[n].al) : 0; // desde dónde viene la gente, en unidades del mapa
+S.plazasDe = (b, n = b.lv || 1) => { const T = BLDS[b.t]; return S.SERV?.[b.t] ? S.SERV[b.t].n[n - 1] : T.park ? T.park + (b.t == 'parking' ? (n - 1) * 40 : 0) : Math.round((T.beds || T.cap || 0) * S.LV[n].cap); };
+const MEJB = { cafe: ['Más mesas y cocina propia', 'Cafetería con mirador'], aseos: ['Más cabinas y calefacción', 'Aseos con vestuario'], alquiler: ['Material nuevo y taller', 'Tienda con material de competición'], parking: ['Segunda planta', 'Tercera planta'], escuela: ['Más monitores y aula', 'Escuela con jardín de nieve'], restaurante: ['Comedor más amplio', 'Cocina de autor y mirador'], terraza: ['Barra doble y estufas', 'Escenario y zona cubierta'], hotel: ['Una planta más', 'Hotel de cuatro estrellas'], spa: ['Piscina exterior más grande', 'Circuito termal completo'] };
+S.amplia = o => { const n = o.lv || 1, T = BLDS[o.t]; if (!T || n > 2 || !(MEJB[o.t] || S.SERV?.[o.t])) return null; // la obra que lo sube de nivel
+  return { k: 'lv', t: MEJB[o.t]?.[n - 1] || (n == 1 ? 'Ampliar el edificio' : 'Reforma completa'), d: S.SERV?.[o.t] ? '' : 'Cierra mientras duran las obras.', c: Math.round(T.cost * (n == 1 ? .8 : 1.4) / 100) * 100, w: T.inv ? n + 1 : n == 1 ? 4 : 6, ...(T.inv ? { inv: 1 } : {}) }; };
 S.jobs = o => { // obras posibles sobre un remonte, un edificio o una pista
   if (o.ob || o.prox) return []; const j = [];
   if (o.pts) {
     if (!o.wide) j.push({ k: 'wide', t: 'Ensanchar y nivelar', d: 'Abre con 6 cm de nieve, se estropea la mitad y cabe más gente.', c: Math.round(o.len * 3.5) * 10, w: 5 });
     if (o.gun == 1) j.push({ k: 'gun2', t: 'Cañones para cualquier temperatura', d: 'Fabrican nieve hasta con 11 °C: la pista aguanta toda la temporada.', c: Math.round(o.len * 7) * 10, w: 4 });
-  } else if (LIFTS[o.t]) { if (o.cond < .97 || !o.over) j.push({ k: 'over', t: 'Gran revisión', d: 'Queda como nuevo y se avería la mitad.', c: Math.round(LIFTS[o.t].base * .008) * 10 + 500, w: 2 }); }
-  else if (BLDS[o.t] && o.t != 'canon' && (o.lv || 1) < 3 && (BLDS[o.t].cap || BLDS[o.t].beds || BLDS[o.t].park)) j.push({ k: 'lv', t: (o.lv || 1) == 1 ? 'Ampliar el edificio' : 'Reforma completa', d: (o.lv || 1) == 1 ? 'Cabe la mitad más de gente y gusta más.' : 'El doble de sitio que al principio y lo mejor de la estación.', c: Math.round(BLDS[o.t].cost * ((o.lv || 1) == 1 ? .8 : 1.4) / 100) * 100, w: (o.lv || 1) == 1 ? 5 : 8 });
+  } /* los remontes van en S.mejoras */ else if (BLDS[o.t]) { const q = S.amplia(o); if (q) j.push(q); }
   return j;
 };
 S.order = (o, j) => { // encarga una obra
-  const va = S.abierto() && S.cabe(j.w, o); if (G.money < j.c) return tx('No te llega el dinero'); pay(-j.c, 'obras');
-  const w = { k: j.k, w: j.w, W: j.w, to: j.to, t: j.t, c: j.c }; if (o && !va) { o.prox = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.on('work'); return; } if (!o && !va) w.plan = 1; if (o) { o.ob = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.rebuild(); } else G.obg.push(w); if (libre()) { w.w = 0; workWeeks(0); } S.on('work');
+  const va = S.abierto(j.inv) && (S.cabe(j.w, o) || j.inv && G.sum); if (G.money < j.c) return tx('No te llega el dinero'); pay(-j.c, 'obras');
+  const w = { k: j.k, w: j.w, W: j.w, to: j.to, t: j.t, c: j.c, m: j.m, ...(j.inv ? { inv: 1 } : {}) }; if (o && !va) { o.prox = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.on('work'); return; } if (!o && !va) w.plan = 1; if (o) { o.ob = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.rebuild(); } else G.obg.push(w); if (libre()) { w.w = 0; workWeeks(0); } S.on('work');
 };
 S.gunCost = p => Math.round(p.len * (G.sum ? 2.1 : 3)) * 10;
 S.addGuns = p => { // cañones fijos a lo largo de toda la pista: también se pueden poner en invierno, algo más caros
   const c = S.gunCost(p); if (p.gun) return; if (G.money < c) return tx('No te llega el dinero'); pay(-c, 'obras'); p.gun = 1; p.cost = (p.cost || 0) + Math.round(c * .5); S.on('guns', p);
 };
 S.canDel = (kind, o) => S.abierto() || (kind == 'lifts' ? !!LIFTS[o.t].inv : kind == 'blds' && !!BLDS[o.t].inv);
-S.obT = w => w.k == 'nueva' ? tx('Construcción') : w.k == 'mod' ? tx`Cambio a ${L.low(tx(LIFTS[w.to].n))}` : tx(w.t); // qué obra es, en el idioma elegido
+S.obT = w => w.k == 'mej' ? tx`Mejora: ${Object.keys(w.m).map(k => L.low(tx(S.LINEAS[k]))).join(', ')}` : w.k == 'nueva' ? tx('Construcción') : w.k == 'mod' ? tx`Cambio a ${L.low(tx(LIFTS[w.to].n))}` : tx(w.t); // qué obra es, en el idioma elegido
 S.pending = () => [...G.obg.map(w => [null, w]), ...['lifts', 'pistes', 'blds'].flatMap(k => G[k].filter(o => o.ob).map(o => [o, o.ob, k]))];
 function empieza() { for (const [, w] of S.pending()) delete w.plan; for (const k of ['lifts', 'pistes', 'blds']) for (const o of [...G[k]]) if (o.prox) { const w = o.prox; o.prox = null; if (w.k == 'del') S.remove(k, o); else o.ob = w; } }
 S.cancela = (kind, o) => { // un encargo que aún no ha empezado se anula sin coste
@@ -303,8 +346,8 @@ S.realista = on => { G.real = on ? 1 : 0; if (on) return; for (const [, w] of S.
 function workWeeks(n) {
   let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan || n && !avanza(o, w)) continue; if ((w.w -= n) > .01) continue; ch = 1; const name = o ? nom(o) : '';
     if (o) o.ob = null; else G.obg = G.obg.filter(q => q != w);
-    if (w.k == 'mod') { const auto = L.ids.some(i => o.name.startsWith(i == 'es' ? LIFTS[o.t].n : L.dict[i]?.[LIFTS[o.t].n] || '\n')); o.t = w.to; o.cond = 1; o.over = 1; if (auto) o.name = tx(LIFTS[o.t].n) + ' ' + o.id; delete R.lift[o.id]; }
-    if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
+    if (w.k == 'mod') { const auto = L.ids.some(i => o.name.startsWith(i == 'es' ? LIFTS[o.t].n : L.dict[i]?.[LIFTS[o.t].n] || '\n')); o.t = w.to; o.cond = 1; o.over = 1; o.mj = null; if (auto) o.name = tx(LIFTS[o.t].n) + ' ' + o.id; delete R.lift[o.id]; }
+    if (w.k == 'mej') mejHecha(o, w.m); if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
     say(w.k == 'nueva' ? tx`Obra terminada: ${name}.` : o ? tx`Obra terminada en ${name}: ${S.obT(w)}.` : tx`Obra terminada: ${S.obT(w)}.`, 'ok', o ? o.pts ? o.pts[0] : [o.x ?? o.ax, o.z ?? o.az] : [0, 92]);
     S.on('done', { o, kind, w }); }
   if (ch) S.rebuild();
@@ -516,13 +559,13 @@ S.addPiste = (pts) => {
   const i = S.pisteInfo(pts), used = G.pistes.map(p => p.name);
   return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...i, ...snowFor(pts), q: 90, ob: obra(2, 0, { pts }) }, i.cost);
 };
-S.addLift = (t, i) => built('lifts', { id: G.nid++, t, ...(i.alm ? { alm: G.alm.splice(G.alm.findIndex(a => a.t == t), 1)[0] } : {}), ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w, LIFTS[t].inv, i), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost);
+S.addLift = (t, i) => { const alm = i.alm ? G.alm.splice(G.alm.findIndex(a => a.t == t), 1)[0] : null; return built('lifts', { id: G.nid++, t, ...(alm ? { alm } : {}), ...(alm?.mj ? { mj: { ...alm.mj } } : {}), ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w, LIFTS[t].inv, i), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost); };
 S.addBld = (t, x, z, a, via) => built('blds', { id: G.nid++, t, x, z, a, use: 0, earn: 0, ob: obra(BLDS[t].w, BLDS[t].inv, { x, z }), ...(via ? { road: via.road, main: via.main } : {}) }, via ? via.cost : BLDS[t].cost);
 S.remove = (kind, o, full) => {
   if (!full && !S.canDel(kind, o)) { o.prox = { k: 'del', c: 0 }; S.on('work'); return; } // en invierno queda apuntado para abril
   G[kind] = G[kind].filter(q => q != o); S.rebuild();
   let v = Math.round(o.cost * (full ? 1 : .4)); if (full && o.alm) G.alm.push(o.alm);
-  if (!full && kind == 'lifts' && !G.sand) { const B = LIFTS[o.t].base, m = Math.min(B, Math.round(o.cost * B / liftCost(o.t, o))); G.alm.push({ t: o.t, v: m, n: nom(o) }); v = Math.max(0, Math.round((o.cost - m) * .4)); }
+  if (!full && kind == 'lifts' && !G.sand) { const B = LIFTS[o.t].base, m = Math.min(B, Math.round(o.cost * B / liftCost(o.t, o))); G.alm.push({ t: o.t, v: m, n: nom(o), ...(o.mj ? { mj: o.mj } : {}) }); v = Math.max(0, Math.round((o.cost - m) * .4)); }
   pay(v, 'obras'); S.on('removed', { kind, o });
 };
 
@@ -608,7 +651,7 @@ S.ready = (map, name) => { // remontes reales más representativos y pistas apro
 
 /* ---------- Demanda ---------- */
 S.totalLen = () => G.pistes.reduce((a, p) => a + (openP(p) && S.linked(p) ? p.len / ESC : 0), 0);
-S.fair = () => Math.round(12 + 1.0 * Math.sqrt(S.totalLen()) + G.lifts.reduce((a, l) => a + (off(l) ? 0 : LIFTS[l.t].fair || 0), 0));
+S.fair = () => Math.round(12 + 1.0 * Math.sqrt(S.totalLen()) + G.lifts.reduce((a, l) => a + (off(l) ? 0 : S.fairDe(l)), 0));
 S.capacity = () => 70 + G.blds.reduce((a, b) => a + (b.ob ? 0 : (b.road && !S.useful(b) ? 0 : BLDS[b.t]?.park || 0) + (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)) + (!b.ob && b.t == 'parking' ? ((b.lv || 1) - 1) * 40 : 0), 0);
 S.demand = (w = G.fc[0]) => {
   const len = S.totalLen(); if (!len || !w) return 0;
@@ -696,7 +739,7 @@ function findBld(g, r) {
   if (g.wc > 62) wants.push('wc'); if (g.hun > 58) wants.push('hun'); if (g.learn && g.skill == 0) wants.push('learn'); if (g.tir > 60) wants.push('tir');
   for (const w of wants) {
     let best, m = r;
-    for (const b of G.blds) { const T = BLDS[b.t]; if (T?.need == w && !b.ob && (b.in | 0) < capOf(b)) { const d = dist(b.x, b.z, g.x, g.z) - T.joy; if (d < m) { m = d; best = b; } } }
+    for (const b of G.blds) { const T = BLDS[b.t]; if (T?.need == w && !b.ob && (b.in | 0) < capOf(b)) { const d = (dist(b.x, b.z, g.x, g.z) - T.joy) / lv(b).al; if (d < m) { m = d; best = b; } } }
     if (best) { goTo(g, best.x, best.z, 'enter', best); return true; }
   }
   return false;
@@ -714,8 +757,8 @@ function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
     const r = R.lift[l.id], d = dist(l.ax, l.az, g.x, g.z);
     if (off(l) || r.down > 6 || d > (hub ? 46 * ESC : REACH)) continue;
     const v = r.val[g.skill]; if (v <= 0) continue;
-    const T = LIFTS[l.t], wait = r.q.length / S.rate(l.t, r.L);
-    c.push([l, (v + .02) / (1 + wait * .07) / (1 + d * .01) * (1 + (T.joy || 0) + (T.warm && G.fc[0].t < -5 ? .3 * T.warm : 0))]);
+    const T = LIFTS[l.t], wait = r.q.length / S.rateDe(l, r.L);
+    c.push([l, (v + .02) / (1 + wait * .07) / (1 + d * .01) * (1 + (T.joy || 0) + .1 * (S.mjn(l, 'com') - 1) + .06 * (S.mjn(l, 'vel') - 1) + (T.warm && G.fc[0].t < -5 ? .3 * T.warm : 0))]);
   }
   if (c.length && Math.max(...c.map(o => o[1])) > .008) {
     const l = roll(c), r = R.lift[l.id];
@@ -734,7 +777,7 @@ function roll(c) { let s = 0; for (const o of c) s += o[1]; let r = Math.random(
 function startRun(g, p, i) { g.st = 'ski'; g.p = p; g.s = i * 2; g.v = 3; g.jb = -1; g.seg = i * 2; g.lane = (Math.random() - .5) * 1.1; }
 function atTop(g, l) {
   const r = R.lift[l.id];
-  g.x = l.bx; g.z = l.bz;
+  g.x = l.bx; g.z = l.bz; if (S.mjn(l, 'vel') > 1 && !g.did.vel) { g.did.vel = 1; mood(g, S.mjn(l, 'vel'), 'Con este remonte se sube en nada'); }
   if (G.h < g.leaveH && findBld(g, 44)) return;
   leaveTop(g, r);
 }
@@ -772,7 +815,7 @@ function stepGuest(g, dt) {
       case 'ticket': pay(G.price, 'forfaits'); G.visitors++; R.seen++; G.today = (G.today | 0) + 1;
         if (G.price > S.fair() * 1.25) mood(g, -4, 'El forfait es caro para lo que hay'); else if (G.price < S.fair() * .8) mood(g, 3, 'Buen precio');
         return decide(g);
-      case 'enter': { const b = g.b, T = BLDS[b.t]; if (b.ob || (b.in | 0) >= capOf(b)) { g.b = null; return decide(g); } b.in = (b.in | 0) + 1; g.st = 'in'; g.t = T.need == 'wc' || T.need == 'gear' ? 2.5 : 7; return; }
+      case 'enter': { const b = g.b, T = BLDS[b.t]; if (b.ob || (b.in | 0) >= capOf(b)) { g.b = null; return decide(g); } b.in = (b.in | 0) + 1; g.st = 'in'; g.t = (T.need == 'wc' || T.need == 'gear' ? 2.5 : 7) * lv(b).sp; return; }
       case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > 16.9) { if (g.h2) return goHome(g); g.h2 = G.h > 16.9; return G.h > 16.9 ? goHome(g) : decide(g); } g.st = 'queue'; g.t = 0; g.fed = 0; r.q.push(g); return; }
       case 'home': if (g.car && g.car.st == 'park') { g.car.back++; return out(g); } if (g.hotel) return out(g); g.st = 'stop'; return;
       default: return decide(g);
@@ -780,7 +823,7 @@ function stepGuest(g, dt) {
   } else if (g.st == 'in') {
     if ((g.t -= dt) > 0) return;
     const b = g.b, T = BLDS[b.t]; b.in--; b.use = (b.use | 0) + 1; g.b = null;
-    if (T.pay) { pay(T.pay, 'servicios'); b.earn = (b.earn | 0) + T.pay; }
+    if (T.pay) { const v = Math.round(T.pay * lv(b).pay); pay(v, 'servicios'); b.earn = (b.earn | 0) + v; }
     if (T.need == 'gear') g.gear = true; else if (T.need == 'learn') { g.learn = false; if (Math.random() < .6) { g.skill = 1; } } else g[T.need] = 0;
     if (T.need == 'hun') g.wc += 15;
     const view = T.need == 'hun' && alti(b.x, b.z) > 44;
@@ -817,7 +860,7 @@ function stepGuest(g, dt) {
 }
 
 /* ---------- Remontes ---------- */
-function board(l, r, c, i) { const g = r.q.shift(), T = LIFTS[l.t]; r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
+function board(l, r, c, i) { const g = r.q.shift(), T = LIFTS[l.t]; r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); const co = S.mjn(l, 'com'); if (co > 1) { mood(g, CMX[co]); if (!g.did.com) { g.did.com = 1; mood(g, co + 1, 'Qué cómodo es este remonte'); } } else if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
 function stepLift(l, dt) {
   const r = R.lift[l.id], T = LIFTS[l.t];
   if (r.down > 0) {
@@ -827,9 +870,9 @@ function stepLift(l, dt) {
   }
   const night = G.h > CLOSE + .2 || G.h < OPEN, busy = night && r.car.some(c => c.length);
   if (night && !busy) return;
-  if (l.fail && G.h > l.fail) { l.fail = 0; r.down = 38; for (const c of r.car) for (const g of c) mood(g, -5, 'Me quedé colgado en el remonte'); say(tx`Avería en ${nom(l)}.` + ' ' + (G.staff.mec ? tx('Los mecánicos van para allá.') : tx('Sin mecánicos tardará más.')), 'bad', [l.ax, l.az]); S.on('sfx', 'bad'); return; }
+  if (l.fail && G.h > l.fail) { l.fail = 0; r.down = S.para(l); for (const c of r.car) for (const g of c) mood(g, -5, 'Me quedé colgado en el remonte'); say(tx`Avería en ${nom(l)}.` + ' ' + (G.staff.mec ? tx('Los mecánicos van para allá.') : tx('Sin mecánicos tardará más.')), 'bad', [l.ax, l.az]); S.on('sfx', 'bad'); return; }
   if (l.ob) return; if (r.dwell > 0) { r.dwell -= dt; if (T.dwell && !off(l)) for (const c of r.car) if (c.at) while (c.length < T.cap && r.q.length) board(l, r, c, r.car.indexOf(c)); return; }
-  const wind = G.fc[0]?.k == 'ventisca' ? T.wind : 1, step = T.sp * wind * dt, L2 = r.L * 2, sp = L2 / r.n;
+  const wind = G.fc[0]?.k == 'ventisca' ? T.wind : 1, step = T.sp * S.vel(l) * wind * dt, L2 = r.L * 2, sp = L2 / r.n;
   for (let i = 0; i < r.n; i++) {
     const d0 = (r.ph + i * sp) % L2, d1 = d0 + step, c = r.car[i];
     if (d0 < r.L && d1 >= r.L && c.length) { for (const g of c.splice(0)) atTop(g, l); }
@@ -837,7 +880,7 @@ function stepLift(l, dt) {
     if (d1 >= L2 && !off(l)) while (c.length < T.cap && r.q.length) {
       board(l, r, c, i);
     }
-    if (T.dwell && d1 >= L2) { c.at = 1; r.dwell = T.dwell; }
+    if (T.dwell && d1 >= L2) { c.at = 1; r.dwell = T.dwell / S.vel(l); }
   }
   r.ph = (r.ph + step) % L2;
 }
@@ -845,7 +888,7 @@ function stepLift(l, dt) {
 /* ---------- Día y noche ---------- */
 function closeDay() {
   const f = G.fin;
-  for (const l of G.lifts) if (!off(l)) pay(-LIFTS[l.t].up, 'remontes');
+  for (const l of G.lifts) if (!off(l)) pay(-S.upDe(l), 'remontes');
   pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed || p.ob ? 0 : p.len / ESC), 0) * .9), 'pistas');
   for (const k in STAFF) pay(-STAFF[k].w * G.staff[k], 'personal');
   let beds = 0; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob) { pay(-Math.round(T.up * (lv(b).up || 1)), 'edificios'); beds += (T.beds || 0) * (lv(b).cap || 1); } }
@@ -876,7 +919,7 @@ function newDay() {
   for (const id in R.lift) { const r = R.lift[id]; r.q = []; r.car.forEach(c => c.length = 0); r.last = r.today; r.today = 0; r.down = 0; }
   for (const b of G.blds) b.in = 0;
   G.fc.shift(); while (G.fc.length < 4) G.fc.push(weather(G.day + G.fc.length, G.fc[G.fc.length - 1])); workWeeks(STEP / 7);
-  for (const l of G.lifts) if (Math.random() < .012 + (1 - l.cond) * .22 * (l.over ? .5 : 1)) l.fail = 10 + Math.random() * 5;
+  for (const l of G.lifts) if (Math.random() < S.averia(l)) l.fail = 10 + Math.random() * 5;
   for (const p of G.pistes) if (!p.closed && !p.ob && p.sn < need(p) && !p.warn) { p.warn = 1; say(tx`${p.name} cierra por falta de nieve.` + (p.gun ? '' : ' ' + tx('Tócala para ponerle cañones.')), 'bad', p.pts[0]); } else if (p.sn > need(p) + 4) p.warn = 0;
   if (G.day >= G.evDay && !G.ev && G.pistes.length) { G.ev = { k: pick(Object.keys(EVENTS).filter(k => EVENTS[k].ok(G))) }; G.evDay = G.day + 6 + Math.floor(Math.random() * 6); S.on('event'); } else if (G.ev && G.ev.age++ > 2) G.ev = null;
   if (G.ev) G.ev.age |= 0;
