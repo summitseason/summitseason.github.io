@@ -291,6 +291,7 @@ S.cotas = o => o?.pts ? [o.pts[o.pts.length - 1], o.pts[0]].map(q => height(...q
 S.hecho = w => clamp(1 - w.w / w.W + (G.sum && !w.nv && !w.plan ? (G.sum.f || 0) / w.W : 0), 0, .995); // de 0 a 1, contando la semana en curso
 const frena = (w, W, d, sem) => { const p = 1 - w / W; return (p > 0 ? d[p < .35 ? 0 : 1] > CORTA && sem > TOPE : sem < TOPE && d[0] > SUCIO) || p < .35 + .001 && 1 - (w - 1) / W > .35 && sem < TOPE && d[1] > SUCIO; };
 function avanza(o, w) { if (!G.sum) return !!w.inv; const [a, b] = S.cotas(o); w.nv = +frena(w.w, w.W, [S.depth(a), S.depth(b)], G.sum.w); return !w.nv; }
+S.fase = w => { if (w.plan || w.k != 'nueva' && w.k != 'mod') return ''; let p = S.hecho(w); if (w.k == 'mod') { if (p < .35) return tx('Desmontando el antiguo'); p = (p - .35) / .65; } return tx(p < .16 ? 'Cimentando las torres' : p < .7 ? 'Levantando las torres' : p < .88 ? 'Rematando las estaciones' : p < .95 ? 'Tendiendo el cable' : 'Últimos montajes y pruebas'); }; // de un remonte
 S.prevision = (o, w) => { // en qué semana del verano empezará y acabará, con el tiempo normal de esa montaña
   const c = S.cotas(o), d = c.map(y => S.depth(y)), w0 = G.sum ? G.sum.w + (G.sum.f || 0) : 0; let q = w.w, ini = w.w < w.W ? 0 : null, s = Math.floor(w0);
   for (; s < 90 && q > .01; s++) { if (s >= SUMMER) { q -= 1; continue; } if (!frena(q, w.W, d, s)) { if (ini == null) ini = Math.max(w0, s); q -= 1; }

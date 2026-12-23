@@ -702,6 +702,12 @@
 "Pasar el control a la derecha": "Sposta il comando a destra",
 "Privacidad y créditos": "Privacy e crediti",
 "Música": "Musica",
-"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Musica: pianoforte Salamander Grand Piano V3 di Alexander Holm e arpa, violino e contrabbasso da VSCO 2 Community Edition di Versilian Studios, edizione tonejs-instruments di N. Brosowsky. Note registrate con licenza CC BY 3.0, modificate."
+"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Musica: pianoforte Salamander Grand Piano V3 di Alexander Holm e arpa, violino e contrabbasso da VSCO 2 Community Edition di Versilian Studios, edizione tonejs-instruments di N. Brosowsky. Note registrate con licenza CC BY 3.0, modificate.",
+"Desmontando el antiguo": "Smontaggio del vecchio",
+"Cimentando las torres": "Fondazioni dei piloni",
+"Levantando las torres": "Montaggio dei piloni",
+"Rematando las estaciones": "Finitura delle stazioni",
+"Tendiendo el cable": "Posa della fune",
+"Últimos montajes y pruebas": "Ultimi montaggi e collaudi"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { it: ["La Marmotta", "I Larici", "La Spalla", "Canalone Nord", "Il Solatio", "Rio Gelato", "Belvedere", "Il Nevaio", "La Cornice", "La Volpe", "Passo del Lupo", "Il Camino", "Il Balcone", "Cresta Lunga", "Lo Scoiattolo", "Il Ghiacciaio", "La Pernice", "L’Ermellino", "Gran Traverso", "Il Rientro", "I Pini Alti", "L’Aquila", "La Gola", "La Conca", "L’Avvoltoio", "Luna Fredda", "Le Betulle", "Il Muro", "La Passeggiata", "Ultimo Sole"] });

@@ -702,6 +702,12 @@
 "Pasar el control a la derecha": "Mettre la commande à droite",
 "Privacidad y créditos": "Confidentialité et crédits",
 "Música": "Musique",
-"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Musique : piano Salamander Grand Piano V3, d’Alexander Holm, et harpe, violon et contrebasse de VSCO 2 Community Edition, de Versilian Studios, édition tonejs-instruments de N. Brosowsky. Notes enregistrées sous licence CC BY 3.0, modifiées."
+"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Musique : piano Salamander Grand Piano V3, d’Alexander Holm, et harpe, violon et contrebasse de VSCO 2 Community Edition, de Versilian Studios, édition tonejs-instruments de N. Brosowsky. Notes enregistrées sous licence CC BY 3.0, modifiées.",
+"Desmontando el antiguo": "Démontage de l’ancien",
+"Cimentando las torres": "Fondations des pylônes",
+"Levantando las torres": "Montage des pylônes",
+"Rematando las estaciones": "Finition des gares",
+"Tendiendo el cable": "Pose du câble",
+"Últimos montajes y pruebas": "Derniers montages et essais"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { fr: ["La Marmotte", "Les Mélèzes", "L’Épaule", "Couloir Nord", "L’Adret", "Ruisseau Gelé", "Le Belvédère", "Les Névés", "La Corniche", "Le Renard", "Pas du Loup", "La Cheminée", "Le Balcon", "Longue Crête", "L’Écureuil", "Le Glacier", "Le Lagopède", "L’Hermine", "Grande Traverse", "Le Retour", "Les Hauts Pins", "L’Aigle", "Les Gorges", "La Combe", "Le Vautour", "Lune Froide", "Les Bouleaux", "Le Mur", "La Promenade", "Dernier Soleil"] });

@@ -702,6 +702,12 @@
 "Pasar el control a la derecha": "Move control to the right",
 "Privacidad y créditos": "Privacy and credits",
 "Música": "Music",
-"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Music: Salamander Grand Piano V3 by Alexander Holm, and harp, violin and double bass from VSCO 2 Community Edition by Versilian Studios, tonejs-instruments edition by N. Brosowsky. Recorded notes licensed under CC BY 3.0, modified."
+"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Music: Salamander Grand Piano V3 by Alexander Holm, and harp, violin and double bass from VSCO 2 Community Edition by Versilian Studios, tonejs-instruments edition by N. Brosowsky. Recorded notes licensed under CC BY 3.0, modified.",
+"Desmontando el antiguo": "Taking down the old lift",
+"Cimentando las torres": "Laying the foundations",
+"Levantando las torres": "Raising the towers",
+"Rematando las estaciones": "Finishing the stations",
+"Tendiendo el cable": "Stringing the cable",
+"Últimos montajes y pruebas": "Final assembly and tests"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { en: ["Marmot Way", "Old Larch", "The Shoulder", "North Gully", "Sunny Side", "Frozen Creek", "Lookout", "Snowfield", "The Cornice", "Fox Trail", "Wolf Pass", "The Chimney", "The Balcony", "Long Ridge", "Squirrel Run", "The Glacier", "Ptarmigan", "Stoat Alley", "Big Traverse", "Homeward", "High Pines", "Eagle", "The Gorge", "Shovel Bowl", "Vulture", "Cold Moon", "Silver Birch", "Thunder Drop", "Easy Street", "Last Light"] });

@@ -702,6 +702,12 @@
 "Pasar el control a la derecha": "Steuerung nach rechts legen",
 "Privacidad y créditos": "Datenschutz und Credits",
 "Música": "Musik",
-"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Musik: Klavier Salamander Grand Piano V3 von Alexander Holm sowie Harfe, Violine und Kontrabass aus VSCO 2 Community Edition von Versilian Studios, Ausgabe tonejs-instruments von N. Brosowsky. Aufgenommene Töne unter CC BY 3.0, bearbeitet."
+"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Musik: Klavier Salamander Grand Piano V3 von Alexander Holm sowie Harfe, Violine und Kontrabass aus VSCO 2 Community Edition von Versilian Studios, Ausgabe tonejs-instruments von N. Brosowsky. Aufgenommene Töne unter CC BY 3.0, bearbeitet.",
+"Desmontando el antiguo": "Alter Lift wird abgebaut",
+"Cimentando las torres": "Fundamente werden gelegt",
+"Levantando las torres": "Stützen werden aufgestellt",
+"Rematando las estaciones": "Stationen werden fertiggestellt",
+"Tendiendo el cable": "Seil wird gespannt",
+"Últimos montajes y pruebas": "Endmontage und Tests"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { de: ["Murmeltier", "Lärchenhang", "Die Schulter", "Nordrinne", "Sonnenseite", "Eisbach", "Panorama", "Firnfeld", "Wächte", "Fuchsweg", "Wolfspass", "Der Kamin", "Balkon", "Langer Grat", "Eichhörnchen", "Gletscher", "Schneehuhn", "Hermelin", "Große Querung", "Talabfahrt", "Hochwald", "Adler", "Klamm", "Die Mulde", "Geier", "Kalter Mond", "Birkenhang", "Steilhang", "Bummelweg", "Abendsonne"] });

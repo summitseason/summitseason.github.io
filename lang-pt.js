@@ -702,6 +702,12 @@
 "Pasar el control a la derecha": "Passar o controle para a direita",
 "Privacidad y créditos": "Privacidade e créditos",
 "Música": "Música",
-"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Música: piano Salamander Grand Piano V3, de Alexander Holm, e harpa, violino e contrabaixo da VSCO 2 Community Edition, da Versilian Studios, na edição tonejs-instruments de N. Brosowsky. Notas gravadas com licença CC BY 3.0, modificadas."
+"Música: piano Salamander Grand Piano V3, de Alexander Holm, y arpa, violín y contrabajo de VSCO 2 Community Edition, de Versilian Studios, en la edición tonejs-instruments de N. Brosowsky. Notas grabadas con licencia CC BY 3.0, modificadas.": "Música: piano Salamander Grand Piano V3, de Alexander Holm, e harpa, violino e contrabaixo da VSCO 2 Community Edition, da Versilian Studios, na edição tonejs-instruments de N. Brosowsky. Notas gravadas com licença CC BY 3.0, modificadas.",
+"Desmontando el antiguo": "Desmontando o antigo",
+"Cimentando las torres": "Fundações das torres",
+"Levantando las torres": "Erguendo as torres",
+"Rematando las estaciones": "Finalizando as estações",
+"Tendiendo el cable": "Estendendo o cabo",
+"Últimos montajes y pruebas": "Últimas montagens e testes"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { pt: ["A Marmota", "Os Lariços", "O Ombro", "Canaleta Norte", "Lado do Sol", "Riacho Gelado", "O Mirante", "O Nevado", "A Cornija", "A Raposa", "Passo do Lobo", "A Chaminé", "A Varanda", "Crista Longa", "O Esquilo", "A Geleira", "A Perdiz", "O Arminho", "Grande Travessia", "A Volta", "Pinheiros Altos", "A Águia", "O Desfiladeiro", "A Concha", "O Abutre", "Lua Fria", "As Bétulas", "O Paredão", "O Passeio", "Último Sol"] });
