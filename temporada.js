@@ -7,7 +7,7 @@ N.SEASON = 17; N.STEP = 7; N.DAY = 114; N.NIGHT = 47; N.VEL = .42; N.VELN = 1.3;
 const TRAMO = [[20, 22], [30.5, 20], [24 + OPEN, 5]];
 N.ritmo = t => { if (t < CLOSE) return (CLOSE - OPEN) / N.DAY; let a = CLOSE; for (const [b, s] of TRAMO) { if (t < b) return (b - a) / s; a = b; } return 2 / 6; }; // horas de juego por segundo de simulación
 N.seg = t => { let a = CLOSE, n = 0; for (const [b, s] of TRAMO) { if (t <= b) return n + Math.max(0, t - a) / (b - a) * s; n += s; a = b; } return n; }; // segundos desde que cierra
-N.vel = () => !G || G.sum ? N.VEL : G.h > 20 && G.h < 24 + OPEN ? N.VELN : N.VEL; // hasta las 20 h sigue el ritmo del día, para ver bajar y marcharse a los últimos
+N.vel = () => !G || G.sum ? N.VEL : G.h < 20 && !G.today && !R.guests.length && !G.pistes.some(S.openP) ? N.VEL * 4 : G.h > 20 && G.h < 24 + OPEN ? N.VELN : N.VEL; // hasta las 20 h sigue el ritmo del día, para ver bajar y marcharse a los últimos. Sin pistas abiertas ni visitantes no hay nada que esperar: la semana pasa cuatro veces más deprisa
 N.esNoche = () => !G.sum && G.h >= CLOSE;
 
 /* ---------- Semanas con carácter ---------- */

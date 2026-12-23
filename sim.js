@@ -604,6 +604,7 @@ const LIN = new Map(), trazo = S.trazo = (t, q) => { const k = [t, q.ax, q.az, q
 /* ---------- Red: qué conecta con qué ---------- */
 if (!root.CARRETERAS) require('./carreteras.js'); const VIA = S.VIA = root.CARRETERAS(S, { tx, dist, segDist, height, HM, RD, N, HALF, Z0, Z1, smooth, clamp, ROAD, LIFTS, BLDS, even, slope, grad, obras: () => obras(), HUB, CALLE, ATRAS });
 if (!root.CAMINOS) require('./caminos.js'); const CAM = S.CAM = root.CAMINOS(S, { dist, height, LIFTS, BLDS, CALLE, ATRAS, ROAD, LOT });
+if (!root.COLAS) require('./colas.js'); const COLA = S.COLA = root.COLAS(S, { dist, clamp, height, LIFTS, CAM });
 S.rebuild = () => {
   HM.set(HM0); RD.set(RD0); for (const b of G.blds) if (b.t != 'canon') level(b.x, b.z, (BLDS[b.t]?.r || 1.6));
   VIA.explana(); // carreteras, con sus túneles bajo las pistas
@@ -768,20 +769,29 @@ function arrive(c) {
   const [lot, i] = c.slot || [], p = lot ? S.slot(lot, i) : [STOP.x - 3, STOP.z + .6, 0];
   R.cars.push({ bus: c.bus, lot, i, n: c.n, back: 0, path: lane(p[0], p[1], lot), s: 0, st: 'in', x: ROAD[0][0], z: ROAD[0][1], dir: Math.PI, end: p[2], col: Math.floor(Math.random() * 8) });
 }
-function along(c) { let d = c.s; for (let i = 1; i < c.path.length; i++) { const [ax, az] = c.path[i - 1], [bx, bz] = c.path[i], l = dist(ax, az, bx, bz); if (d <= l) { const f = d / (l || 1), want = Math.atan2(bx - ax, bz - az); let k = want - c.dir; k = Math.atan2(Math.sin(k), Math.cos(k)); c.dir += k * .35; c.x = ax + (bx - ax) * f; c.z = az + (bz - az) * f; return true; } d -= l; } return false; }
+function along(c, dt = 1) { // pone el coche en su punto del camino, por su carril; al salir de la plaza va marcha atrás
+  if (!c.L) { c.L = largoDe(c.path); c.rl = Math.min(c.path.road || c.rl || 0, c.L); c.lat = c.lat ?? .36; c.v = c.v ?? 20; }
+  let d = c.s; const atras = c.st == 'out' && !c.bus && d < c.sale ? Math.PI : 0;
+  for (let i = 1; i < c.path.length; i++) { const [ax, az] = c.path[i - 1], [bx, bz] = c.path[i], l = dist(ax, az, bx, bz); if (d > l) { d -= l; continue; }
+    const f = d / (l || 1); let k = Math.atan2(bx - ax, bz - az) + atras - c.dir; k = Math.atan2(Math.sin(k), Math.cos(k)); c.dir += k * Math.min(1, dt * 21 + .02); c.x = ax + (bx - ax) * f; c.z = az + (bz - az) * f;
+    const via = S.roadD(c.x, c.z), lat = Math.abs(c.z - ATRAS.at(c.x)) < .5 && c.x > ATRAS.a - 1 && c.x < ATRAS.b + 1 && via > 1.2 ? .05 : Math.abs(c.z - CALLE.at(c.x)) < .6 || via < 1 ? .36 : c.bus || (c.st == 'in' ? c.L - c.s : c.s) < 1.5 ? 0 : .26; c.lat += (lat - c.lat) * Math.min(1, dt * 4); return true; }
+  return false; }
+const largoDe = p => p.reduce((a, q, i) => i ? a + dist(q[0], q[1], p[i - 1][0], p[i - 1][1]) : 0, 0);
 function stepCar(c, dt) {
-  if (c.st == 'park') { if (c.back >= c.n || G.h > 18.6 && c.back) leaveCar(c); return; }
+  c.t = c.t || 0; if (c.st == 'park') { c.t += dt; if ((c.back >= c.n || G.h > 18.6 && c.back) && c.t > 2) leaveCar(c); return; }
   if (c.st == 'stop') { if ((c.t -= dt) <= 0) leaveCar(c); return; }
-  // no se echa encima del de delante
-  const L = c.L || (c.L = c.path.reduce((a, q, i) => i ? a + dist(q[0], q[1], c.path[i - 1][0], c.path[i - 1][1]) : 0, 0)), rl = c.rl || (c.rl = Math.min(c.path.road || 0, L)), gap = o => (o.bus || c.bus ? 3 : 1.6), road = q => q.st == 'in' ? q.s < q.rl - 2 : q.s > (q.L || 0) - q.rl + 3, far = c.st == 'in' ? rl - c.s : c.s - (L - rl);
-  const ahead = road(c) && R.cars.find(o => o != c && o.rl && o.st == c.st && road(o) && (c.st == 'in' ? o.s - c.s : (c.L - c.s) - (o.L - o.s)) > 0 && dist(o.x, o.z, c.x, c.z) < gap(o) * (1 + c.v * .03));
-  c.v = c.v ?? 20; c.v += ((ahead ? Math.max(3, ahead.v * .8) : road(c) ? clamp(5 + far * .2, 6, 34) : 4) - c.v) * Math.min(1, dt * 2);
-  c.s += c.v * 1.7 * dt; if (along(c)) return;
+  if (!c.L) along(c, 0);
+  const carretera = q => q.st == 'in' ? q.s < q.rl - 2 : q.st == 'out' && q.s > q.L - q.rl + 3, r = carretera(c), far = c.st == 'in' ? c.rl - c.s : c.s - (c.L - c.rl), gap = c.bus ? 3 : 1.6, sx = Math.sin(c.dir), cz = Math.cos(c.dir); let de = null, cerca = 9;
+  if (c.st == 'in' || c.s > c.sale) for (const o of R.cars) if (o != c && (o.st == 'in' || o.st == 'out')) { const x = o.x - c.x, z = o.z - c.z, d = Math.hypot(x, z); if (d < cerca && d < Math.max(gap, o.bus ? 3 : 0) * (1 + c.v * .03) && x * sx + z * cz > d * .75 && Math.sin(o.dir) * sx + Math.cos(o.dir) * cz > .3) { de = o; cerca = d; } } // guarda distancia con el de delante
+  if (de && c.v < .4) { if ((c.esp = (c.esp || 0) + dt) > 1.6) c.esp = -.8; } else if (!de) c.esp = 0; if (c.esp < 0) { de = null; c.esp = Math.min(0, c.esp + dt); } // quien lleva un rato parado se abre paso despacio
+  const plaza = c.st == 'in' ? c.L - c.s : c.s; c.v += ((c.esp < 0 ? 3 : de ? cerca < (c.bus || de.bus ? 2 : 1.25) ? 0 : (de.v || 0) * .85 : r ? clamp(9 + far * .25, 10, 36) : plaza < 4 ? 4.5 : 9.5) - c.v) * Math.min(1, dt * (de ? 9 : 2)); c.s += c.v * 1.4 * dt;
+  if (along(c, dt)) return;
   if (c.st == 'out') { c.st = 'gone'; return; }
-  if (c.bus) { c.st = 'stop'; c.t = 6; for (let i = 0; i < c.n; i++) spawn(false, [c.x + 1 + Math.random() * 1.6, c.z + Math.random() * 1.6 - .8]); for (const g of R.guests) if (g.st == 'stop') out(g); return; }
-  c.st = 'park'; [c.x, c.z] = S.slot(c.lot, c.i); c.dir = c.end + Math.PI; for (let i = 0; i < c.n; i++) spawn(false, [c.x + (i % 2 ? .4 : -.4), c.z + (i > 1 ? .5 : -.2)], c);
+  const s = Math.sin(c.dir), k = Math.cos(c.dir), sale = (i, u, v, car) => { const g = spawn(false, [c.x + k * u + s * v, c.z - s * u + k * v], car); g.dir = c.dir; g.baja = .15 + i * (c.bus ? .16 : .22) + Math.random() * .3; }; // bajan de uno en uno, cada cual por su puerta
+  if (c.bus) { c.st = 'stop'; c.t = 6 + c.n * .1; for (let i = 0; i < c.n; i++) sale(i >> 1, .55, i % 2 ? .8 : -.7); for (const g of R.guests) if (g.st == 'stop') if (dist(g.x, g.z, c.x, c.z) > 14) out(g); else goTo(g, c.x + k * .6 + s * (g.id % 2 ? .8 : -.7), c.z - s * .6 + k * (g.id % 2 ? .8 : -.7), 'sube'); return; }
+  c.st = 'park'; c.t = 0; c.lat = 0; [c.x, c.z] = S.slot(c.lot, c.i); c.dir = c.end + Math.PI; for (let i = 0; i < c.n; i++) sale(i, i % 2 ? .36 : -.36, i > 1 ? -.2 : .2, c);
 }
-function leaveCar(c) { if (c.lot && !c.lot.road) c.path = lane(...S.slot(c.lot, c.i).slice(0, 2), c.lot); c.L = 0; c.path = [...c.path].reverse(); c.s = 0; c.st = 'out'; }
+function leaveCar(c) { if (c.lot && !c.lot.road) c.path = lane(...S.slot(c.lot, c.i).slice(0, 2), c.lot); const via = c.path.road || c.rl; c.L = 0; c.path = [...c.path].reverse(); c.path.road = via; c.s = 0; c.v = 1; c.lat = 0; c.sale = c.bus ? 0 : dist(...c.path[0], ...c.path[1]); c.st = 'out'; }
 const out = g => { g.st = 'out'; R.sats.push(g.sat); };
 
 /* ---------- Visitantes ---------- */
@@ -792,14 +802,13 @@ function spawn(atHub, at, car, hotel) {
   const g = {
     id: gid++, name: pick(NAMES), skill, x: at ? at[0] : 0, z: at ? at[1] : 0, car, hotel, st: 'walk', sat: 56 + clamp((S.fair() - G.price) / S.fair(), -.8, .5) * 26,
     hun: Math.random() * 35, wc: Math.random() * 35, tir: Math.random() * 15, gear: atHub || Math.random() > .4, learn: skill == 0 && Math.random() < .5, col: Math.floor(Math.random() * 10), board: Math.random() < .3,
-    leaveH: 14.8 + Math.random() * 1.6, runs: 0, did: {}, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
+    leaveH: 14.8 + Math.random() * 1.6, runs: 0, did: {}, brio: .88 + Math.random() * .24, baja: 0, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
   };
-  if (!atHub && car?.lot?.road) { const b = car.lot, [x, z] = S.booth(b); goTo(g, x + Math.random() * 1.4 - .7, z, 'ticket'); }
-  else if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
-  else { goTo(g, 6 + Math.random() * 2 - 1, 91.7, 'ticket'); }
-  R.guests.push(g);
+  if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
+  else { g.b = car?.lot?.road ? car.lot : G.blds.find(b => b.t == 'taquilla'); if (hotel || !g.b || Math.random() > .35) { g.b = null; g.then = 'ticket'; g.tx = g.x; g.tz = g.z; } else goTo(g, ...COLA.meta(g.b), 'taq', g.b); } // unos pasan por la taquilla y otros ya traen el forfait
+  R.guests.push(g); return g;
 }
-const goTo = (g, x, z, then, b) => { g.st = 'walk'; g.tx = x; g.tz = z; g.then = then; g.b = b; };
+const goTo = (g, x, z, then, b) => { g.st = 'walk'; g.ruta = null; g.volvio = false; g.pose = 0; g.tx = x; g.tz = z; g.then = then; g.b = b; };
 function mood(g, d, why) {
   g.sat = clamp(g.sat + d, 0, 100);
   if (why) { g.th = why; if (Math.abs(d) >= 2) { const k = (d < 0 ? '-' : '+') + why; if (!g.did[k]) { g.did[k] = 1; G.ops[k] = (G.ops[k] || 0) + 1; } } }
@@ -820,7 +829,7 @@ function findBld(g, r) {
 }
 const atHub = g => dist(g.x, g.z, HUB.x, HUB.z) < 24 * ESC || G.blds.some(b => b.road && !b.ob && dist(g.x, g.z, b.x, b.z) < 14 * ESC);
 function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
-  const hub = atHub(g);
+  const hub = g.nuevo || atHub(g); g.nuevo = 0;
   if (G.h > g.leaveH || g.sat < 14) return ronda(g) || goHome(g);
   if (findBld(g, hub ? 90 : 50)) return;
   if (g.hun > 82 && !g.did.h) { g.did.h = 1; mood(g, -9, 'Tengo hambre y no hay dónde comer'); }
@@ -838,20 +847,20 @@ function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
   if (c.length && Math.max(...c.map(o => o[1])) > .008) {
     const l = roll(c), r = R.lift[l.id]; if (c.find(o => o[0] == l)[2] > CAM.SUBE) { g.tir += 8; mood(g, -4, 'Hay que andar mucho entre pistas'); }
     if (r.val[g.skill] < .15) mood(g, -5, g.skill == 0 ? 'No hay pistas fáciles para mí' : 'Las pistas se me quedan cortas');
-    return goTo(g, l.ax, l.az, 'queue', null), g.l = l;
+    return goTo(g, ...COLA.final(l), 'queue', null), g.l = l;
   }
   if (!hub) {
     const far = G.lifts.filter(l => !off(l) && R.lift[l.id].val[g.skill] > .1).map(l => [l, dist(l.ax, l.az, g.x, g.z)]).filter(o => o[1] < 60 * ESC).map(([l, d]) => [l, d, CAM.sube(g.x, g.z, l.ax, l.az)]).filter(o => o[2] <= CAM.DURO || !R.lift[o[0].id].llega).sort((a, b) => a[1] + a[2] * 12 - b[1] - b[2] * 12)[0];
-    if (far) { g.tir += 8; if (far[1] > 42 * ESC || far[2] > CAM.SUBE) mood(g, -4, 'Hay que andar mucho entre pistas'); g.l = far[0]; return goTo(g, far[0].ax, far[0].az, 'queue'); }
+    if (far) { g.tir += 8; if (far[1] > 42 * ESC || far[2] > CAM.SUBE) mood(g, -4, 'Hay que andar mucho entre pistas'); g.l = far[0]; return goTo(g, ...COLA.final(far[0]), 'queue'); }
     mood(g, -14, 'La pista acaba lejos de todo'); g.tir += 15; return goTo(g, HUB.x, HUB.z, 'think'); }
   g.wait = (g.wait | 0) + 1;
   if (g.wait > 2) { mood(g, -20, 'No hay ningún remonte para mí'); return goHome(g); }
   goTo(g, HUB.x + Math.random() * 9 - 4.5, HUB.z + Math.random() * 5, 'think');
 }
 function roll(c) { let s = 0; for (const o of c) s += o[1]; let r = Math.random() * s; for (const o of c) if ((r -= o[1]) <= 0) return o[0]; return c[0][0]; }
-function startRun(g, p, i) { g.st = 'ski'; g.p = p; g.s = i * 2; g.v = 3; g.jb = -1; g.seg = i * 2; g.lane = (Math.random() - .5) * 1.1; }
+function startRun(g, p, i) { g.st = 'ski'; g.p = p; g.s = i * 2; g.v = 3; g.jb = i - 1; g.seg = i * 2; g.lane = (Math.random() - .5) * 1.1; }
 function atTop(g, l) {
-  const r = R.lift[l.id];
+  const r = R.lift[l.id], hx = g.x - l.bx, hz = g.z - l.bz; g.bajo = Math.hypot(hx, hz) < 6 ? [hx, hz] : null;
   g.x = l.bx; g.z = l.bz; if (S.mjn(l, 'vel') > 1 && !g.did.vel) { g.did.vel = 1; mood(g, S.mjn(l, 'vel'), 'Con este remonte se sube en nada'); }
   if (G.h < g.leaveH && findBld(g, 44)) return;
   leaveTop(g, r, l);
@@ -861,7 +870,7 @@ function leaveTop(g, r, l) {
   for (const m of r.links) if (!off(m) && G.h < g.leaveH) { const v = R.lift[m.id].val[g.skill]; if (v > .1) c.push([{ m }, v * .7 / (1 + R.lift[m.id].q.length * .05)]); }
   if (!c.length) { mood(g, -18, 'Subí y no había pista para bajar'); return goTo(g, HUB.x, HUB.z, 'think'); }
   const o = roll(c);
-  if (o.m) { goTo(g, o.m.ax, o.m.az, 'queue'); g.l = o.m; } else aPista(g, o);
+  if (o.m) { goTo(g, ...COLA.final(o.m), 'queue'); g.l = o.m; } else aPista(g, o);
 }
 function aPista(g, o) { const q = o.p.pts[o.i]; if (dist(g.x, g.z, q[0], q[1]) < 1.5) return startRun(g, o.p, o.i); goTo(g, q[0], q[1], 'run'); g.rp = o; } // va a pie o deslizándose hasta donde empieza la pista
 function endRun(g) {
@@ -881,23 +890,24 @@ const ultima = l => Math.min(16.4, CLOSE - (R.lift[l.id].L * 1.6 / (LIFTS[l.t].s
 function stepGuest(g, dt) {
   g.hun += dt * 1.05; g.wc += dt * .78; g.tir += dt * .42;
   if (g.st == 'walk') {
-    const dx = g.tx - g.x, dz = g.tz - g.z, d = Math.hypot(dx, dz), v = (g.leave ? 9 : 6.4) * dt;
-    if (d > .01) g.dir = Math.atan2(dx, dz);
-    if (d > v) { g.x += dx / d * v; g.z += dz / d * v; return; }
-    g.x = g.tx; g.z = g.tz;
+    if (g.baja > 0) { g.baja -= dt; return; } // aún no ha salido del coche
+    if (g.then == 'queue' && g.l && R.lift[g.l.id]) [g.tx, g.tz] = COLA.final(g.l); else if (g.then == 'taq' && g.b) [g.tx, g.tz] = COLA.meta(g.b); // va al final de la cola, esté donde esté
+    if (!COLA.anda(g, dt)) return; g.bajo = null; if (g.then == 'enter') { g.x = g.tx; g.z = g.tz; }
     switch (g.then) {
-      case 'ticket': pay(G.price, 'forfaits'); G.visitors++; R.seen++; G.today = (G.today | 0) + 1;
+      case 'taq': return COLA.pide(g.b, g);
+      case 'sube': return out(g);
+      case 'ticket': g.nuevo = 1; pay(G.price, 'forfaits'); G.visitors++; R.seen++; G.today = (G.today | 0) + 1;
         if (G.price > S.fair() * 1.25) mood(g, -4, 'El forfait es caro para lo que hay'); else if (G.price < S.fair() * .8) mood(g, 3, 'Buen precio');
         return decide(g);
       case 'enter': { const b = g.b, T = BLDS[b.t]; if (b.ob || (b.in | 0) >= capOf(b)) { g.b = null; return decide(g); } b.in = (b.in | 0) + 1; g.st = 'in'; g.t = (T.need == 'wc' || T.need == 'gear' ? 2.5 : 7) * lv(b).sp; return; }
-      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > ultima(l)) { if (g.h2) return goHome(g); g.h2 = G.h > ultima(l); return G.h > 16.4 ? goHome(g) : decide(g); } g.st = 'queue'; g.t = 0; g.fed = 0; r.q.push(g); return; }
+      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > ultima(l)) { if (g.h2) return goHome(g); g.h2 = G.h > ultima(l); return G.h > 16.4 ? goHome(g) : decide(g); } g.st = 'queue'; COLA.entra(l, g); return; }
       case 'run': { const o = g.rp; return G.pistes.includes(o.p) && openP(o.p) ? startRun(g, o.p, o.i) : decide(g); }
       case 'home': if (g.car && g.car.st == 'park') { g.car.back++; return out(g); } if (g.hotel) return out(g); g.st = 'stop'; return;
       default: return decide(g);
     }
   } else if (g.st == 'in') {
     if ((g.t -= dt) > 0) return;
-    const b = g.b, T = BLDS[b.t]; b.in--; b.use = (b.use | 0) + 1; g.b = null;
+    const b = g.b, T = BLDS[b.t]; b.in--; b.use = (b.use | 0) + 1; g.b = null; [g.x, g.z] = CAM.sal(b.x, b.z);
     if (T.pay) { const v = Math.round(T.pay * lv(b).pay); pay(v, 'servicios'); b.earn = (b.earn | 0) + v; }
     if (T.need == 'gear') g.gear = true; else if (T.need == 'learn') { g.learn = false; if (Math.random() < .6) { g.skill = 1; } } else g[T.need] = 0;
     if (T.need == 'hun') g.wc += 15;
@@ -909,10 +919,8 @@ function stepGuest(g, dt) {
     decide(g);
   } else if (g.st == 'queue') {
     g.t += dt; if (g.t > 11) { g.sat -= dt * .3; if (g.t > 20 && !g.fed) { g.fed = 1; mood(g, -5, 'Hay demasiada cola'); } }
-    const l = g.l, r = R.lift[l.id], i = r.q.indexOf(g), dx = (l.ax - l.bx) / r.L, dz = (l.az - l.bz) / r.L, row = Math.floor(i / 3), col = i % 3 - 1;
-    const back = 1.2 + row * .5, tx = l.ax + dx * back - dz * col * .42, tz = l.az + dz * back + dx * col * .42;
-    g.x += (tx - g.x) * Math.min(1, dt * 4); g.z += (tz - g.z) * Math.min(1, dt * 4); g.dir = Math.atan2(-dx, -dz);
-    if (off(l) || r.down > 8 || g.t > 60) { r.q.splice(i, 1); mood(g, -4, 'He esperado para nada'); decide(g); }
+    const l = g.l, r = R.lift[l.id], i = r.q.indexOf(g);
+    if (off(l) || r.down > 8 || g.t > 60 || G.h > CLOSE + .2) { r.q.splice(i, 1); mood(g, -4, 'He esperado para nada'); decide(g); }
   } else if (g.st == 'ski') {
     const p = g.p, pts = p.pts, last = pts.length - 1, i = Math.min(last - 1, Math.floor(g.s / 2)), f = clamp(g.s / 2 - i, 0, 1), a = pts[i], b = pts[i + 1];
     const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = [11.2, 18.2, 23, 27][g.skill] * clamp(.55 + s * 1.3, .45, 1.45);
@@ -923,7 +931,7 @@ function stepGuest(g, dt) {
     R.pj[p.id].n2 = (R.pj[p.id].n2 | 0) + 1;
     const risk = dt * 6e-4 * (1 + Math.max(0, p.diff - g.skill) * 5) * (p.q < 35 ? 2 : 1) * (1 + R.pj[p.id].n * (p.wide ? 2.5 : 5) * ESC / p.len);
     if (Math.random() < risk) return endRun(g), hurt(g);
-    for (const j of R.pj[p.id].br) if (i >= j.i && g.jb < j.i) { g.jb = i; if (openP(j.p) && Math.random() < .4 * (SUIT[g.skill][j.p.diff] + (g.did['p' + j.p.id] ? 0 : .2))) { endRun(g); return startRun(g, j.p, 0); } }
+    for (const j of R.pj[p.id].br) if (i >= j.i && g.jb < j.i) { g.jb = i; if (openP(j.p) && Math.random() < .4 * (SUIT[g.skill][j.p.diff] + (g.did['p' + j.p.id] ? 0 : .2))) { endRun(g); return aPista(g, { p: j.p, i: 0 }); } }
     if (g.s >= last * 2) {
       endRun(g); g.x = pts[last][0]; g.z = pts[last][1];
       const m = R.pj[p.id].end.filter(o => openP(o.p) && o.up <= CAM.SUBE);
@@ -935,7 +943,8 @@ function stepGuest(g, dt) {
 }
 
 /* ---------- Remontes ---------- */
-function board(l, r, c, i) { const g = r.q.shift(), T = LIFTS[l.t]; r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); const co = S.mjn(l, 'com'); if (co > 1) { mood(g, CMX[co]); if (!g.did.com) { g.did.com = 1; mood(g, co + 1, 'Qué cómodo es este remonte'); } } else if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
+function board(l, r, c, i) { const T = LIFTS[l.t], sube = r.q.length ? COLA.sube(l, r, T.cap - c.length) : []; for (const g of sube) monta(l, r, c, i, g, T); }
+function monta(l, r, c, i, g, T) { r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); const co = S.mjn(l, 'com'); if (co > 1) { mood(g, CMX[co]); if (!g.did.com) { g.did.com = 1; mood(g, co + 1, 'Qué cómodo es este remonte'); } } else if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
 function stepLift(l, dt) {
   const r = R.lift[l.id], T = LIFTS[l.t];
   if (r.down > 0) {
@@ -946,15 +955,13 @@ function stepLift(l, dt) {
   const night = G.h > CLOSE + .2 || G.h < OPEN, busy = night && r.car.some(c => c.length);
   if (night && !busy) { if (G.h > 18.8 && G.h < 23.5 && !off(l) && G.noc?.mec.includes(l.id)) r.ph = (r.ph + T.sp * .3 * dt) % (r.L * 2); return; } // de noche, los que están en revisión giran despacio y vacíos
   if (l.fail && G.h > l.fail) { l.fail = 0; r.down = S.para(l); for (const c of r.car) for (const g of c) mood(g, -5, 'Me quedé colgado en el remonte'); say(tx`Avería en ${nom(l)}.` + ' ' + (G.staff.mec ? tx('Los mecánicos van para allá.') : tx('Sin mecánicos tardará más.')), 'bad', [l.ax, l.az]); S.on('sfx', 'bad'); return; }
-  if (l.ob) return; if (r.dwell > 0) { r.dwell -= dt; if (T.dwell && !off(l)) for (const c of r.car) if (c.at) while (c.length < T.cap && r.q.length) board(l, r, c, r.car.indexOf(c)); return; }
+  if (l.ob) return; if (r.dwell > 0) { r.dwell -= dt; if (T.dwell && !off(l)) for (const c of r.car) if (c.at && c.length < T.cap) board(l, r, c, r.car.indexOf(c)); return; }
   const wind = G.fc[0]?.k == 'ventisca' ? T.wind : 1, step = T.sp * S.vel(l) * wind * dt, L2 = r.L * 2, sp = L2 / r.n;
   for (let i = 0; i < r.n; i++) {
     const d0 = (r.ph + i * sp) % L2, d1 = d0 + step, c = r.car[i];
     if (d0 < r.L && d1 >= r.L && c.length) { for (const g of c.splice(0)) atTop(g, l); }
     if (T.dwell) c.at = 0;
-    if (d1 >= L2 && !off(l)) while (c.length < T.cap && r.q.length) {
-      board(l, r, c, i);
-    }
+    if (d1 >= L2 && !off(l)) board(l, r, c, i);
     if (T.dwell && d1 >= L2) { c.at = 1; r.dwell = T.dwell / S.vel(l); }
   }
   r.ph = (r.ph + step) % L2;
@@ -1030,8 +1037,8 @@ S.tick = dt => {
   if (G.h >= 24 + OPEN) { closeDay(); newDay(); }
   while (R.come.length && R.come[R.come.length - 1].t <= G.h && G.h < 14.5) arrive(R.come.pop());
   for (const g of R.guests) if (g.st == 'walk' && g.then == 'top') { const d = dist(g.x, g.z, g.tx, g.tz); if (d < 1) { const r = R.lift[g.up.id]; if (r) { leaveTop(g, r, g.up); } else g.then = 'think'; } }
-  for (const l of G.lifts) stepLift(l, dt);
-  for (const g of R.guests) if (g.st != 'ride' && g.st != 'stop') stepGuest(g, dt);
+  CAM.mira(); CAM.vale = true; for (const l of G.lifts) { COLA.remonte(l, R.lift[l.id], dt); stepLift(l, dt); } COLA.taquillas(dt, g => { g.b = null; g.st = 'walk'; g.then = 'ticket'; g.tx = g.x; g.tz = g.z; g.ruta = null; });
+  for (const g of R.guests) if (g.st != 'ride' && g.st != 'stop') stepGuest(g, dt); CAM.vale = false;
   goals(dt);
 };
 function goals(dt) {
