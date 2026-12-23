@@ -161,8 +161,8 @@ S.dentro = (x, z) => Math.min(HALF - Math.abs(x), z - Z0, Z1 - z); // cuánto fa
 Object.assign(S, { HALF, Z0, Z1, FAR, FZ, FC, REACH: 28 * ESC,  CELL, N, HM, HUB, ROAD, LOT, STOP, CALLE, ATRAS, IGLESIA, mt, alti, MAPS, DECOR, DIFF, LIFTS, BLDS, STAFF, ADS, STARS, WX, NAMES, SKILL, height, grad, slope, metres, noise, fbm, clamp, smooth, dist });
 
 const OPEN = 8.5, CLOSE = 17.5, DAY = 145, NIGHT = 7, REACH = 28 * ESC, SEASON = 24, STEP = 5; // cada día de juego son cinco del calendario
-S.OPEN = OPEN; S.CLOSE = CLOSE; S.SEASON = SEASON;
-let G, R;
+S.largo = () => G && G.corta && G.season == 1 ? 14 : SEASON; S.OPEN = OPEN; S.CLOSE = CLOSE; S.SEASON = SEASON;
+let G, R, T;
 S.on = () => { }; // avisos hacia la interfaz
 const say = (t, kind, at) => S.on('msg', { t, kind, at });
 
@@ -172,11 +172,11 @@ S.fresh = (map, name) => ({
   v: 4, map, name: name || MAPS[map].n, money: 60000, day: 0, h: 8.5, season: 1, rep: 50, stars: 1, visitors: 0, price: 22, loan: 0,
   lifts: [], pistes: [], blds: [{ id: 1, t: 'taquilla', x: 6, z: 90, a: 0 }], staff: { pisa: 1, soc: 0, mec: 0 },
   fc: [], sum: { w: 26 }, snow: null, water: 400, res: 0, vil: 1, obg: [], guns: 1,
-  ad: null, boost: 0, mis: 0, fin: newFin(), hist: [], ops: {}, lastOps: {}, nid: 2, present: 0, best: {}, skied: 0, ev: null, evDay: 5, t: 0
+  ad: null, boost: 0, corta: 1, fin: newFin(), hist: [], ops: {}, lastOps: {}, nid: 2, present: 0, best: {}, skied: 0, ev: null, evDay: 5, t: 0
 });
 S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
-  S.setMap(g.map); G = S.G = g; old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE };
+  S.setMap(g.map); G = S.G = g; old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; T.start(G);
   S.rebuild();
   const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
@@ -199,8 +199,8 @@ const weekend = () => S.date().getDay() % 6 == 0;
 // En el modo sandbox nada cuesta dinero, todo está desbloqueado y se construye al momento en cualquier época.
 const pay = (n, k) => { if (G.sand) { if (n > 0 && k != 'obras') G.fin[k] += n; return; } G.money += n; G.fin[k] += n; };
 const libre = () => !!(R.quiet || G.sand);
-S.abierto = inv => !!(G.sum || inv || libre()); S.cabe = w => !w || libre() || w <= S.left();
-S.sandbox = map => { const g = S.fresh(map); return Object.assign(g, { sand: 1, money: 1e9, stars: 5, rep: 60, res: 2, water: S.WATER[2], mis: S.MISSIONS.length, staff: { pisa: 14, soc: 4, mec: 10 } }); };
+S.abierto = inv => !!(G.sum || inv || libre()); S.cabe = w => !w || !G.sum || libre() || w <= S.left();
+S.sandbox = map => { const g = S.fresh(map); return Object.assign(g, { sand: 1, corta: 0, money: 1e9, stars: 5, rep: 60, res: 2, water: S.WATER[2], staff: { pisa: 14, soc: 4, mec: 10 } }); };
 S.pay = pay;
 const star = () => G.stars;
 
@@ -259,11 +259,11 @@ S.works = () => { // obras grandes que se pueden encargar: devuelve opciones por
 };
 S.upCost = (l, t) => Math.round(Math.max(.4 * liftCost(t, l), liftCost(t, l) - .5 * liftCost(l.t, l)) / 100) * 100;
 const liftCost = (t, l) => LIFTS[t].base + LIFTS[t].per * dist(l.ax, l.az, l.bx, l.bz);
-S.canUp = (l, t) => { const T = LIFTS[t], L = dist(l.ax, l.az, l.bx, l.bz); return t != l.t && !T.fuera && LIFTS[t].base > LIFTS[l.t].base && T.star <= G.stars && L <= T.max && L >= 10 && Math.abs(height(l.bx, l.bz) - height(l.ax, l.az)) / L <= T.grad; };
+S.canUp = (l, t) => { const T = LIFTS[t], L = dist(l.ax, l.az, l.bx, l.bz); return t != l.t && !T.fuera && LIFTS[t].base > LIFTS[l.t].base && S.libre(t) && L <= T.max && L >= 10 && Math.abs(height(l.bx, l.bz) - height(l.ax, l.az)) / L <= T.grad; };
 S.LV = [null, { n: '' }, { cap: 1.5, joy: 1.25, up: 1.4 }, { cap: 2.1, joy: 1.5, up: 1.9 }];
 const lv = b => S.LV[b.lv || 1], capOf = b => Math.round(BLDS[b.t].cap * (lv(b).cap || 1)); S.capOf = capOf;
 S.jobs = o => { // obras posibles sobre un remonte, un edificio o una pista
-  if (o.ob) return []; const j = [];
+  if (o.ob || o.prox) return []; const j = [];
   if (o.pts) {
     if (!o.wide) j.push({ k: 'wide', t: 'Ensanchar y nivelar', d: 'Abre con 6 cm de nieve, se estropea la mitad y cabe más gente.', c: Math.round(o.len * 3.5) * 10, w: 5 });
     if (o.gun == 1) j.push({ k: 'gun2', t: 'Cañones para cualquier temperatura', d: 'Fabrican nieve hasta con 11 °C: la pista aguanta toda la temporada.', c: Math.round(o.len * 7) * 10, w: 4 });
@@ -272,8 +272,8 @@ S.jobs = o => { // obras posibles sobre un remonte, un edificio o una pista
   return j;
 };
 S.order = (o, j) => { // encarga una obra
-  if (!S.abierto()) return tx('Las obras grandes se hacen en verano'); if (late(j.w)) return late(j.w); if (G.money < j.c) return tx('No te llega el dinero'); pay(-j.c, 'obras');
-  const w = { k: j.k, w: j.w, W: j.w, to: j.to, t: j.t }; if (o) { o.ob = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.rebuild(); } else G.obg.push(w); if (G.sand) { w.w = 0; workWeeks(0); } S.on('work');
+  if (late(j.w)) return late(j.w); if (G.money < j.c) return tx('No te llega el dinero'); pay(-j.c, 'obras');
+  const w = { k: j.k, w: j.w, W: j.w, to: j.to, t: j.t, c: j.c }; if (o && !S.abierto()) { o.prox = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.on('work'); return; } if (!o && !S.abierto()) w.plan = 1; if (o) { o.ob = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.rebuild(); } else G.obg.push(w); if (G.sand) { w.w = 0; workWeeks(0); } S.on('work');
 };
 S.gunCost = p => Math.round(p.len * (G.sum ? 2.1 : 3)) * 10;
 S.addGuns = p => { // cañones fijos a lo largo de toda la pista: también se pueden poner en invierno, algo más caros
@@ -282,8 +282,11 @@ S.addGuns = p => { // cañones fijos a lo largo de toda la pista: también se pu
 S.canDel = (kind, o) => S.abierto() || (kind == 'lifts' ? !!LIFTS[o.t].inv : kind == 'blds' && !!BLDS[o.t].inv);
 S.obT = w => w.k == 'nueva' ? tx('Construcción') : w.k == 'mod' ? tx`Cambio a ${L.low(tx(LIFTS[w.to].n))}` : tx(w.t); // qué obra es, en el idioma elegido
 S.pending = () => [...G.obg.map(w => [null, w]), ...['lifts', 'pistes', 'blds'].flatMap(k => G[k].filter(o => o.ob).map(o => [o, o.ob, k]))];
+function empieza() { for (const [, w] of S.pending()) delete w.plan; for (const k of ['lifts', 'pistes', 'blds']) for (const o of [...G[k]]) if (o.prox) { const w = o.prox; o.prox = null; if (w.k == 'del') S.remove(k, o); else o.ob = w; } }
+S.cancela = (kind, o) => { // un encargo que aún no ha empezado se anula sin coste
+  if (o.prox) { pay(o.prox.c || 0, 'obras'); o.cost -= Math.round((o.prox.c || 0) * .5); o.prox = null; S.on('work'); } else if (o.ob?.plan) S.remove(kind, o, true); };
 function workWeeks(n) {
-  let ch = 0; for (const [o, w, kind] of S.pending()) { if ((w.w -= n) > 0) continue; ch = 1; const name = o ? nom(o) : '';
+  let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan) continue; if ((w.w -= n) > 0) continue; ch = 1; const name = o ? nom(o) : '';
     if (o) o.ob = null; else G.obg = G.obg.filter(q => q != w);
     if (w.k == 'mod') { const auto = L.ids.some(i => o.name.startsWith(i == 'es' ? LIFTS[o.t].n : L.dict[i]?.[LIFTS[o.t].n] || '\n')); o.t = w.to; o.cond = 1; o.over = 1; if (auto) o.name = tx(LIFTS[o.t].n) + ' ' + o.id; delete R.lift[o.id]; }
     if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
@@ -293,7 +296,7 @@ function workWeeks(n) {
 }
 S.closeSeason = () => { // final del invierno
   if (G.sum) return; const days = G.hist.filter(r => r.s == G.season); S.on('season', { n: G.season, v: days.reduce((a, r) => a + r.v, 0), net: days.reduce((a, r) => a + r.net, 0) });
-  G.sum = { w: 0 }; R.guns = {}; G.h = 12; G.today = 0; G.ev = null; Object.assign(R, { guests: [], cars: [], come: [], night: false, groom: [] }); for (const id in R.lift) { const q = R.lift[id]; q.q = []; q.car.forEach(c => c.length = 0); q.down = 0; } for (const b of G.blds) b.in = 0;
+  T.temporada(); empieza(); G.sum = { w: 0 }; R.guns = {}; G.h = 12; G.today = 0; G.ev = null; Object.assign(R, { guests: [], cars: [], come: [], night: false, groom: [] }); for (const id in R.lift) { const q = R.lift[id]; q.q = []; q.car.forEach(c => c.length = 0); q.down = 0; } for (const b of G.blds) b.in = 0;
   for (const p of G.pistes) p.today = 0; S.rebuild(); S.on('summer');
 };
 S.openSeason = () => { // llega el 1 de diciembre
@@ -342,7 +345,6 @@ const inside = (x, z) => S.dentro(x, z) > 14;
 S.left = () => G.sum ? SUMMER - Math.floor(G.sum.w) : 0;
 const late = w => G.sum && !libre() && w > S.left() && tx`Necesita ${w} semanas de obra y quedan ${S.left()} hasta diciembre`;
 S.checkPiste = pts => {
-  if (!S.abierto()) return tx('En invierno no se pueden abrir pistas nuevas');
   if (pts.length < 9) return tx('Sigue arrastrando cuesta abajo');
   const i = S.pisteInfo(pts);
   if (pts.some(p => !inside(p[0], p[1]))) return tx('Se sale de la montaña');
@@ -358,11 +360,10 @@ S.liftInfo = (t, ax, az, bx, bz) => {
   if (height(ax, az) > height(bx, bz)) [ax, az, bx, bz] = [bx, bz, ax, az];
   let name; if (!R.quiet) for (const q of MAP.real) if (dist(ax, az, q[2], q[3]) < 11 && dist(bx, bz, q[4], q[5]) < 11) { [name, , ax, az, bx, bz] = q; break; }
   const T = LIFTS[t], len = dist(ax, az, bx, bz), rise = height(bx, bz) - height(ax, az);
-  return { name, ax, az, bx, bz, len, rise, cost: Math.round((T.base + T.per * len) / 100) * 100 };
+  return { name, ax, az, bx, bz, len, rise, cost: Math.round((T.base * (G.alm.some(a => a.t == t) ? .3 : 1) + T.per * len) / 100) * 100, alm: G.alm.some(a => a.t == t) };
 };
 S.checkLift = (t, i) => {
   const T = LIFTS[t];
-  if (!S.abierto(T.inv)) return tx('Esta obra solo se puede hacer en verano');
   if (late(T.w)) return late(T.w);
   if (i.len < 10) return tx('Demasiado corto');
   if (i.len > T.max) return tx`Máximo ${mt(T.max).toLocaleString(L.loc[L.id])} m para ${L.low(tx(T.n))}`;
@@ -382,7 +383,6 @@ S.checkLift = (t, i) => {
 };
 S.checkBld = (t, x, z) => {
   const T = BLDS[t];
-  if (!S.abierto(T.inv)) return tx('Esta obra solo se puede hacer en verano');
   if (late(T.w)) return late(T.w);
   if (!inside(x, z)) return tx('Fuera de la estación');
   if (relieve(x, z, T.r) > (T.flat || .34)) return T.park ? tx('Demasiada pendiente para un aparcamiento') : tx('Demasiada pendiente');
@@ -467,19 +467,30 @@ S.linked = p => G.lifts.some(l => R.lift[l.id].out.some(o => o.p == p)) || G.pis
 S.exits = p => { const e = p.pts[p.pts.length - 1]; return dist(e[0], e[1], HUB.x, HUB.z) < S.CERCA || G.blds.some(b => b.road && dist(e[0], e[1], b.x, b.z) < REACH) || G.lifts.some(l => dist(l.ax, l.az, e[0], e[1]) < REACH) || R.pj[p.id].end.length > 0; };
 
 /* ---------- Construir ---------- */
-const obra = w => w && G.sum && !libre() ? { k: 'nueva', w, W: w } : null;
+const obra = w => w && !libre() ? { k: 'nueva', w, W: w, ...(G.sum ? {} : { plan: 1 }) } : null; // en invierno queda encargada y empieza en abril
 function built(kind, o, cost) { G[kind].push(o); pay(-cost, 'obras'); o.cost = cost; o.day = G.day; if (!R.quiet || kind == 'blds') S.rebuild(); S.on('built', { kind, o }); return o; }
 S.addPiste = (pts) => {
   const i = S.pisteInfo(pts), used = G.pistes.map(p => p.name);
   return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...i, ...snowFor(pts), q: 90, ob: obra(2) }, i.cost);
 };
-S.addLift = (t, i) => built('lifts', { id: G.nid++, t, ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost);
+S.addLift = (t, i) => built('lifts', { id: G.nid++, t, ...(i.alm ? { alm: G.alm.splice(G.alm.findIndex(a => a.t == t), 1)[0] } : {}), ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost);
 S.addBld = (t, x, z, a, via) => built('blds', { id: G.nid++, t, x, z, a, use: 0, earn: 0, ob: obra(BLDS[t].w), ...(via ? { road: via.road, main: via.main } : {}) }, via ? via.cost : BLDS[t].cost);
 S.remove = (kind, o, full) => {
-  if (!full && !S.canDel(kind, o)) return tx('Eso solo se puede desmontar en verano');
+  if (!full && !S.canDel(kind, o)) { o.prox = { k: 'del', c: 0 }; S.on('work'); return; } // en invierno queda apuntado para abril
   G[kind] = G[kind].filter(q => q != o); S.rebuild();
-  pay(Math.round(o.cost * (full ? 1 : .4)), 'obras'); S.on('removed', { kind, o });
+  let v = Math.round(o.cost * (full ? 1 : .4)); if (full && o.alm) G.alm.push(o.alm);
+  if (!full && kind == 'lifts' && !G.sand) { const B = LIFTS[o.t].base, m = Math.min(B, Math.round(o.cost * B / liftCost(o.t, o))); G.alm.push({ t: o.t, v: m, n: nom(o) }); v = Math.max(0, Math.round((o.cost - m) * .4)); }
+  pay(v, 'obras'); S.on('removed', { kind, o });
 };
+
+S.vende = i => { const a = G.alm.splice(i, 1)[0]; if (a) pay(Math.round(a.v * .4), 'obras'); S.on('work'); }; // vender un remonte guardado
+const sin = (k, o, f) => { const l = G[k]; G[k] = l.filter(q => q != o); const e = f(); G[k] = l; return e; };
+S.retrazaCost = (p, pts) => { const n = S.pisteInfo(pts), g = p.gun ? Math.max(0, n.len - p.len) * 21 : 0; return Math.round((Math.max(n.cost * .35, n.cost - S.pisteInfo(p.pts).cost * .65) + g) / 10) * 10; };
+S.checkRetraza = (p, pts) => { if (!S.abierto()) return tx('Esta obra solo se puede hacer en verano'); const m = G.money, c = S.retrazaCost(p, pts); if (m < c) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('pistes', p, () => S.checkPiste(pts)); G.money = m; return e || late(2) || undefined; };
+S.retraza = (p, pts) => { const c = S.retrazaCost(p, pts); pay(-c, 'obras'); Object.assign(p, { pts, ...S.pisteInfo(pts), ...snowFor(pts), cost: (p.cost || 0) + Math.round(c * .5), ob: libre() ? null : { k: 'retraza', w: 2, W: 2, t: 'Nuevo trazado' } }); delete G.best[p.id]; S.rebuild(); S.on('work'); }; // conserva nombre, cañones y ancho
+S.mueveCost = b => Math.round(BLDS[b.t].cost * .35 / 100) * 100;
+S.checkMueve = (b, x, z) => { if (b.t == 'taquilla' || b.t == 'acceso') return tx('Fuera de la estación'); if (!S.abierto(BLDS[b.t].inv)) return tx('Esta obra solo se puede hacer en verano'); const m = G.money; if (m < S.mueveCost(b)) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('blds', b, () => S.checkBld(b.t, x, z)); G.money = m; return e; };
+S.mueve = (b, x, z, a) => { pay(-S.mueveCost(b), 'obras'); const w = Math.ceil((BLDS[b.t].w || 0) / 2); Object.assign(b, { x, z, a, ob: w && !libre() ? { k: 'mueve', w, W: w, t: 'Traslado' } : null }); S.rebuild(); S.on('work'); };
 
 /* ---------- Accesos por carretera ---------- */
 S.useful = b => !b.ob && G.lifts.some(l => !off(l) && dist(l.ax, l.az, b.x, b.z) < 46 * ESC && (R.lift[l.id]?.out.length || R.lift[l.id]?.links.length)); // solo viene gente si hay un remonte al lado
@@ -534,7 +545,7 @@ S.ponReal = q => { // tiende un remonte real; si su estación cae casi encima de
     i.name = q[0]; if (!S.checkLift(q[1], i)) return S.addLift(q[1], i) || true; }
 };
 S.ready = (map, name) => { // remontes reales más representativos y pistas aproximadas
-  const g = S.fresh(map, name); Object.assign(g, { money: 1e8, stars: 3, visitors: 1800, rep: 58, ready: 1, staff: { pisa: 9, soc: 3, mec: 6 } }); const on = S.on; S.on = () => { }; S.start(g); R.quiet = 1;
+  const g = S.fresh(map, name); Object.assign(g, { money: 1e8, stars: 3, visitors: 1800, rep: 58, ready: 1, corta: 0, staff: { pisa: 9, soc: 3, mec: 6 } }); const on = S.on; S.on = () => { }; S.start(g); R.quiet = 1;
   const put = (t, x, z, a) => { for (let r = 0; r < 26; r += 1) for (let k = 0; k < 12; k++) { const u = x + Math.cos(k * .524) * r, v = z + Math.sin(k * .524) * r; if (!S.checkBld(t, u, v)) return S.addBld(t, u, v, a); } };
   for (const q of MAP.real) S.ponReal(q);
   let nn = 0; for (const [n, diff, p] of MAP.runs) { // pistas reales, con su nombre y su color: empiezan y acaban unas en otras
@@ -548,8 +559,8 @@ S.ready = (map, name) => { // remontes reales más representativos y pistas apro
   const top = G.lifts.map(l => [l, height(l.bx, l.bz)]).sort((a, b) => b[1] - a[1])[1]; if (top) put('restaurante', top[0].bx + 4.5, top[0].bz, 0);
   for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 4)) { const e = p.pts[p.pts.length - 7]; put('canon', e[0] + 2.6, e[1], 0); }
   for (const k of ['lifts', 'pistes', 'blds']) for (const o of G[k]) o.cost = Math.round((o.cost || 0) * .3);
-  for (const p of G.pistes) { p.sn = 45; p.sec = p.sec.map(() => 45); } g.money = 90000; g.fin = newFin(); g.price = S.fair(); for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 2)) p.gun = 1; g.mis = 2;
-  for (const p of G.pistes) { p.sec = p.sec.map(() => 0); p.sn = 0; } S.on = on; return g;
+  for (const p of G.pistes) { p.sn = 45; p.sec = p.sec.map(() => 45); } g.money = 90000; g.fin = newFin(); g.price = S.fair(); for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 2)) p.gun = 1;
+  G.staff = { pisa: 9, soc: 3, mec: 6 }; const caja = G.money; S.openSeason(); G.money = caja; G.fin = newFin(); G.lastFin = null; S.on = on; return g; // la estación hecha se enseña ya nevada y abierta, el primer día de la temporada
 };
 
 /* ---------- Demanda ---------- */
@@ -763,7 +774,7 @@ function stepGuest(g, dt) {
 }
 
 /* ---------- Remontes ---------- */
-function board(l, r, c, i) { const g = r.q.shift(), T = LIFTS[l.t]; g.st = 'ride'; g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
+function board(l, r, c, i) { const g = r.q.shift(), T = LIFTS[l.t]; r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
 function stepLift(l, dt) {
   const r = R.lift[l.id], T = LIFTS[l.t];
   if (r.down > 0) {
@@ -792,7 +803,7 @@ function stepLift(l, dt) {
 function closeDay() {
   const f = G.fin;
   for (const l of G.lifts) if (!off(l)) pay(-LIFTS[l.t].up, 'remontes');
-  pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed ? 0 : p.len / ESC), 0) * .9), 'pistas');
+  pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed || p.ob ? 0 : p.len / ESC), 0) * .9), 'pistas');
   for (const k in STAFF) pay(-STAFF[k].w * G.staff[k], 'personal');
   let beds = 0; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob) { pay(-Math.round(T.up * (lv(b).up || 1)), 'edificios'); beds += (T.beds || 0) * (lv(b).cap || 1); } }
   if (beds && S.totalLen()) { const occ = clamp(G.rep / 80, .2, 1) * clamp(S.totalLen() / 600, .2, 1); pay(Math.round(beds * occ) * 52, 'hotel'); }
@@ -802,6 +813,8 @@ function closeDay() {
   if (avg != null) G.rep = clamp(G.rep + (avg - G.rep) * .22, 5, 100);
   const inc = f.forfaits + f.servicios + f.hotel + f.premios, exp = f.remontes + f.pistas + f.personal + f.edificios + f.otros + f.nieve;
   const row = { d: G.day, s: G.season, v: G.today | 0, sat: avg == null ? null : Math.round(avg), inc, exp, obr: f.obras, net: inc + exp, m: Math.round(G.money) };
+  let wt = 0, wn = 0; for (const l of G.lifts) { const q = R.lift[l.id]; if (q.wn) l.cola = (l.cola ?? q.wt / q.wn) * .5 + q.wt / q.wn * .5; wt += q.wt || 0; wn += q.wn || 0; q.wt = q.wn = 0; }
+  row.cola = wn ? Math.round(wt / wn * 10) / 10 : 0; row.ser = f.servicios; row.pre = f.premios; G.turn = R.turned; T.cierre(row);
   G.hist.push(row); if (G.hist.length > 90) G.hist.shift();
   G.lastFin = f; G.fin = newFin(); G.lastOps = G.ops; G.ops = {}; R.sats = []; R.warnSoc = 0; G.boost = 0; R.night = true;
   nightWork(); S.on('dayend', row);
@@ -816,7 +829,7 @@ function nightWork() {
 }
 function newDay() {
   G.day++; G.h = OPEN; half = -1; G.today = 0; R.night = false; R.guests = []; R.cars = [];
-  if (G.day >= SEASON) return S.closeSeason();
+  if (G.day >= S.largo()) return S.closeSeason();
   for (const id in R.lift) { const r = R.lift[id]; r.q = []; r.car.forEach(c => c.length = 0); r.last = r.today; r.today = 0; r.down = 0; }
   for (const b of G.blds) b.in = 0;
   G.fc.shift(); while (G.fc.length < 4) G.fc.push(weather(G.day + G.fc.length, G.fc[G.fc.length - 1])); workWeeks(STEP / 7);
@@ -841,31 +854,6 @@ S.EVENTS = EVENTS;
 S.answer = yes => { const e = EVENTS[G.ev.k]; G.ev = null; say(yes ? e.yes() : e.no()); };
 
 /* ---------- Objetivos ---------- */
-const N0 = f => G.lifts.filter(f).length;
-const lifts = c => N0(l => !l.ob && c.includes(LIFTS[l.t].cls));
-S.MISSIONS = [
-  { t: 'Pon tu primer remonte', d: 'Pulsa Construir, elige un remonte y toca dos puntos: uno junto a la taquilla y otro más arriba.', ok: () => G.lifts.length > 0, r: 3000, go: 'lift' },
-  { t: 'Dibuja la primera pista', d: 'En Construir, Pistas, toca la salida del remonte y sigue tocando cuesta abajo hasta el pueblo.', ok: () => G.lifts.some(l => R.lift[l.id].out.length), r: 3000, go: 'piste' },
-  { t: 'Abre la temporada', d: 'Remontes y pistas solo se construyen de abril a noviembre. Cuando estés listo, pulsa «Abrir temporada».', ok: () => !G.sum, r: 2000 },
-  { t: 'Recibe a 25 visitantes', d: 'Ya pueden venir. Acelera el tiempo con los botones de velocidad.', ok: () => G.visitors >= 25, r: 2000, p: () => [G.visitors, 25] },
-  { t: 'Que nadie pase hambre', d: 'Construye una cafetería y unos aseos cerca de la taquilla.', ok: () => G.blds.some(b => b.t == 'cafe') && G.blds.some(b => b.t == 'aseos'), r: 2500, go: 'build' },
-  { t: 'Nieve asegurada', d: 'Toca una pista y ponle cañones. Fabricarán nieve cuando hiele.', ok: () => G.pistes.some(p => p.gun), r: 3000 },
-  { t: 'Baja tú', d: 'Toca una pista y pulsa «Esquiarla». Llega hasta abajo.', ok: () => G.skied > 0, r: 2000 },
-  { t: 'Seguridad ante todo', d: 'Contrata un socorrista y un mecánico.', ok: () => G.staff.soc > 0 && G.staff.mec > 0, r: 3000, go: 'staff' },
-  { t: 'Consigue 2 estrellas', d: 'Necesitas 300 visitantes en total y un 45 de fama. Desbloquea más telesillas.', ok: () => G.stars >= 2, r: 6000, p: () => [G.visitors, 300] },
-  { t: 'Un verano de obras', d: 'Al cerrar el invierno, moderniza un remonte, amplía un edificio o ensancha una pista.', ok: () => G.lifts.some(l => l.over || l.ob && l.ob.k != 'nueva') || G.blds.some(b => b.lv > 1 || b.ob && b.ob.k == 'lv') || G.pistes.some(p => p.wide || p.gun == 2 || p.ob && p.ob.k != 'nueva'), r: 8000 },
-  { t: 'Un telesilla de verdad', d: 'Une el pueblo o una pista con una cima.', ok: () => lifts(['silla', 'cabina', 'vaiven', 'tren']) > 0, r: 8000, go: 'lift' },
-  { t: 'Pistas para todos', d: 'Ten abierta al menos una pista verde, una azul y una roja.', ok: () => [0, 1, 2].every(d => G.pistes.some(p => p.diff == d && openP(p))), r: 6000, go: 'piste' },
-  { t: 'Consigue 3 estrellas', d: '1.800 visitantes en total y 52 de fama.', ok: () => G.stars >= 3, r: 15000, p: () => [G.visitors, 1800] },
-  { t: 'Noches en la nieve', d: 'Construye un hotel. Es obra de verano.', ok: () => G.blds.some(b => b.t == 'hotel'), r: 10000, go: 'build' },
-  { t: 'Domina la negra', d: 'Abre una pista negra.', ok: () => G.pistes.some(p => p.diff == 3 && openP(p)), r: 8000, go: 'piste' },
-  { t: 'Un día de 250 visitantes', d: 'Amplía el dominio y el aparcamiento.', ok: () => (G.today | 0) >= 250, r: 15000, p: () => [G.today | 0, 250] },
-  { t: 'Cabinas sobre el valle', d: 'Inaugura una telecabina o un teleférico.', ok: () => lifts(['cabina', 'vaiven', 'tren']) > 0, r: 25000, go: 'lift' },
-  { t: 'Consigue 4 estrellas', d: '6.000 visitantes en total y 60 de fama.', ok: () => G.stars >= 4, r: 30000, p: () => [G.visitors, 6000] },
-  { t: 'Un pueblo con vida', d: 'Remodela la plaza del pueblo en verano.', ok: () => G.vil > 1, r: 15000 },
-  { t: 'Leyenda de la montaña', d: 'Alcanza 5 estrellas: 15.000 visitantes y 68 de fama.', ok: () => G.stars >= 5, r: 60000, p: () => [G.visitors, 15000] },
-  { t: 'Otra puerta de entrada', d: 'Construye un acceso por carretera en otro punto de la montaña, con un remonte al lado.', ok: () => G.blds.some(b => b.road && S.useful(b)), r: 12000, go: 'acc' }
-];
 
 /* ---------- Bucle ---------- */
 let slow = 0;
@@ -889,11 +877,11 @@ function goals(dt) {
     slow = 0; R.guests = R.guests.filter(g => g.st != 'out');
     const n = {}; for (const g of R.guests) if (g.st == 'ski') n[g.p.id] = (n[g.p.id] | 0) + 1;
     for (const p of G.pistes) R.pj[p.id].n = n[p.id] | 0;
-    const s = STARS[G.stars + 1]; if (s && G.visitors >= s.v && G.rep >= s.r) { G.stars++; S.on('star', G.stars); }
-    const m = S.MISSIONS[G.mis]; if (m && m.ok()) { pay(m.r, 'premios'); G.mis++; S.on('mission', m); }
+    T.tick();
   }
 }
 S.loan = n => { if (G.sand) return; if (n > 0 && G.loan + n > 60000) return; if (n < 0) { n = -Math.min(-n, G.loan, Math.max(0, G.money)); } G.loan += n; G.money += n; };
 S.advert = k => { const a = ADS[k]; if (G.ad || G.money < a.cost) return; pay(-a.cost, 'otros'); G.ad = { k, left: a.days }; };
+if (!root.RETOS) require('./retos.js'); T = S.RETOS = root.RETOS(S, { tx, openP, off, nom, loc: () => L.loc[L.id] });
 root.SIM = S; if (typeof module != 'undefined') module.exports = S;
 })(typeof window != 'undefined' ? window : globalThis);

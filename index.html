@@ -14,7 +14,7 @@
 <div id="pins"></div>
 <header id="top" hidden>
   <button id="burger" class="ib" data-p="menu" aria-label="Menú"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 8h18M5 14h18M5 20h18"/></svg></button>
-  <div id="who"><b id="rname"></b><span id="stars"></span></div>
+  <div id="who" data-p="people"><b id="rname"></b><span id="stars"></span><div id="pres" class="bar"><i></i></div></div>
   <dl id="nums">
     <div data-p="money"><dt data-i>Caja</dt><dd id="money"></dd></div>
     <div data-p="people"><dt data-i>Hoy</dt><dd id="ppl"></dd></div>
@@ -24,7 +24,7 @@
   <div id="time"><div><b id="clock"></b><span id="date"></span></div>
     <div id="speed" role="group" aria-label="Velocidad"><button data-v="0" aria-label="Pausa"><i class="pa"></i></button><button data-v="1" aria-label="Normal">1×</button><button data-v="2" aria-label="Doble">2×</button><button data-v="5" aria-label="Muy rápido">5×</button></div></div>
 </header>
-<button id="goal" hidden></button>
+<div id="goal" hidden></div>
 <div id="side" hidden><button id="tilt" class="ib" aria-label="Inclinar la vista"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 22L11 9l5 8 3-5 5 10zM19 6h5M21.500 3.500V8.500"/></svg></button><button id="casa" class="ib" aria-label="Ir al pueblo"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 14L14 5l10 9M7 12v11h14V12M12 23v-6h4v6"/></svg></button></div>
 <div id="event" hidden></div>
 <section id="sheet" hidden></section>
@@ -67,5 +67,5 @@
 </main>
 <div id="ask" hidden><div role="dialog" aria-modal="true" aria-labelledby="askt"><h2 id="askt"></h2><p id="askp"></p><div class="row"><button id="askn"></button><button id="asky" class="go"></button></div></div></div>
 <script src="lib/three.min.js"></script>
-<script src="lang.js"></script><script src="lang-en.js"></script><script src="lang-fr.js"></script><script src="lang-de.js"></script><script src="lang-it.js"></script><script src="lang-pt.js"></script><script src="maps.js"></script><script src="sim.js"></script><script src="arbol.js"></script><script src="remonte.js"></script><script src="estacion.js"></script><script src="gente.js"></script><script src="view.js"></script><script src="bajada.js"></script><script src="ui.js"></script>
+<script src="lang.js"></script><script src="lang-en.js"></script><script src="lang-fr.js"></script><script src="lang-de.js"></script><script src="lang-it.js"></script><script src="lang-pt.js"></script><script src="maps.js"></script><script src="retos.js"></script><script src="sim.js"></script><script src="arbol.js"></script><script src="remonte.js"></script><script src="estacion.js"></script><script src="gente.js"></script><script src="view.js"></script><script src="mapa.js"></script><script src="bajada.js"></script><script src="ui.js"></script>
 </body></html>

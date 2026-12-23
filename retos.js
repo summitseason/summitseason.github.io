@@ -1,0 +1,99 @@
+// Retos, prestigio y desbloqueos. Sin pantalla: se apoya en sim.js y se puede ejecutar en Node.
+(function (root) {
+root.RETOS = (S, h) => { // h: lo que sim.js no publica: { tx, low, openP, off, nom, mean }
+const { tx, openP, off } = h, L = S.LIFTS, B = S.BLDS, T = {}, clamp = S.clamp;
+let G, R;
+const red = (n, k) => Math.max(k, Math.round(n / k) * k), eu = n => n < 10000 ? red(n, 100) : red(n, 500);
+const cls = c => G.lifts.filter(l => !l.ob && c.includes(L[l.t].cls)).length, hist = n => G.hist.filter(r => r.s == G.season).slice(-n), val = (r, k) => k == 'net' || k == 'inc' ? r[k] - (r.pre || 0) : r[k] || 0, media = (k, n = 3) => { const a = hist(n); return a.length ? a.reduce((s, r) => s + val(r, k), 0) / a.length : 0; }; // los premios no cuentan como negocio
+const abiertas = () => G.pistes.filter(p => !p.ob && S.linked(p)), km = () => abiertas().reduce((a, p) => a + p.len, 0), techo = () => Math.max(0, ...G.lifts.filter(l => !l.ob).map(l => S.metres(S.height(l.bx, l.bz))));
+const aforo = () => G.lifts.reduce((a, l) => a + (l.ob ? 0 : S.rate(l.t, S.dist(l.ax, l.az, l.bx, l.bz))), 0), libre = t => S.libre(t), n0 = t => G.blds.filter(b => b.t == t && !b.ob).length, enc = t => G.blds.some(b => b.t == t && b.ob);
+
+/* ---------- Prestigio: una sola barra que nunca baja ---------- */
+// Cada paso deja elegir una de las dos siguientes novedades; la otra sigue disponible en el paso siguiente.
+T.COLA = ['alquiler', 'ancla', 'biplaza', 'canon', 'escuela', 'telesilla', 'socorro', 'acceso', 'cuatro', 'restaurante', 'terraza', 'rapido', 'hotel', 'cabina', 'burbuja', 'spa', 'telemix', 'teleferico', 'tricable'];
+T.INI = ['telecuerda', 'cinta', 'telesqui', 'cafe', 'aseos', 'parking'];
+T.PASOS = [12, 30, 52, 80, 114, 152, 196, 246, 302, 366, 438, 518, 606, 702, 806, 918, 1038, 1166, 1302];
+T.ESTRELLA = { 3: 2, 7: 3, 12: 4, 17: 5 }; // al completar ese paso se gana la estrella
+S.libre = t => !!(G.sand || G.lib.includes(t));
+T.oferta = () => G.sand ? [] : T.COLA.filter(t => !G.lib.includes(t)).slice(0, 2);
+T.falta = () => { const a = T.PASOS[G.paso - 1] || 0, b = T.PASOS[G.paso]; return b ? [Math.max(0, G.pres - a), b - a] : null; };
+S.elige = t => { if (!G.elige || !T.oferta().includes(t)) return; G.elige--; G.lib.push(t); S.on('libre', { t, c: S.consejo(t) }); };
+S.presti = n => { if (G.sand) return; G.pres += n; while (G.paso < T.PASOS.length && G.pres >= T.PASOS[G.paso]) { G.paso++; G.elige++; const s = Math.max(1, ...Object.keys(T.ESTRELLA).filter(k => k <= G.paso).map(k => T.ESTRELLA[k])); if (s > G.stars) { G.stars++; S.pay(T.BONO[G.stars], 'premios'); S.on('star', G.stars); } S.on('paso', T.oferta()); } };
+T.BONO = [0, 0, 8000, 18000, 35000, 70000];
+// Qué cambiaría en la estación con lo que se acaba de desbloquear: señala un sitio concreto
+S.consejo = t => {
+  if (!L[t]) return null; let m; for (const l of G.lifts) { const r = R.lift[l.id]; if (l.ob || l.prox || !r || !S.canUp(l, t) || L[t].cls != 'suelo' && r.L < L[t].max * .3) continue; const g = S.rate(t, r.L) / S.rate(l.t, r.L); if (g < 1.2) continue; const v = (l.cola || 0) * 2 + g; if (!m || v > m.v) m = { v, o: l, g: Math.round(g * 10) / 10, cola: Math.round(l.cola || 0) }; } return m || null;
+};
+
+/* ---------- Retos ---------- */
+// s: 0 de unos días, 1 de temporada, 2 proyecto. ini() devuelve el objetivo o nada si ahora no tiene sentido.
+// v(o) avance, n meta, r premio, p prestigio, va(o) proyecto ya encargado (paga un anticipo).
+const dia = (t, d, ini, v, x = {}) => ({ s: 0, t, d, ini, v, p: 7, ...x }), tem = (t, d, ini, v, x = {}) => ({ s: 1, t, d, ini, v, p: 28, ...x }), pro = (t, d, ini, v, x = {}) => ({ s: 2, t, d, ini, v, p: 24, ...x });
+const eur = n => (Math.round(n)).toLocaleString(h.loc(), { useGrouping: 'always' }) + ' €', nv = () => red(clamp(Math.abs(media('inc', 4)) * .45, 1200, 15000), 100), edi = (k, t, d, c = () => 1, a = b => 1) => pro(t, d, () => libre(k) && !G.blds.some(b => b.t == k && a(b)) && c() && { n: 1, r: eu(B[k].cost * .3) }, () => +G.blds.some(b => b.t == k && !b.ob && a(b)), { va: () => G.blds.some(b => b.t == k && b.ob && a(b)), go: 'build' });
+const K = T.K = {
+  // Primeros pasos: van en orden
+  t1: dia(() => tx('Pon tu primer remonte'), () => tx('Pulsa Construir, elige un remonte y toca dos puntos: uno junto a la taquilla y otro más arriba.'), 0, () => +(G.lifts.length > 0), { tut: 1, r: 2000, go: 'lift' }),
+  t2: dia(() => tx('Dibuja la primera pista'), () => tx('En Construir, Pistas, toca la salida del remonte y sigue tocando cuesta abajo hasta el pueblo.'), 0, () => +G.lifts.some(l => R.lift[l.id]?.out.length), { tut: 1, r: 2000, go: 'piste' }),
+  t3: dia(() => tx('Abre la temporada'), () => tx('Cuando lo tengas listo, pulsa «Abrir temporada». El primer invierno es corto, hasta febrero.'), 0, () => +!G.sum, { tut: 1, r: 1500 }),
+  t4: dia(() => tx('Que nadie pase hambre'), () => tx('Construye una cafetería y unos aseos cerca de la taquilla.'), 0, () => +G.blds.some(b => b.t == 'cafe') + +G.blds.some(b => b.t == 'aseos'), { tut: 1, n: 2, r: 2500, go: 'build' }),
+  t5: dia(() => tx('Baja tú'), () => tx('Toca una pista y pulsa «Esquiarla». Llega hasta abajo.'), 0, () => +(G.skied > 0), { tut: 1, r: 1500 }),
+  t6: dia(() => tx('Seguridad ante todo'), () => tx('Contrata un socorrista y un mecánico.'), 0, () => +(G.staff.soc > 0) + +(G.staff.mec > 0), { tut: 1, n: 2, r: 2000, go: 'staff' }),
+  // De unos días
+  gente: dia(o => tx`Un día de ${o.n} visitantes`, () => tx('Mejora el precio, la fama o la publicidad, y que haya sitio para aparcar.'), () => { const m = Math.max(media('v', 6), 20); return hist(2).length && m * 1.15 < S.capacity() && { n: red(m * 1.15 + 3, 5) }; }, () => G.today | 0),
+  feliz: dia(o => tx`Que se vayan contentos: ${o.n} de satisfacción`, () => tx('Se mide al cerrar el día. En Opiniones verás de qué se quejan.'), () => { const m = media('sat'); return m && m < 80 && { n: Math.round(clamp(m + 4, 45, 84)) }; }, o => o.x || 0, { fin: (o, r) => { o.x = Math.max(o.x || 0, r.v > 15 ? r.sat || 0 : 0); } }),
+  caja: dia(o => tx`Gana ${eur(o.n)} en un día`, () => tx('Cuenta el resultado del día, sin contar obras.'), () => { const m = media('net', 5); return m > 600 && { n: red(m * 1.25, 100) }; }, o => o.x || 0, { fin: (o, r) => { o.x = Math.max(o.x || 0, r.net - (r.pre || 0)); }, e: 1 }),
+  colas: dia(o => tx`Colas de menos de ${o.m} s de media`, () => tx('Reparte a la gente con otra pista u otro remonte, o sube el precio.'), () => { const m = media('cola', 2); return m > 9 && { n: 1, m: Math.max(6, Math.round(m * .8)) }; }, o => +(o.x < o.m), { fin: (o, r) => { if (r.v > 20) o.x = r.cola; } }),
+  piso: dia(() => tx('Pistas impecables tres días'), () => tx('Que ninguna baje del 45 % al cerrar. Los pisapistas trabajan de noche.'), () => abiertas().length > 1 && { n: 3 }, o => o.x || 0, { fin: o => { o.x = abiertas().every(p => p.q >= 45) ? (o.x || 0) + 1 : 0; } }),
+  estrena: dia(o => tx`Esquía tú ${o.w}`, () => tx('Toca la pista y pulsa «Esquiarla». Así verás la estación como tus clientes.'), () => { const p = abiertas().find(p => openP(p) && !G.best[p.id]); return p && { n: 1, id: p.id, w: p.name }; }, o => +!!G.best[o.id], { x: o => !G.pistes.some(p => p.id == o.id) }),
+  barra: dia(o => tx`${eur(o.n)} en restauración y servicios en un día`, () => tx('Amplía lo que esté lleno o pon algo donde se junta la gente.'), () => { const m = media('ser', 5); return m > 200 && { n: red(m * 1.2, 50) }; }, () => G.fin.servicios, { e: 1 }),
+  verde: dia(() => tx('Vuelve a ganar dinero tres días'), () => tx('Baja gastos de personal, ajusta el precio o cierra lo que no se use.'), () => media('net', 2) < 0 && { n: 3 }, o => o.x || 0, { fin: (o, r) => { if (r.net > 0) o.x = (o.x || 0) + 1; }, w: 9 }),
+  // De temporada: lo que no se cumple se paga en proporción
+  aforo: tem(o => tx`${o.n.toLocaleString(h.loc(), { useGrouping: 'always' })} visitantes esta temporada`, () => tx('Cuenta desde diciembre.'), () => { const q = G.ant || {}, d = S.largo() - G.day, v = G.day ? media('v', 4) : S.demand(); return v > 20 && { n: red(Math.max(q.v ? q.v * 1.05 : 0, (G.vt | 0) + v * d), 50) }; }, () => (G.vt | 0) + (G.sum ? 0 : G.today | 0)),
+  fama: tem(o => tx`Llega a ${o.n} de fama`, () => tx('La fama sigue a la satisfacción de cada día.'), () => G.rep < 82 && { n: Math.round(Math.min(G.rep + 6, 86)), a: Math.round(G.rep) }, () => Math.floor(G.rep)),
+  negocio: tem(o => tx`Gana ${eur(o.n)} en la temporada`, () => tx('Suma el resultado de cada día, sin contar obras.'), () => { const d = S.largo() - G.day, m = media('net', 5); return m > 800 && { n: red((G.nt | 0) + m * d, 1000) }; }, () => Math.max(0, G.nt | 0), { e: 1 }),
+  todo: tem(o => tx`Todas las pistas abiertas ${o.n} días`, () => tx('Los cañones y la altura son tu seguro contra la falta de nieve.'), () => { const d = S.largo() - G.day; return abiertas().length > 1 && d > 6 && { n: Math.round(d * .6) }; }, o => o.x || 0, { fin: o => { if (abiertas().every(p => openP(p))) o.x = (o.x || 0) + 1; } }),
+  // Proyectos: rediseñar y crecer. Se encargan cuando quieras y las obras grandes se hacen en verano
+  cambia: pro(o => tx`Acaba con la cola de ${o.w}`, () => tx('Cámbialo por uno mejor, pon otro al lado o rehaz esa zona. Vale cualquier solución que suba a más gente.'), () => { const l = G.lifts.filter(l => !l.ob && !l.prox && (l.cola || 0) > 7).sort((a, b) => b.cola - a.cola)[0]; if (!l) return; const len = R.lift[l.id].L, u = Object.keys(L).filter(t => libre(t) && S.canUp(l, t) && S.rate(t, len) > S.rate(l.t, len) * 1.2).sort((a, b) => L[a].base - L[b].base)[0]; return { n: 1, id: l.id, w: h.nom(l), q: aforo() + S.rate(l.t, len) * .4, r: eu(clamp(u ? S.upCost(l, u) * .35 : 6000, 3000, 45000)) }; }, o => +(aforo() >= o.q), { va: o => G.lifts.some(l => l.prox?.k == 'mod' || l.ob && l.ob.k != 'over'), w: 4, go: 'lift' }),
+  silla: pro(() => tx('Un telesilla de verdad'), () => tx('Une el pueblo o una pista con una cima.'), () => !cls(['silla', 'cabina', 'vaiven', 'tren']) && ['biplaza', 'telesilla', 'cuatro'].some(libre) && { n: 1, r: 14000 }, () => +!!cls(['silla', 'cabina', 'vaiven', 'tren']), { va: () => G.lifts.some(l => l.ob?.k == 'nueva' && L[l.t].cls == 'silla' || L[l.prox?.to || l.ob?.to]?.cls == 'silla'), w: 3, go: 'lift' }),
+  cabinas: pro(() => tx('Cabinas sobre el valle'), () => tx('Inaugura una telecabina o un teleférico.'), () => !cls(['cabina', 'vaiven']) && ['cabina', 'teleferico', 'tricable'].some(libre) && { n: 1, r: 35000 }, () => +!!cls(['cabina', 'vaiven']), { va: () => G.lifts.some(l => ['cabina', 'vaiven'].includes(L[l.ob?.to || l.prox?.to || (l.ob ? l.t : '')]?.cls)), w: 2, go: 'lift' }),
+  color: pro(o => [tx('Una pista verde para empezar'), tx('Una pista azul para disfrutar'), tx('Una pista roja con carácter'), tx('Domina la negra')][o.c], () => tx('El color sale solo de la pendiente. Cada nivel de esquiador busca el suyo.'), () => { const c = [0, 1, 2, 3].find(d => !G.pistes.some(p => p.diff == d)); return c != null && (c < 3 || G.stars > 2) && { n: 1, c, r: [4000, 4000, 6000, 10000][c] }; }, o => +G.pistes.some(p => p.diff == o.c && !p.ob), { va: o => G.pistes.some(p => p.diff == o.c && p.ob), w: 3, go: 'piste' }),
+  metros: pro(o => tx`${(o.n / 1000).toLocaleString(h.loc(), { useGrouping: 'always' })} km de pistas`, () => tx('Alarga las que tienes, abre variantes o conquista otra ladera.'), () => { const m = S.mt(km()); return m > 500 && { n: red(m * 1.35 + 400, 500), a: Math.round(m * .5), r: eu(clamp(m * 1.6, 4000, 25000)) }; }, () => S.mt(km()), { w: 2, km: 1, va: () => G.pistes.some(p => p.ob), go: 'piste' }),
+  arriba: pro(o => tx`Llega a los ${o.n.toLocaleString(h.loc(), { useGrouping: 'always' })} m`, () => tx('Más arriba hay mejor nieve y aguanta más. Enlaza un remonte con otro.'), () => { const m = techo(), M = S.metres(S.hi); return m && M - m > 150 && { n: Math.floor((m + Math.min(200, (M - m) * .5)) / 10) * 10, a: Math.round(m - 150), r: 16000 }; }, () => techo(), { va: o => G.lifts.some(l => l.ob?.k == 'nueva' && S.metres(S.height(l.bx, l.bz)) >= o.n), w: 2, go: 'lift' }),
+  sitio: pro(() => tx('Sitio para todos'), () => tx('Hay gente que se da la vuelta porque no encuentra aparcamiento. Amplíalo o abre otro acceso.'), () => (G.turn || 0) > 10 && { n: S.capacity() + Math.min(180, red(G.turn, 20)), a: S.capacity() - 40, r: 5000 }, () => S.capacity(), { va: () => enc('parking') || enc('acceso') || enc('hotel'), w: 4, go: 'build' }),
+  ancha: pro(o => tx`Da aire a ${o.w}`, () => tx('Es la pista con más bajadas. Ensánchala o abre una alternativa desde el mismo remonte.'), () => { const p = abiertas().filter(p => !p.wide && !p.prox && (p.last | 0) / p.len > 1.1).sort((a, b) => b.last / b.len - a.last / a.len)[0]; return p && { n: 1, id: p.id, w: p.name, q: G.pistes.length, r: eu(clamp(p.len * 12, 3000, 15000)) }; }, o => +(!!G.pistes.find(p => p.id == o.id && p.wide && !p.ob) || G.pistes.filter(p => !p.ob).length > o.q), { va: () => G.pistes.some(p => p.ob || p.prox), x: o => !G.pistes.some(p => p.id == o.id), w: 2, go: 'piste' }),
+  escuela: edi('escuela', () => tx('Una escuela para los que empiezan'), () => tx(B.escuela.d), () => G.stars > 1),
+  vistas: edi('restaurante', () => tx('Comer con vistas'), () => tx('Abre un restaurante en lo alto, junto a la salida de un remonte.'), () => 1, b => S.alti(b.x, b.z) > 44),
+  hotel: edi('hotel', () => tx('Noches en la nieve'), () => tx('Construye un hotel. Es obra de verano.')),
+  puerta: edi('acceso', () => tx('Otra puerta de entrada'), () => tx('Construye un acceso por carretera en otro punto de la montaña, con un remonte al lado.'), () => G.lifts.length > 3),
+  plaza: pro(() => tx('Un pueblo con vida'), () => tx('Remodela la plaza del pueblo en verano.'), () => G.vil < 3 && G.stars > 2 && { n: 1, q: G.vil, r: G.vil > 1 ? 30000 : 13000 }, o => +(G.vil > o.q), { va: () => G.obg.some(w => w.k == 'vil') })
+};
+const TUT = ['t1', 't2', 't3', 't4', 't5', 't6'];
+const nuevo = s => { // elige un reto que tenga sentido ahora y que no se haya visto hace poco
+  if (s == 0) { const t = TUT.find(k => !G.ret.hechos.includes(k)); if (t && !G.ready) return { k: t, n: K[t].n || 1, r: K[t].r }; }
+  if (G.sum && s < 2 || s && !G.lifts.length || s == 1 && !G.season) return null;
+  let m; for (const k in K) { const d = K[k]; if (d.s != s || d.tut || G.ret.vis.includes(k)) continue; const o = d.ini(); if (!o || d.v({ k, ...o }) >= o.n) continue; const w = (d.w || 1) * (.6 + Math.random()); if (!m || w > m.w) m = { w, o: { k, ...o } }; }
+  if (!m) { if (G.ret.vis.some(k => K[k].s == s)) G.ret.vis = G.ret.vis.filter(k => K[k].s != s); return null; }
+  m.o.r = m.o.r || (s ? eu(nv() * 3.2) : nv()); G.ret.vis.push(m.o.k); const mio = G.ret.vis.filter(k => K[k].s == s), tope = [4, 2, 4][s]; if (mio.length > tope) G.ret.vis.splice(G.ret.vis.indexOf(mio[0]), 1); return m.o;
+};
+const paga = (n, o, ev, p) => { S.pay(n, 'premios'); if (p) S.presti(p); S.on(ev, { t: T.titulo(o), r: n, p, k: o.k }); };
+T.titulo = o => K[o.k].t(o); T.texto = o => K[o.k].d(o); T.go = o => K[o.k].go; T.dinero = o => !!K[o.k].e; T.avance = o => { const v = K[o.k].v(o), a = o.a || 0; return { v: Math.min(v, o.n), n: o.n, f: clamp((v - a) / (o.n - a || 1), 0, 1), enc: !!o.ant }; };
+S.cambiaReto = s => { const o = G.ret.s[s]; if (!o || K[o.k].tut || o.ant || G.ret.cam == G.season * 100 + (G.sum ? 99 : G.day)) return; G.ret.s[s] = null; const n = nuevo(s); G.ret.s[s] = n || o; if (n) G.ret.cam = G.season * 100 + (G.sum ? 99 : G.day); S.on('reto'); };
+T.tick = () => { // dos veces por segundo de juego
+  if (G.sand) return; for (let s = 0; s < 3; s++) { let o = G.ret.s[s]; const d = o && K[o.k]; if (d) {
+    if (d.x?.(o)) o = G.ret.s[s] = null;
+    else if (d.v(o) >= o.n) { G.ret.s[s] = null; G.ret.hechos.push(o.k); if (G.ret.hechos.length > 60) G.ret.hechos.splice(6, 1); G.ret.n++; paga(o.r - (o.ant || 0), o, 'mission', d.p); G.ret.pausa[s] = d.tut || !s ? 0 : 6; o = null; }
+    else if (!o.ant && d.va?.(o)) { o.ant = eu(o.r * .4); paga(o.ant, o, 'anticipo'); } }
+    if (!o && !G.ret.s[s] && (G.ret.pausa[s] = (G.ret.pausa[s] || 0) - 1) <= 0) { G.ret.s[s] = nuevo(s); G.ret.pausa[s] = 8; if (G.ret.s[s]) S.on('reto', G.ret.s[s]); } }
+};
+T.cierre = r => { // al acabar el día
+  if (G.sand) return; for (const o of G.ret.s) if (o) K[o.k].fin?.(o, r);
+  const c = G.ret.s[0]; if (c && !K[c.k].tut && (c.dias = (c.dias | 0) + 1) > 2) { // sin prisa y sin castigo: si se resiste, la meta se acerca y al sexto día llega otro reto
+    if (c.dias > 5) { G.ret.s[0] = null; G.ret.pausa[0] = 0; } else if (c.n > 20) { c.n = red(c.n * .95, c.n > 500 ? 50 : c.n > 90 ? 5 : 1); c.baja = 1; } else if (c.m) c.m = Math.ceil(c.m * 1.1); } G.vt = (G.vt | 0) + r.v; G.nt = (G.nt || 0) + r.net - (r.pre || 0); if (r.v) S.presti(r.v * clamp((r.sat - 30) / 30, .15, 1.4) * .06);
+  if (G.money < 0 && !G.aval) { G.aval = 1; S.pay(12000, 'premios'); G.ret.s[0] = { k: 'verde', n: 3, r: 4000 }; S.on('aval', 12000); }
+};
+T.temporada = () => { G.ant = { v: G.vt | 0, net: G.nt | 0 }; const o = G.ret.s[1]; if (o) { const f = T.avance(o).f; if (f > .5) paga(eu(o.r * f * .7), o, 'parcial', Math.round(K[o.k].p * f * .5)); } G.ret.s[1] = null; if (G.ret.s[0] && !K[G.ret.s[0].k].tut) G.ret.s[0] = null; G.vt = 0; G.nt = 0; };
+T.start = g => { G = g; R = S.R; if (!g.lib) { const viejo = g.lifts.length || g.visitors || g.ready; // partidas anteriores: conserva todo lo que ya tenía desbloqueado
+    g.lib = viejo ? [...new Set([...T.INI, ...Object.keys(L).filter(t => L[t].star <= g.stars), ...Object.keys(B).filter(t => B[t].star <= g.stars)])] : [...T.INI]; g.paso = viejo ? T.COLA.filter(t => g.lib.includes(t)).length : 0; g.pres = T.PASOS[g.paso - 1] || 0; g.elige = 0; }
+  if (!g.ret) g.ret = { s: [null, null, null], vis: [], hechos: g.visitors ? [...TUT] : [], n: 0, pausa: [0, 0, 0] }; g.alm = g.alm || []; };
+return T; };
+})(typeof window != 'undefined' ? window : globalThis);
