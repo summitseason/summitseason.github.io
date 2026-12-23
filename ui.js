@@ -5,19 +5,25 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const eur = n => Math.round(n).toLocaleString(L10.loc[L10.id], { useGrouping: 'always' }) + ' €', num = n => Math.round(n).toLocaleString(L10.loc[L10.id], { useGrouping: 'always' }), sgn = n => `<b class="${n < 0 ? 'neg' : 'pos'}">${n > 0 ? '+' : ''}${eur(n)}</b>`;
 const plural = (n, a, b) => `${num(n)} ${tx(n == 1 ? a : b)}`;
 const dec = n => n.toFixed(1).replace('.', L10.id == 'en' ? '.' : ',');
-const cv = $('c'); let G, playing = false, speed = 1, tool = null, sel = null, panel = null, raw = null, A = null, spot = null, rot = 0, undo = null, mute = false, follow = null;
+const cv = $('c'); let G, playing = false, speed = 1, tool = null, sel = null, panel = null, raw = null, rot = 0, undo = null, mute = (() => { try { return localStorage.getItem('estacion-sonido') == '0'; } catch { return false; } })(), follow = null;
 const STAR = on => `<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="${on ? '#e9c46a' : '#4b535c'}" d="M10 1l2.7 5.8 6.3.7-4.700 4.300 1.300 6.200L10 14.900 4.400 18l1.300-6.200L1 7.500l6.300-.7z"/></svg>`;
 const I = { piste: 'M7 3c10 4-6 8 3 12s6 5 4 9M12 3c9 5-5 7 3 11s6 6 4 10', lift: 'M2 9L26 3M14 6v6M8 12h12M9 12v8h10v-8M8 23h12', build: 'M4 14L14 5l10 9M7 12v11h14V12M12 23v-6h4v6', staff: 'M14 13a4.500 4.500 0 100-9 4.500 4.500 0 000 9zM5 24c0-6 4-8 9-8s9 2 9 8', money: 'M4 24V4M4 24h21M9 19v-5M15 19V9M21 19V6', people: 'M4 5h20v14H14l-6 5v-5H4zM9 10h10M9 14h6', menu: 'M4 7h20M4 14h20M4 21h20', snow: 'M14 3v22M4.500 8.500l19 11M23.500 8.500l-19 11M11 5l3 3 3-3M11 23l3-3 3 3' };
-const DOCK = [['piste', 'Pista'], ['lift', 'Remontes'], ['build', 'Edificios'], ['snow', 'Nieve'], ['staff', 'Personal'], ['money', 'Cuentas'], ['people', 'Gente'], ['menu', 'Menú']];
-const drawDock = () => { $('dock').innerHTML = DOCK.map(([k, n], i) => `<button data-p="${k}" title="${tx(n)} (${i + 1})"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="${I[k]}"/></svg>${tx(n)}</button>`).join(''); };
+const OBRA = [['lift', 'Remontes'], ['piste', 'Pistas'], ['build', 'Edificios'], ['acc', 'Accesos']], enObra = k => OBRA.some(q => q[0] == k), TECLA = ['piste', 'lift', 'build', 'snow', 'staff', 'money', 'people', 'menu'];
+const DOCK = [['snow', 'Nieve'], ['staff', 'Personal'], ['lift', 'Construir', 1], ['money', 'Cuentas'], ['people', 'Gente']]; I.obra = 'M14 5v18M5 14h18';
+const ico = k => `<svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="${I[k]}"/></svg>`;
+const drawDock = () => { $('dock').innerHTML = DOCK.map(([k, n, g]) => `<button data-p="${k}" ${g ? 'class="big"' : ''}>${ico(g ? 'obra' : k)}${tx(n)}</button>`).join(''); };
 
 /* ---------- Sonido ---------- */
 let ac; const beep = (f, d = .1, t = 0, v = .05, type = 'sine') => { if (mute || !ac) return; const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime + t; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + d); o.connect(g).connect(ac.destination); o.start(n); o.stop(n + d); };
 const sfx = k => ({ ok: () => [392, 523, 659].forEach((f, i) => beep(f, .22, i * .08, .05, 'triangle')), star: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .5, i * .13, .06, 'triangle')), bad: () => { beep(196, .3, 0, .06, 'square'); beep(147, .4, .16, .05, 'square'); }, tap: () => beep(700, .04, 0, .025), coin: () => { beep(988, .08, 0, .03); beep(1319, .2, .07, .03); } })[k]?.();
+let wind; function ambient() { // viento de fondo: más presente cuanto más arriba y más cerca del suelo
+  if (!ac) return; if (!wind) { const b = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate), d = b.getChannelData(0); let q = 0; for (let i = 0; i < d.length; i++) { q = q * .97 + (Math.random() * 2 - 1) * .03; d[i] = q * 6; } for (let i = 0; i < 4000; i++) d[d.length - 4000 + i] = d[d.length - 4000 + i] * (1 - i / 4000) + d[i] * (i / 4000); const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = .5; g.gain.value = 0; s.connect(f).connect(g).connect(ac.destination); s.start(); wind = [f, g]; }
+  const t = performance.now() / 1000, h = clamp((S.height(C.x, C.z) - S.lo) / (S.hi - S.lo), 0, 1), k = .5 + .3 * Math.sin(t * .23) + .2 * Math.sin(t * .61); wind[0].frequency.setTargetAtTime(260 + 260 * k + h * 200, ac.currentTime, .5); wind[1].gain.setTargetAtTime(mute || V.ride || document.hidden ? 0 : (.006 + .02 * h * k + (S.falling() ? .015 : 0)) * clamp(1.25 - C.d / 420, .3, 1), ac.currentTime, .4);
+}
 addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || webkitAudioContext)(); ac.resume(); } catch { } }, true);
 
 /* ---------- Avisos ---------- */
-function toast(html, cls = '', ms = 5200, btn) { const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = H(`<span>${html}</span>`); if (btn) { const b = document.createElement('button'); b.textContent = tx(btn[0]); b.onclick = () => { btn[1](); d.remove(); }; d.append(b); } $('toasts').append(d); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), ms); }
+function toast(html, cls = '', ms = 5200, btn) { const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = H(`<span>${html}</span>`); if (btn) { const b = document.createElement('button'); b.textContent = tx(btn[0]); b.onclick = () => { btn[1](); d.remove(); }; d.append(b); } $('toasts').append(d); while ($('toasts').children.length > (innerWidth < 560 ? 2 : 3)) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), ms); }
 S.on = (k, d) => {
   if (!playing) return;
   if (k == 'msg') { toast(esc(d.t), d.kind == 'bad' ? 'bad' : '', 6500, d.at && ['Ver', () => V.fly(d.at[0], d.at[1], 26)]); if (d.kind == 'bad') sfx('bad'); }
@@ -38,24 +44,27 @@ function event() { const e = G.ev && S.EVENTS[G.ev.k]; $('event').hidden = !e ||
 $('event').onclick = e => { const b = e.target.closest('[data-ev]'); if (b) { S.answer(!!b.dataset.ev); event(); sfx('tap'); } };
 function goal() {
   const m = S.MISSIONS[G.mis], el = $('goal'); el.hidden = !m || !!V.ride; if (!m) return; const p = m.p?.();
-  const h = `<h2>${tx(m.t)}</h2><p>${tx(m.d)}</p>${p ? `<div class="bar"><i style="width:${Math.min(100, p[0] / p[1] * 100)}%"></i></div><p>${tx`${num(Math.min(p[0], p[1]))} de ${num(p[1])}`}</p>` : ''}<small>${tx`Premio: ${eur(m.r)}`}</small>`; if (el._h != h) { el.innerHTML = h; el._h = h; }
+  const h = `<h2>${tx(m.t)}</h2><p>${tx(m.d)}</p>${p ? `<div class="bar"><i style="width:${Math.min(100, p[0] / p[1] * 100)}%"></i></div><p>${tx`${num(Math.min(p[0], p[1]))} de ${num(p[1])}`}</p>` : ''}<small>${G.sand ? '' : tx`Premio: ${eur(m.r)}`}</small>`; if (el._h != h) { el.innerHTML = h; el._h = h; }
 }
+
+$('goal').onclick = () => { $('goal').classList.toggle('abre'); hud(); };
 
 /* ---------- Idioma ---------- */
 const fixed = []; // textos fijos de index.html, con su original en español
 for (const e of document.querySelectorAll('[data-i]')) fixed.push([e, null, e.textContent]); for (const a of ['aria-label']) for (const e of document.querySelectorAll('[' + a + ']')) fixed.push([e, a, e.getAttribute(a)]);
 function speak(id) { // cambia todo lo que se ve al idioma elegido
   L10.set(id); document.documentElement.lang = id; for (const [e, a, t] of fixed) a ? e.setAttribute(a, tx(t)) : e.textContent = tx(t); for (const q of $('langs').children) q.setAttribute('aria-pressed', q.dataset.l == id);
-  drawDock(); drawMaps(); $('mapd').textContent = tx(S.MAPS[pickd].d); $('warn').hidden = true; $('goal')._h = $('season')._t = $('stars')._n = null; if (G && playing) { hud(); goal(); event(); if (panel) show(panel, true); } else cont();
+  drawDock(); drawMaps(); drawModes(); $('mapd').textContent = tx(S.MAPS[pickd].d); $('warn').hidden = true; $('son').setAttribute('aria-label', tx(mute ? 'Activar sonido' : 'Silenciar')); if (tool) { $('plan')._h = null; panelObra(); } $('goal')._h = $('season')._t = $('stars')._n = null; if (G && playing) { hud(); goal(); event(); if (panel) show(panel, true); } else cont();
 }
 
 /* ---------- Paneles ---------- */
 const head = t => `<h2>${tx(t)}</h2><button class="x" data-a="close" aria-label="Cerrar">×</button>`, kv = (a, b) => `<div class="kv"><span>${tx(a)}</span>${/^<b/.test(b) ? b : `<b>${tx(b)}</b>`}</div>`, bar = (v, g) => `<div class="bar ${g ? 'g' : ''}"><i style="width:${clamp(v, 0, 100)}%"></i></div>`;
+const tabs = k => head('Construir') + `<div class="tabs">${OBRA.map(([q, n]) => `<button data-a="open" data-k="${q}" class="${q == k ? 'on' : ''}">${tx(n)}</button>`).join('')}</div>`;
 const coste = v => G.sand ? tx('Gratis') : eur(v);
 const wk = n => plural(n, 'semana', 'semanas');
-const shop = (list, k) => { let g; return Object.entries(list).map(([id, o]) => {
+const shop = (list, k) => { let g; return Object.entries(list).filter(([id]) => (id == 'acceso') == (k == 'acc')).map(([id, o]) => {
   const star = o.star > G.stars, win = !S.abierto(o.inv), late = !S.cabe(o.w), lock = star || win || late, on = tool?.t == id, h = o.g && o.g != g ? `<h3>${g = o.g}</h3>` : '';
-  return `${h}<button class="card ${on ? 'on' : ''}" data-a="tool" data-k="${k}" data-t="${id}" ${lock ? 'disabled' : ''}><b>${o.n}</b><em>${G.sand ? tx('Gratis') : o.cost ? eur(o.cost) : tx`desde ${eur(o.base + o.per * 28)}`}</em><span>${tx(o.d)} ${star ? tx`Se desbloquea con ${o.star} estrellas.` : late ? tx`No da tiempo: son ${wk(o.w)} de obra.` : [...(G.sand ? [] : [tx`${eur(o.up)} al día`]), ...(o.max ? [tx`hasta ${num(S.mt(o.max))} m`, tx`${num(S.rate(id, Math.min(o.max, 180)) * 125)} viajes al día`] : []), ...(o.w && !G.sand ? [tx`${wk(o.w)} de obra`] : [])].join(', ').replace(/^(.)/, m => m.toUpperCase()).replace(/$/, G.sand && !o.max ? '' : '.')}</span></button>`; }).join(''); };
+  return `${h}<button class="card pic ${on ? 'on' : ''}" data-a="tool" data-k="${k == 'acc' ? 'build' : k}" data-t="${id}" ${lock ? 'disabled' : ''}><i style="background-image:url(${V.thumb(id)})"></i><div><b>${o.n}</b><em>${G.sand ? tx('Gratis') : o.per ? tx`desde ${eur((o.cost || o.base) + o.per * 28)}` : eur(o.cost)}</em></div><span>${tx(o.d)} ${star ? tx`Se desbloquea con ${o.star} estrellas.` : late ? tx`No da tiempo: son ${wk(o.w)} de obra.` : [...(G.sand ? [] : [tx`${eur(o.up)} al día`]), ...(o.max ? [tx`hasta ${num(S.mt(o.max))} m`, tx`${num(S.rate(id, Math.min(o.max, 180)) * 125)} viajes al día`] : []), ...(o.w && !G.sand ? [tx`${wk(o.w)} de obra`] : [])].join(', ').replace(/^(.)/, m => m.toUpperCase()).replace(/$/, G.sand && !o.max ? '' : '.')}</span></button>`; }).join(''); };
 const winter = () => S.abierto() ? '' : '<p class="note">En invierno solo se pueden poner los elementos pequeños. Las obras grandes se hacen de abril a noviembre.</p>';
 const lvl = d => `<b class="${d < 10 ? 'neg' : ''}">${Math.round(d)} cm</b>`;
 const zones = p => { const q = S.secs(p), n = q.length, t = n < 3 ? ['Arriba', 'Abajo'] : ['Arriba', 'En medio', 'Abajo'], w = t.map((_, i) => q.slice(Math.floor(i * n / t.length), Math.floor((i + 1) * n / t.length)).sort((a, b) => a.d - b.d)[0]); return '<table class="snow"><tr><th>Tramo</th><th>Nieve</th><th>Calidad</th></tr>' + w.map((x, i) => `<tr><td>${t[i]}<small>${num(x.m)} m</small></td><td>${lvl(x.d)}</td><td>${x.d < 3 ? 'Sin nieve' : x.k}</td></tr>`).join('') + '</table>'; };
@@ -65,7 +74,9 @@ const ups = o => o.ob ? '' : Object.keys(LIFTS).filter(t => S.canUp(o, t)).map(t
 const FIN = { forfaits: 'Forfaits', servicios: 'Restauración y servicios', hotel: 'Hotel', premios: 'Premios', remontes: 'Remontes', pistas: 'Cuidado de pistas', personal: 'Sueldos', edificios: 'Edificios', nieve: 'Agua y luz de los cañones', verano: 'Remontes en verano', otros: 'Intereses y otros', obras: 'Obras' };
 const grandes = () => (S.works().length ? '<h3>El pueblo y el agua</h3>' + S.works().map((w, i) => `<button class="card" data-a="big" data-i="${i}" ${G.money < w.c || !S.cabe(w.w) ? 'disabled' : ''}><b>${w.t}</b><em>${coste(w.c)}</em><span>${w.d}${G.sand ? '' : ` ${wk(w.w)}.`}</span></button>`).join('') : '');
 const P = {
-  lift: () => head('Remontes') + winter() + shop(LIFTS, 'lift'), build: () => head('Edificios') + winter() + shop(BLDS, 'build') + (G.sand ? grandes() : ''),
+  lift: () => tabs('lift') + winter() + shop(LIFTS, 'lift'), build: () => tabs('build') + winter() + shop(BLDS, 'build') + (G.sand ? grandes() : ''),
+  acc: () => { const l = G.blds.filter(b => b.road); return tabs('acc') + winter() + '<p>Con otra entrada, la gente llega repartida y no tiene que cruzar toda la estación. La carretera busca sola el camino menos empinado.</p>' + shop(BLDS, 'acc') + (l.length ? '<h3>Tus accesos</h3>' + l.map((b, i) => `<button class="line" data-a="go" data-k="blds" data-id="${b.id}"><span>${tx`Acceso ${i + 1}`}, ${num(S.metres(S.height(b.x, b.z)))} m</span><small>${b.ob ? tx('En obras') : S.useful(b) ? tx('Abierto') : tx('Sin remontes cerca: no viene nadie')}</small></button>`).join('') : ''); },
+  piste: () => { const off = !S.abierto(); return tabs('piste') + winter() + `<p>Marca por dónde baja, tocando la montaña. El color sale solo de la pendiente.</p><div class="row tight"><button class="go" data-a="tool" data-k="piste" ${off ? 'disabled' : ''}>Trazar una pista</button></div>` + (G.pistes.length ? '<h3>Tus pistas</h3>' + G.pistes.map(p => `<button class="line" data-a="go" data-k="pistes" data-id="${p.id}"><span><span class="dot" style="background:${DIFF[p.diff].color}"></span>${esc(p.name)}</span><small>${num(S.mt(p.len))} m, ${tx`${num(S.mt(p.drop))} m de desnivel`}</small></button>`).join('') : ''); },
   works: () => {
     const p = S.pending(), row = (k, o, t) => `<button class="line" data-a="go" data-k="${k}" data-id="${o.id}"><span>${esc(S.nom(o))}</span><small>${t}</small></button>`, l = G.lifts.filter(o => !o.ob), q = G.pistes.filter(o => !o.ob && S.jobs(o).length), b = G.blds.filter(o => !o.ob && BLDS[o.t] && S.jobs(o).length);
     return head('Obras de verano') + `<p>${tx`Remontes, pistas y edificios grandes solo se tocan de abril a noviembre. Quedan ${wk(S.left())} hasta la temporada.`}</p>` + bar(G.sum.w / S.SUMMER * 100)
@@ -100,13 +111,15 @@ const P = {
       + (here.length ? '<h3>Quién ha venido</h3>' + S.SKILL.map((n, i) => kv(n, num(sk[i]))).join('') : '') + '<h3>Quejas</h3>' + (li('-') || '<p>Nadie se queja.</p>') + '<h3>Lo que gusta</h3>' + (li('+') || '<p>Aún no hay opiniones.</p>');
   },
   menu: () => head('Menú') + `<label for="lg">Idioma</label><select id="lg">${L10.ids.map(i => `<option value="${i}" ${i == L10.id ? 'selected' : ''}>${L10.names[i]}</option>`).join('')}</select><div style="height:8px"></div><label for="rn">Nombre de la estación</label><input id="rn" maxlength="24" value="${esc(G.name)}"><div class="row"><button data-a="save">Guardar ahora</button><button data-a="mute">${mute ? 'Activar sonido' : 'Silenciar'}</button><button data-a="quit">Ir a la portada</button></div>${G.sum ? '' : `<h3>Temporada</h3><p>${tx`El invierno dura ${S.SEASON} días de juego, del 1 de diciembre a finales de marzo. Va por el ${G.day + 1}. Si lo cierras ya, pasas a las obras de verano.`}</p><div class="row tight"><button data-a="endw">Cerrar la temporada</button></div>`}
-    <h3>Cámara</h3><p>Arrastra para moverte, botón derecho para girar y rueda para acercarte. También WASD, Q y E. En el móvil, dos dedos.</p><h3>Atajos</h3><p>Teclas 1 a 8 para los paneles, espacio para la pausa, R gira un edificio y Escape cancela.</p>
+    <h3>Cámara</h3><p>Arrastra para moverte, botón derecho para girar y rueda para acercarte. También WASD, Q y E. En el móvil, dos dedos.</p><h3>Atajos</h3><p>Teclas 1 a 8 para los paneles, espacio para la pausa, R gira un edificio, Intro construye y Escape cancela.</p>
     <h3>Las pistas</h3><p>El color sale solo de la pendiente que dibujes. Para suavizarla, haz curvas. Una pista sirve si empieza junto a la salida de un remonte y acaba cerca de otro o del pueblo.</p><h3>La nieve</h3><p>Cada altura tiene su nieve. Arriba suele quedar polvo; abajo puede llover y dejar la nieve húmeda o helada. Si un tramo baja de 10 cm, la pista cierra. Los cañones la reponen cuando hiela y los pisapistas la dejan lisa.</p><h3>El verano</h3><p>Al acabar marzo se cierra la estación. Es el momento de construir remontes y pistas, cambiar un remonte por otro mejor y ampliar edificios. En invierno esas obras no se pueden hacer.</p><h3>El mapa</h3><p>El relieve, las fotos, los bosques y los trazados de los remontes son reales; también las pistas de «Estación construida». Los edificios, los precios y el estado de la nieve son inventados. No es un producto oficial de ninguna estación.</p><p>Relieve: Terrain Tiles, con datos EU-DEM producidos con información de Copernicus financiada por la Unión Europea, y SRTM (USGS). Foto del terreno: contiene datos modificados de Copernicus Sentinel (2023 a 2026). Bosque: © ESA WorldCover 2021, con datos Copernicus Sentinel. Remontes y pistas: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL).</p>`,
   sel: () => {
     const { kind, o } = sel, R = S.R;
     if (kind == 'pistes') return head(`<span class="dot" style="background:${DIFF[o.diff].color}"></span>${esc(o.name)}`) + `<input id="on" maxlength="24" value="${esc(o.name)}" aria-label="Nombre de la pista"><div style="height:8px"></div>`
+      + `<div class="row">${G.sum || o.sn < 3 ? '' : '<button class="go" data-a="ride">Esquiarla</button>'}${o.gun ? '' : `<button data-a="gun" data-id="${o.id}" ${G.money < S.gunCost(o) ? 'disabled' : ''}>${G.sand ? tx('Poner cañones') : tx`Poner cañones: ${eur(S.gunCost(o))}`}</button>`}<button data-a="toggle">${o.closed ? 'Abrir' : 'Cerrar'}</button>${S.abierto() ? '<button data-a="del">Eliminar</button>' : ''}</div>`
+     
       + kv('Dificultad', DIFF[o.diff].k) + kv('Longitud', num(S.mt(o.len)) + ' m') + kv('Desnivel', num(S.mt(o.drop)) + ' m') + (G.sum ? '' : zones(o)) + kv('Nieve artificial', gunTxt(o)) + (o.wide ? kv('Trazado', 'Ensanchada') : '') + kv('Estado del piso', Math.round(o.q) + ' %') + bar(o.q, 1) + kv('Bajadas hoy', num(o.today | 0)) + (G.best[o.id] ? kv('Tu mejor tiempo', dec(G.best[o.id]) + ' s') : '')
-      + (S.linked(o) ? '' : '<p class="neg">Nadie puede llegar: no empieza junto a la salida de un remonte ni en otra pista.</p>') + (S.exits(o) ? '' : '<p class="neg">Acaba lejos de todo. Pon un remonte al final o alárgala.</p>') + (!G.sum && !o.closed && o.sn < S.need(o) ? `<p class="neg">${tx`Cerrada por falta de nieve: necesita ${S.need(o)} cm en todos los tramos.`}</p>` : '') + `<div class="row">${G.sum || o.sn < 3 ? '' : '<button class="go" data-a="ride">Esquiarla</button>'}${o.gun ? '' : `<button data-a="gun" data-id="${o.id}" ${G.money < S.gunCost(o) ? 'disabled' : ''}>${G.sand ? tx('Poner cañones') : tx`Poner cañones: ${eur(S.gunCost(o))}`}</button>`}<button data-a="toggle">${o.closed ? 'Abrir' : 'Cerrar'}</button>${S.abierto() ? '<button data-a="del">Eliminar</button>' : ''}</div>` + jobs('pistes', o) + (S.abierto() ? '' : '<p class="note">En verano podrás ensancharla o eliminarla.</p>');
+      + (S.linked(o) ? '' : '<p class="neg">Nadie puede llegar: no empieza junto a la salida de un remonte ni en otra pista.</p>') + (S.exits(o) ? '' : '<p class="neg">Acaba lejos de todo. Pon un remonte al final o alárgala.</p>') + (!G.sum && !o.closed && o.sn < S.need(o) ? `<p class="neg">${tx`Cerrada por falta de nieve: necesita ${S.need(o)} cm en todos los tramos.`}</p>` : '') + jobs('pistes', o) + (S.abierto() ? '' : '<p class="note">En verano podrás ensancharla o eliminarla.</p>');
     if (kind == 'lifts') { const r = R.lift[o.id], L = LIFTS[o.t]; return head(esc(S.nom(o))) + kv('Tipo', L.n) + kv('Estado', o.ob ? 'En obras' : G.sum ? 'Parado hasta diciembre' : o.closed ? 'Cerrado' : r.down > 0 ? '<b class="neg">Averiado</b>' : 'En marcha') + kv('Gente en la cola', num(r.q.length)) + kv('Viajes hoy', num(r.today)) + kv('Longitud', num(S.mt(r.L)) + ' m') + (G.sand ? '' : kv('Coste diario', eur(L.up))) + kv('Mantenimiento', Math.round(o.cond * 100) + ' %') + bar(o.cond * 100, 1) + (r.out.length || r.links.length ? '' : '<p class="neg">Arriba no hay ninguna pista. Dibuja una desde la salida.</p>') + (r.q.length > 25 ? '<p>La cola es larga: pon otro remonte al lado o uno más rápido.</p>' : '') + `<div class="row">${r.down > 0 ? `<button class="go" data-a="fix">${G.sand ? tx('Reparar ya') : tx`Reparar ya: ${eur(800)}`}</button>` : o.cond < .9 ? `<button data-a="serv">${G.sand ? tx('Revisión') : tx`Revisión: ${eur(L.up * 2)}`}</button>` : ''}<button data-a="toggle">${o.closed ? 'Abrir' : 'Cerrar'}</button>${S.canDel('lifts', o) ? '<button data-a="del">Eliminar</button>' : ''}</div>` + jobs('lifts', o) + (S.abierto() ? ups(o) && '<h3>Cambiarlo por otro</h3><p>Se aprovecha el trazado y parte de lo que costó.</p>' + ups(o) : '<p class="note">En verano podrás cambiarlo por otro modelo, revisarlo a fondo o quitarlo.</p>'); }
     if (kind == 'blds') { const L = BLDS[o.t]; if (!L) return head('Taquilla') + `<p>${tx`Todo el mundo pasa por aquí. Hoy han comprado forfait ${plural(G.today | 0, 'persona', 'personas')} a ${eur(G.price)}.`}</p><div class="row"><button class="go" data-a="money">Cambiar el precio</button></div>`; return head(L.n) + `<p>${L.d}</p>` + (L.cap ? kv('Dentro ahora', tx`${o.in | 0} de ${S.capOf(o)}`) + kv('Clientes desde que abrió', num(o.use | 0)) : '') + (L.pay ? kv('Ingresos desde que abrió', eur(o.earn | 0)) : '') + (G.sand ? '' : kv('Coste diario', eur(L.up))) + ((o.lv || 1) > 1 ? kv('Tamaño', o.lv == 2 ? 'Ampliado' : 'Reforma completa') : '') + (S.canDel('blds', o) ? `<div class="row"><button data-a="del">Eliminar</button></div>` : '') + jobs('blds', o) + (S.abierto() || !S.jobs(o).length ? '' : '<p class="note">En verano podrás ampliarlo.</p>'); }
     const g = o; return head(esc(g.name)) + `<p>${tx`«${tx(g.th)}»`}</p>` + kv('Nivel', S.SKILL[g.skill]) + kv('Satisfacción', tx`${Math.round(g.sat)} de 100`) + bar(g.sat, 1) + kv('Hambre', '') + bar(g.hun) + kv('Ganas de baño', '') + bar(g.wc) + kv('Cansancio', '') + bar(g.tir) + kv('Bajadas', num(g.runs)) + `<div class="row"><button data-a="follow">${follow == g ? 'Dejar de seguir' : 'Seguir'}</button></div>`;
@@ -114,36 +127,103 @@ const P = {
 };
 const priceTxt = () => { if (!S.totalLen()) return tx('Abre una pista con remonte para que venga alguien.'); const f = S.fair(), r = G.price / f; return tx(r > 1.25 ? 'Caro para lo que ofreces.' : r < .8 ? 'Una ganga para lo que ofreces.' : 'Razonable para lo que ofreces.') + ' ' + tx`Lo justo serían unos ${f} €. A este precio querrían venir hoy ${num(S.demand())} personas.`; };
 let down = false;
-function show(p, keep) { panel = p; const s = $('sheet'); s.hidden = !p; document.body.classList.toggle('open', !!p); if (p) { const y = keep ? s.scrollTop : 0; s.innerHTML = H(P[p]()); s.scrollTop = y; } dock(); if (p != 'sel' && sel) { const was = sel.kind == 'pistes'; sel = null; follow = null; if (was) { V.sel = null; V.paint(); } } }
-function dock() { for (const b of $('dock').children) b.classList.toggle('on', b.dataset.p == (tool?.k || panel)); }
+function show(p, keep) { panel = p; const s = $('sheet'); s.hidden = !p; s.classList.toggle('quiet', !!keep); document.body.classList.toggle('open', !!p); if (p) { const y = keep ? s.scrollTop : 0; s.innerHTML = H(P[p]()); s.scrollTop = y; } dock(); if (p != 'sel' && sel) { const was = sel.kind == 'pistes'; sel = null; follow = null; if (was) { V.sel = null; V.paint(); } } }
+function dock() { for (const b of $('dock').children) b.classList.toggle('on', b.dataset.p == panel || b.dataset.p == 'lift' && enObra(panel)); }
 function select(s) { const was = V.sel; sel = s; V.sel = s?.kind == 'pistes' ? s.o : null; if (was != V.sel) V.paint(); follow = null; show(s ? 'sel' : null); }
-function setTool(t) {
-  tool = t; raw = A = spot = null; V.ribbon(null); V.ghost(null); $('tip').hidden = true; document.body.classList.toggle('draw', !!t); $('hint').hidden = !t; V.rings(null); V.guide(false);
-  if (t) { sel = null; V.sel = null; hint(); marks(); } dock();
-}
 const touch = matchMedia('(pointer:coarse)').matches;
-function hint(extra = '') { const t = { piste: 'Arrastra cuesta abajo desde la salida de un remonte.', lift: A ? 'Ahora marca dónde acaba.' : tx`${tx(LIFTS[tool.t]?.n || '')}: marca dónde empieza. En ámbar, los remontes que existen de verdad.`, build: touch ? tx`${tx(BLDS[tool.t]?.n || '')}: toca dónde lo quieres.` : tx`${tx(BLDS[tool.t]?.n || '')}: haz clic para construir. R lo gira.` }[tool.k]; $('hint').innerHTML = H(`<span>${t}</span>${extra}<button data-h="x">Cancelar</button>`); }
-function marks() { // zonas que conectan
-  const m = [[S.HUB.x + 2, S.HUB.z + 2, 9, '#f4f6f8']];
-  V.guide(tool.k == 'lift');
-  if (tool.k == 'piste') for (const l of G.lifts) m.push([l.bx, l.bz, 2.6, '#f0b23c']); else if (tool.k == 'lift') for (const p of G.pistes) { const e = p.pts[p.pts.length - 1]; m.push([e[0], e[1], 2.6, '#f0b23c']); } else return; V.rings(m);
+/* ---------- Colocar una obra: se marca, se ajusta con los tiradores y se confirma ---------- */
+let pts = [], info = null, err = '', via = null, pencil = false, grab = null;
+const T1 = () => tool.k == 'lift' ? LIFTS[tool.t].n : tool.k == 'piste' ? 'Pista nueva' : BLDS[tool.t].n, acceso = () => tool?.t == 'acceso', listo = () => tool && pts.length >= (tool.k == 'build' ? 1 : 2);
+function setTool(t) {
+  tool = t; pts = []; info = via = raw = grab = null; err = ''; pencil = false; V.ribbon(null); V.ghost(null); V.rings(null); V.guide(false); $('tip').hidden = true; document.body.classList.toggle('draw', !!t); $('plan').hidden = !t; $('plan')._h = null; if (playing && !V.ride) $('dock').hidden = $('side').hidden = !!t;
+  V.flat.value = t?.k == 'build' && BLDS[t.t].r > 1 ? BLDS[t.t].flat || .34 : 0; if (t) { sel = null; V.sel = null; marks(); if (t.k != 'build') V.guide(t.k == 'lift'); refresh(); } pins(true); dock(); if (!t && G && playing && !V.ride) hud();
 }
-$('hint').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; if (b.dataset.h == 'x') setTool(null); if (b.dataset.h == 'ok') placeBld(); if (b.dataset.h == 'r') { rot += Math.PI / 4; ghost(); } };
-$('dock').onclick = e => { const b = e.target.closest('[data-p]'); if (b) openP(b.dataset.p); };
-function openP(k) { sfx('tap'); if (k == 'piste') { show(null); if (!S.abierto()) { setTool(null); return refuse('Las pistas nuevas se abren en verano, de abril a noviembre'); } return setTool(tool?.k == 'piste' ? null : { k: 'piste' }); } setTool(null); show(panel == k ? null : k); }
+function marks() { // zonas que conectan
+  const m = [[S.HUB.x + 2, S.HUB.z + 2, 9, '#f4f6f8']]; for (const b of G.blds) if (b.road) m.push([b.x, b.z, 9, '#f4f6f8']);
+  if (tool.k == 'piste') for (const l of G.lifts) m.push([l.bx, l.bz, 2.6, '#f0b23c']); else if (tool.k == 'lift') for (const p of G.pistes) { const e = p.pts[p.pts.length - 1]; m.push([e[0], e[1], 2.6, '#f0b23c']); } else if (acceso()) { m.length = 0; for (const l of G.lifts) m.push([l.ax, l.az, 5, '#f0b23c']); } else return; V.rings(m);
+}
+const curve = p => { // línea suave que pasa por todos los puntos marcados
+  if (p.length < 3) return p; const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], n = Math.max(2, Math.ceil(dist(...b, ...c) / 3)); for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } o.push(p[p.length - 1]); return o; };
+const thin = (p, e = 2.2) => { // deja solo los puntos que dan forma a un trazo
+  if (p.length < 3) return p; const [ax, az] = p[0], [bx, bz] = p[p.length - 1]; let m = 0, k = 0; for (let i = 1; i < p.length - 1; i++) { const d = S.segDist(p[i][0], p[i][1], ax, az, bx, bz); if (d > m) { m = d; k = i; } } return m > e ? [...thin(p.slice(0, k + 1), e).slice(0, -1), ...thin(p.slice(k), e)] : [p[0], p[p.length - 1]]; };
+const run = p => S.makePts(curve(p)), line = (a, b, n = 24) => Array.from({ length: n + 1 }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+const connects = e => dist(e[0], e[1], S.HUB.x, S.HUB.z) < S.CERCA || G.blds.some(b => b.road && dist(b.x, b.z, ...e) < S.REACH) || G.lifts.some(l => dist(l.ax, l.az, e[0], e[1]) < S.REACH) || G.pistes.some(p => p.pts.some(q => dist(q[0], q[1], e[0], e[1]) < 18));
+function calc(p, quick) { // qué saldría con estos puntos: dibuja la línea y dice si se puede
+  const r = { err: '', info: null, via: null };
+  if (tool.k == 'lift') { r.info = S.liftInfo(tool.t, ...p[0], ...p[1]); r.err = S.checkLift(tool.t, r.info) || ''; V.ribbon(line([r.info.ax, r.info.az], [r.info.bx, r.info.bz]), r.err ? '#e2434c' : '#35c878', .8); }
+  else if (tool.k == 'piste') { const q = run(p); r.info = S.pisteInfo(q); r.info.pts = q; r.err = S.checkPiste(q) || ''; V.ribbon(q, r.err ? '#e2434c' : DIFF[r.info.diff].color); }
+  else if (acceso()) { if (!quick) { r.via = r.info = S.planAcc(p[0][0], p[0][1]); r.err = r.via.err || ''; rot = r.via.a; V.ribbon(r.via.neu, r.err ? '#e2434c' : '#35c878', 1.5); } else { r.err = S.checkBld(tool.t, ...p[0]) || ''; V.ribbon(null); } V.ghost(tool.t, p[0][0], p[0][1], rot, !r.err); }
+  else { r.err = S.checkBld(tool.t, p[0][0], p[0][1]) || ''; V.ghost(tool.t, p[0][0], p[0][1], rot, !r.err); }
+  return r;
+}
+function refresh(quick) { if (!tool) return; if (listo()) ({ err, info, via } = calc(pts, quick)); else { info = via = null; err = ''; V.ribbon(null); V.ghost(null); } panelObra(quick); }
+const perfil = () => { // corte de la montaña bajo el remonte o la pista
+  const p = tool.k == 'lift' ? line([info.ax, info.az], [info.bx, info.bz], 60) : tool.k == 'piste' ? info.pts : via?.neu; if (!p || p.length < 3) return ''; const h = p.map(q => S.height(q[0], q[1])), a = Math.min(...h), b = Math.max(...h, a + 4), X = i => (i / (p.length - 1) * 300).toFixed(1), Y = v => (42 - (v - a) / (b - a) * 36).toFixed(1), d = h.map((v, i) => `${i ? 'L' : 'M'}${X(i)} ${Y(v)}`).join('');
+  return `<svg class="perfil" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true"><path d="${d}L300 46L0 46Z" fill="rgba(255,255,255,.13)"/><path d="${d}" fill="none" stroke="${tool.k == 'piste' ? ['#3cc47c', '#4c93ea', '#f0525c', '#e6eaee'][info.diff] : '#c4d0da'}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>${tool.k == 'lift' ? `<path d="M0 ${Y(h[0]) - 5}L300 ${Y(h[60]) - 3}" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ''}</svg>`; };
+function panelObra(quick) {
+  if (!tool) return; const n = pts.length, k = tool.k, dato = (a, b) => `<div><dt>${tx(a)}</dt><dd>${b}</dd></div>`, m = v => num(S.mt(v)) + ' m'; let h = `<header>${k == 'piste' && info ? `<span class="dot" style="background:${DIFF[info.diff].color};margin:0"></span>` : ''}<h2>${k == 'piste' && info ? tx('Pista ' + DIFF[info.diff].k) : info?.name ? esc(info.name) : tx(T1())}</h2><button data-h="x" class="ib" aria-label="${tx('Cancelar')}"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M8 8l12 12M20 8L8 20"/></svg></button></header>`;
+  const paso = k == 'lift' ? n ? 'Ahora toca dónde acaba, arriba.' : 'Toca la montaña donde empieza. En ámbar, los remontes que existen de verdad.' : k == 'piste' ? pencil ? 'Dibuja con un dedo cuesta abajo. Con dos, mueves el mapa.' : n ? 'Sigue tocando cuesta abajo, punto a punto.' : 'Toca la salida de un remonte para empezar arriba.' : acceso() ? 'Toca un sitio llano cerca de un remonte. En verde, donde se puede.' : BLDS[tool.t].r > 1 ? 'Toca dónde lo quieres. En verde, el terreno que sirve.' : 'Toca dónde lo quieres.';
+  if (!listo()) h += `<p>${tx(paso)}</p>`; else {
+    const d = []; if (k == 'lift') d.push(dato('Longitud', m(info.len)), dato('Desnivel', m(info.rise)), dato('Viajes al día', num(S.rate(tool.t, info.len) * 125))); if (k == 'piste') d.push(dato('Longitud', m(info.len)), dato('Desnivel', m(info.drop)), dato('Pendiente máx.', Math.round(info.max * 100) + ' %'));
+    if (via?.len) d.push(dato('Carretera', m(via.len)), dato('Cuesta máx.', Math.round(via.grade * 100) + ' %'), dato('Remontes cerca', num(S.near(...pts[0])))); d.push(dato('Coste', coste(info?.cost ?? BLDS[tool.t]?.cost ?? 0))); h += `<dl>${d.join('')}</dl>`; if (info && k != 'build') h += perfil();
+    h += err ? `<p class="neg">${err}.</p>` : k == 'piste' ? connects(info.pts[info.pts.length - 1]) ? `<p class="pos">${tx('Conecta. ¿La construyes así?')}</p>` : `<p>${tx('Sigue hasta un remonte, un acceso o el pueblo.')}</p>` : acceso() && !quick && !S.near(...pts[0]) ? `<p>${tx('No hay remontes a mano: pon uno al lado para que venga gente.')}</p>` : `<p>${tx(k == 'lift' ? '¿Lo construyes así? Arrastra los extremos para modificarlo.' : '¿Lo construyes aquí? Arrástralo para moverlo.')}</p>`; }
+  if (k == 'piste') h += `<div class="chips"><button data-h="lapiz" class="${pencil ? 'on' : ''}">${tx('Dibujar a mano')}</button><button data-h="auto" ${n < 2 ? 'disabled' : ''}>${tx('Proponer bajada')}</button><button data-h="menos" ${n ? '' : 'disabled'}>${tx('Quitar punto')}</button></div>`;
+  if (listo()) h += `<div class="row">${k == 'build' && !acceso() ? `<button data-h="r">${tx('Girar')}</button>` : `<button data-h="otra">${tx('Empezar otra vez')}</button>`}<button class="go" data-h="ok" ${err || quick && acceso() ? 'disabled' : ''}>${tx('Construir')}</button></div>`;
+  const el = $('plan'); if (el._h != h) { el._h = h; el.innerHTML = h; }
+}
+$('plan').onclick = e => {
+  const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; const h = b.dataset.h; sfx('tap');
+  if (h == 'x') return setTool(null); if (h == 'ok') return build(); if (h == 'r') { rot += Math.PI / 4; return refresh(); }
+  if (h == 'otra') pts = []; if (h == 'menos') pts.pop(); if (h == 'lapiz') pencil = !pencil; if (h == 'auto') { const a = pts[0], z = pts[pts.length - 1], q = S.route(...a, ...z, 1 + Math.random() * 6 | 0); if (q) pts = [a, ...thin(q, 2.6).slice(1, -1), z]; } refresh(); pins(true); if (h == 'auto') framed();
+};
+function build() {
+  if (!listo() || err) return; const t = tool;
+  if (t.k == 'lift') { S.addLift(t.t, info); setTool(null); show(null); }
+  else if (t.k == 'piste') { const o = S.addPiste(info.pts); setTool(null); if (!S.linked(o)) toast('Esta pista no empieza junto a la salida de un remonte: nadie llegará a ella.', 'bad', 7000); else if (!S.exits(o)) toast('Esta pista acaba lejos de todo. Pon un remonte al final.', 'bad', 7000); }
+  else { S.addBld(t.t, +pts[0][0].toFixed(2), +pts[0][1].toFixed(2), rot, via); if (BLDS[t.t].range) { pts = []; refresh(); pins(true); } else { setTool(null); show(null); } }
+}
+const FL = { up: 'M14 23V6M7 12.500L14 5.500l7 7', down: 'M14 5v17M7 15.500l7 7 7-7', flag: 'M8 24V5l13 4.500L8 14', end: 'M14 7a7 7 0 100 14 7 7 0 000-14z', move: 'M14 4v20M4 14h20M11 7l3-3 3 3M11 21l3 3 3-3M7 11l-3 3 3 3M21 11l3 3-3 3' };
+function pins(make) { // tiradores sobre el mapa: flotan encima del punto para que el dedo no lo tape
+  const el = $('pins'), l = tool ? pts : []; if (make || el.children.length != l.length) { while (el.children.length > l.length) el.lastChild.remove(); while (el.children.length < l.length) { const b = document.createElement('button'); b.tabIndex = -1; el.append(b); } }
+  l.forEach((p, i) => { const b = el.children[i], mid = tool.k == 'piste' && i && i < l.length - 1, lo = tool.k == 'lift' && l[1] ? (S.height(...l[i]) > S.height(...l[1 - i]) ? 'up' : 'down') : 'down', k = mid ? '' : tool.k == 'build' ? 'move' : tool.k == 'lift' ? l[1] ? lo : 'flag' : i ? 'end' : 'flag', c = 'pin' + (mid ? ' mid' : '') + (err ? ' bad' : ''); if (b.className != c) b.className = c; if (b._k != k) { b._k = k; b.innerHTML = k ? `<svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="${FL[k]}"/></svg>` : ''; b.setAttribute('aria-label', tx('Mover')); }
+    const s = V.screen(p[0], S.height(...p) + .1, p[1]); b.hidden = !s; if (s) b.style.transform = `translate(${s[0]}px,${s[1]}px)`; });
+}
+$('pins').addEventListener('pointerdown', e => { const b = e.target.closest('.pin'); if (!b) return; e.preventDefault(); const i = [...$('pins').children].indexOf(b), s = V.screen(pts[i][0], S.height(...pts[i]) + .1, pts[i][1]); if (!s) return; b.setPointerCapture(e.pointerId); grab = { i, ox: e.clientX - s[0], oy: e.clientY - s[1], x: e.clientX, y: e.clientY, id: e.pointerId, k: 0 }; });
+$('pins').addEventListener('pointermove', e => { if (!grab || grab.id != e.pointerId) return; grab.x = e.clientX; grab.y = e.clientY; grab.k = 1; });
+const drop = e => { if (!grab || grab.id != e.pointerId) return; const g = grab; grab = null; if (g.k) { snap(g.i); refresh(); pins(true); } }; $('pins').addEventListener('pointerup', drop); $('pins').addEventListener('pointercancel', drop);
+function dragging(dt) { // sigue al dedo y, cerca del borde, corre el mapa
+  if (!grab || !grab.k) return; const m = 46, bx = grab.x < m ? 1 : grab.x > innerWidth - m ? -1 : 0, by = grab.y < 110 ? 1 : grab.y > innerHeight - $('plan').offsetHeight - 30 ? -1 : 0; if (bx || by) { pan(bx * dt * 420, by * dt * 420); C.x = C.tx; C.z = C.tz; }
+  const p = V.pick(grab.x - grab.ox, grab.y - grab.oy); if (p && (dist(...p, ...pts[grab.i]) > .05)) { pts[grab.i] = p; refresh(true); }
+}
+function snap(i) {
+  if (tool.k == 'piste' && i == 0) { let m = 11; const p = pts[0]; for (const l of G.lifts) { const d = dist(l.bx, l.bz, ...p); if (d < m) { m = d; pts[0] = [l.bx, l.bz]; } } }
+  if (tool.k == 'lift' && pts[1]) { const q = S.liftInfo(tool.t, ...pts[0], ...pts[1]); if (q.name) pts = dist(q.ax, q.az, ...pts[0]) < dist(q.bx, q.bz, ...pts[0]) ? [[q.ax, q.az], [q.bx, q.bz]] : [[q.bx, q.bz], [q.ax, q.az]]; }
+}
+function framed() { // que lo marcado no quede tapado por el panel ni fuera de la pantalla
+  const s = pts.map(p => V.screen(p[0], S.height(...p), p[1])).filter(Boolean); if (!s.length) return; const xs = s.map(q => q[0]), ys = s.map(q => q[1]), T = Math.max($('top').getBoundingClientRect().bottom, $('toasts').getBoundingClientRect().bottom) + 86, B = innerHeight - $('plan').offsetHeight - 40, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.max((x1 - x0) / (innerWidth - 90), (y1 - y0) / Math.max(80, B - T));
+  if (k > 1) { C.td = Math.min(560, C.td * k * 1.08); C.tx = pts.reduce((a, p) => a + p[0], 0) / pts.length; C.tz = pts.reduce((a, p) => a + p[1], 0) / pts.length; pan(0, (T + B - innerHeight) / 2 * k); return; }
+  pan(x0 < 45 ? 45 - x0 : x1 > innerWidth - 45 ? innerWidth - 45 - x1 : 0, y0 < T ? T - y0 : y1 > B ? B - y1 : 0);
+}
+function place(p) { // toque en el mapa con una obra en la mano
+  if (tool.k == 'lift' && pts.length == 2) return; if (tool.k == 'build') pts = [p]; else { const l = pts[pts.length - 1]; if (l && dist(...l, ...p) < 2) return; pts.push(p); snap(pts.length - 1); }
+  sfx('tap'); $('tip').hidden = true; refresh(); pins(true); framed();
+}
+for (const k of ['dock', 'top']) $(k).addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) openP(b.dataset.p); });
+$('tilt').onclick = () => { sfx('tap'); C.pitch = C.pitch > .95 ? .3 : C.pitch > .5 ? 1.15 : .62; }; $('casa').onclick = () => { sfx('tap'); V.fly(0, 88, 70); };
+function openP(k) { sfx('tap'); const same = panel == k || k == 'lift' && enObra(panel); setTool(null); show(same ? null : k); }
 $('sheet').addEventListener('pointerdown', () => down = true); addEventListener('pointerup', () => down = false); addEventListener('pointercancel', () => down = false);
 $('sheet').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset, o = sel?.o; sfx('tap');
   if (a.a == 'close') return show(null);
-  if (a.a == 'tool') { setTool({ k: a.k, t: a.t }); show(innerWidth < 820 ? null : a.k); return; }
+  if (a.a == 'tool') { show(null); setTool({ k: a.k, t: a.t }); return; }
   if (a.a == 'staff') G.staff[a.k] = Math.max(0, G.staff[a.k] + +a.n);
   if (a.a == 'ad') S.advert(a.k); if (a.a == 'loan') S.loan(+a.n); if (a.a == 'money') return show('money');
-  if (a.a == 'save') { store(true); toast('Partida guardada.'); } if (a.a == 'mute') mute = !mute; if (a.a == 'quit') return title();
+  if (a.a == 'save') { store(true); toast('Partida guardada.'); } if (a.a == 'mute') sonido(); if (a.a == 'quit') return title();
   if (a.a == 'toggle') { o.closed = !o.closed; S.rebuild(); V.paint(); } if (a.a == 'ride') return ride(o);
   if (a.a == 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = G.sand ? tx('¿Seguro? Pulsa otra vez') : tx`¿Seguro? Recuperas ${eur(o.cost * .4)}`; b.className = 'go'; down = true; setTimeout(() => down = false, 2500); return; } const e = S.remove(sel.kind, o); if (e) refuse(e); return; }
   if (a.a == 'fix' && G.money >= 800) { S.pay(-800, 'otros'); S.R.lift[o.id].down = .01; } if (a.a == 'serv') { const c = LIFTS[o.t].up * 2; if (G.money >= c) { S.pay(-c, 'otros'); o.cond = 1; } }
   if (a.a == 'job') { const e = S.order(o, S.jobs(o)[a.i]); if (e) refuse(e); else sfx('ok'); } if (a.a == 'up') { const e = S.order(o, { k: 'mod', t: '', c: S.upCost(o, a.t), w: LIFTS[a.t].w, to: a.t }); if (e) refuse(e); else sfx('ok'); }
-  if (a.a == 'big') { const e = S.order(null, S.works()[a.i]); if (e) refuse(e); else sfx('ok'); } if (a.a == 'guns') G.guns = G.guns ? 0 : 1; if (a.a == 'open') return openP(a.k);
+  if (a.a == 'big') { const e = S.order(null, S.works()[a.i]); if (e) refuse(e); else sfx('ok'); } if (a.a == 'guns') G.guns = G.guns ? 0 : 1; if (a.a == 'open') { setTool(null); return show(a.k); }
   if (a.a == 'gun') { const p = G.pistes.find(q => q.id == a.id), e = S.addGuns(p); if (e) refuse(e); else { sfx('ok'); toast(tx`Cañones puestos en ${esc(p.name)}.`); } }
   if (a.a == 'go') { const q = G[a.k].find(q => q.id == a.id); if (!q) return; const [x, z] = q.pts ? q.pts[q.pts.length >> 1] : q.ax != null ? [(q.ax + q.bx) / 2, (q.az + q.bz) / 2] : [q.x, q.z]; V.fly(x, z, q.pts || q.ax != null ? clamp((q.len || S.R.lift[q.id].L) * 1.3, 40, 300) : 26); return select({ kind: a.k, o: q }); }
   if (a.a == 'endw') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = tx('¿Seguro? Se acaba el invierno'); b.className = 'go'; down = true; setTimeout(() => down = false, 2500); return; } return S.closeSeason(); }
@@ -160,11 +240,9 @@ const LIM = S.HALF - 20, C = V.cam, tip = (x, y, h) => { const t = $('tip'); t.h
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   if (!playing || V.ride) return; document.activeElement?.blur?.(); cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
-  if (ptr.size == 2) { drag = null; raw = null; V.ribbon(null); $('tip').hidden = true; const [a, b] = [...ptr.values()]; pinch = { d: dist(...a, ...b), a: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, cd: C.td, yaw: C.yaw }; return; }
+  if (ptr.size == 2) { drag = null; if (raw) { raw = null; refresh(); } $('tip').hidden = true; const [a, b] = [...ptr.values()]; pinch = { d: dist(...a, ...b), a: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, cd: C.td, yaw: C.yaw }; return; }
   const p = V.pick(e.clientX, e.clientY); drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, b: e.button, p, moved: 0 };
-  if (e.button || !p) return;
-  if (tool?.k == 'piste') { let s = p, m = 14; for (const l of G.lifts) { const d = dist(l.bx, l.bz, p[0], p[1]); if (d < m) { m = d; s = [l.bx, l.bz]; } } raw = [s]; }
-  if (tool?.k == 'lift' && !A) { A = p; drag.first = true; hint(); }
+  if (!e.button && p && tool?.k == 'piste' && pencil) raw = [pts[pts.length - 1] || p];
 });
 cv.addEventListener('pointermove', e => {
   if (!playing || V.ride) return; hover = [e.clientX, e.clientY]; const was = ptr.get(e.pointerId);
@@ -173,32 +251,22 @@ cv.addEventListener('pointermove', e => {
   if (drag && was) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved = Math.max(drag.moved, dist(e.clientX, e.clientY, drag.sx, drag.sy));
     if (drag.b) { C.yaw -= dx * .006; C.pitch = clamp(C.pitch + dy * .004, .16, 1.45); return; }
-    if (!tool || tool.k == 'build') { if (drag.moved > 5) { pan(dx, dy); follow = null; return; } }
-    if (tool?.k == 'piste' && raw) { const p = V.pick(e.clientX, e.clientY), l = raw[raw.length - 1]; if (p && dist(p[0], p[1], l[0], l[1]) > 3) { raw.push(p); prevPiste(e); } return; }
+    if (raw) { const p = V.pick(e.clientX, e.clientY), l = raw[raw.length - 1]; if (p && dist(p[0], p[1], l[0], l[1]) > 2) { raw.push(p); V.ribbon([...(pts.length > 1 ? run(pts) : []), ...raw], '#f4f6f8'); } return; }
+    if (drag.moved > (e.pointerType == 'touch' ? 9 : 5)) { pan(dx, dy); follow = null; $('tip').hidden = true; } return;
   }
-  if (e.pointerType == 'touch' && !drag) return; preview(e);
+  if (e.pointerType != 'touch' && tool) preview(e);
 });
 const pan = (dx, dy) => { const k = C.d * (innerWidth < innerHeight * .8 ? 1.1 : .77) / innerHeight, s = Math.sin(C.yaw), c = Math.cos(C.yaw), f = dy * k / Math.max(.4, Math.sin(C.pitch)); C.tx = clamp(C.tx - dx * k * c - f * s, -LIM, LIM); C.tz = clamp(C.tz + dx * k * s - f * c, S.Z0 + 20, S.Z1 - 20); };
-function prevPiste(e) {
-  const pts = S.makePts(raw), i = S.pisteInfo(pts), err = S.checkPiste(pts); V.ribbon(pts, err ? '#e2434c' : DIFF[i.diff].color);
-  const el = raw[raw.length - 1], ok = dist(el[0], el[1], S.HUB.x, S.HUB.z) < S.CERCA || G.lifts.some(l => dist(l.ax, l.az, el[0], el[1]) < S.REACH) || G.pistes.some(p => p.pts.some(q => dist(q[0], q[1], el[0], el[1]) < 18));
-  tip(e.clientX, e.clientY, `<b><span class="dot" style="background:${DIFF[i.diff].color}"></span>${tx('Pista ' + DIFF[i.diff].k)}</b>${num(S.mt(i.len))} m, ${coste(i.cost)}<br>${err ? `<span class="neg">${err}</span>` : ok ? '<span class="pos">Conecta. Suelta para construir</span>' : 'Sigue hasta un remonte o el pueblo'}`);
+function preview(e) { // con ratón, enseña cómo quedaría antes de hacer clic
+  if (pencil || tool.k == 'lift' && pts.length != 1 || tool.k == 'piste' && !pts.length || tool.k == 'build' && (pts.length || acceso())) return tip(0, 0, ''); const p = V.pick(e.clientX, e.clientY); if (!p) return tip(0, 0, '');
+  const r = calc(tool.k == 'build' ? [p] : [...pts, p], true), i = r.info; tip(e.clientX, e.clientY, `<b>${tool.k == 'piste' ? tx('Pista ' + DIFF[i.diff].k) : i?.name ? esc(i.name) : tx(T1())}</b>${tool.k == 'lift' ? tx`${num(S.mt(i.len))} m, sube ${num(S.mt(i.rise))} m` + '<br>' : tool.k == 'piste' ? `${num(S.mt(i.len))} m<br>` : ''}${r.err ? `<span class="neg">${r.err}</span>` : coste(i?.cost ?? BLDS[tool.t].cost)}`);
 }
-function preview(e) {
-  const p = V.pick(e.clientX, e.clientY); if (!tool || !p) return tip(0, 0, '');
-  if (tool.k == 'lift' && A) { const i = S.liftInfo(tool.t, A[0], A[1], p[0], p[1]), err = S.checkLift(tool.t, i); const n = 24, l = Array.from({ length: n + 1 }, (_, k) => [A[0] + (p[0] - A[0]) * k / n, A[1] + (p[1] - A[1]) * k / n]); V.ribbon(l, err ? '#e2434c' : '#35c878', .7); tip(e.clientX, e.clientY, `<b>${i.name ? esc(i.name) : tx(LIFTS[tool.t].n)}</b>${tx`${num(S.mt(i.len))} m, sube ${num(S.mt(i.rise))} m`}<br>${err ? `<span class="neg">${err}</span>` : coste(i.cost)}`); }
-  else if (tool.k == 'build' && e.pointerType != 'touch') { spot = p; ghost(e); } else tip(0, 0, '');
-}
-function ghost(e) { if (!spot) return; const err = S.checkBld(tool.t, spot[0], spot[1]); V.ghost(tool.t, spot[0], spot[1], rot, !err); if (e) tip(e.clientX, e.clientY, `<b>${BLDS[tool.t].n}</b>${err ? `<span class="neg">${err}</span>` : coste(BLDS[tool.t].cost)}`); return err; }
-function placeBld() { const err = S.checkBld(tool.t, spot[0], spot[1]); if (err) return refuse(err); S.addBld(tool.t, +spot[0].toFixed(2), +spot[1].toFixed(2), rot); const again = BLDS[tool.t].range; if (again) { spot = null; V.ghost(null); hint(); } else { setTool(null); show(null); } }
 const refuse = t => { toast(esc(tx(t)) + '.', 'bad', 3200); sfx('bad'); };
 function up(e) {
   if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); if (pinch) { if (!ptr.size) pinch = null; return; } const d = drag; drag = null; if (!d || d.b || e.type == 'pointercancel') { raw = null; return; }
   const p = V.pick(e.clientX, e.clientY);
-  if (tool?.k == 'piste') { if (raw) { const pts = S.makePts(raw), err = S.checkPiste(pts), tapped = raw.length < 3; raw = null; V.ribbon(null); $('tip').hidden = true; if (tapped) return; if (err) return refuse(err); const o = S.addPiste(pts); setTool(null); if (!S.linked(o)) toast('Esta pista no empieza junto a la salida de un remonte: nadie llegará a ella.', 'bad', 7000); else if (!S.exits(o)) toast('Esta pista acaba lejos de todo. Pon un remonte al final.', 'bad', 7000); } return; }
-  if (tool?.k == 'lift' && p) { if (d.first && dist(p[0], p[1], A[0], A[1]) < 12) return; const i = S.liftInfo(tool.t, A[0], A[1], p[0], p[1]), err = S.checkLift(tool.t, i); if (err) { refuse(err); A = null; V.ribbon(null); $('tip').hidden = true; hint(); return; } S.addLift(tool.t, i); setTool(null); show(null); return; }
-  if (d.moved > 6) return;
-  if (tool?.k == 'build' && p) { spot = p; if (e.pointerType == 'touch') { ghost(); hint('<button data-h="r">Girar</button><button class="go" data-h="ok">Construir</button>'); } else placeBld(); return; }
+  if (raw) { const q = thin(raw); raw = null; if (q.length > 1) { pts = pts.length ? [...pts, ...q.slice(1)] : q; snap(0); } refresh(); pins(true); return; }
+  if (d.moved > (e.pointerType == 'touch' ? 9 : 6)) return; if (tool) { if (p) place(p); return; }
   if (!tool) click(e.clientX, e.clientY, p);
 }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -212,93 +280,83 @@ function click(sx, sy, p) {
 }
 const keys = {}; const typing = () => /INPUT/.test(document.activeElement?.tagName) && document.activeElement.type != 'range';
 addEventListener('keydown', e => {
-  if (!playing || typing() || e.ctrlKey || e.metaKey) return; keys[e.code] = 1; if (/Arrow|Space/.test(e.code) && document.activeElement?.type != 'range') e.preventDefault(); if (V.ride) { if (e.code == 'Escape') endRide(); return; } if (e.repeat) return;
-  if (e.code == 'Escape') tool ? setTool(null) : show(null); if (e.code == 'Space') setSpeed(speed ? 0 : lastSp); if (e.code == 'KeyR' && tool?.k == 'build') { rot += Math.PI / 4; ghost(); } if (/^Digit[1-8]$/.test(e.code)) openP(DOCK[e.code[5] - 1][0]);
+  if (!playing || typing() || e.ctrlKey || e.metaKey) return; keys[e.code] = 1; if (/Arrow|Space/.test(e.code) && document.activeElement?.type != 'range') e.preventDefault(); if (V.ride || !$('ask').hidden) return; if (e.repeat) return;
+  if (e.code == 'Escape') tool ? setTool(null) : show(null); if (e.code == 'Space') setSpeed(speed ? 0 : lastSp); if (e.code == 'KeyR' && tool?.k == 'build' && !acceso()) { rot += Math.PI / 4; refresh(); } if (e.code == 'Enter' && document.activeElement?.tagName != 'BUTTON') build(); if (e.code == 'Backspace' && tool) { pts.pop(); refresh(); pins(true); } if (/^Digit[1-8]$/.test(e.code)) openP(TECLA[e.code[5] - 1]);
 });
 addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
 let lastSp = 1; function setSpeed(v) { if (v) lastSp = v; speed = v; for (const b of $('speed').children) b.classList.toggle('on', +b.dataset.v == v); }
 $('speed').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { setSpeed(+b.dataset.v); b.blur(); } };
 
 /* ---------- Esquiar ---------- */
-let back = null; const held = { l: 0, r: 0, b: 0 };
-for (const [id, k] of [['kl', 'l'], ['kr', 'r'], ['kb', 'b']]) { $(id).onpointerdown = e => { held[k] = 1; e.target.setPointerCapture(e.pointerId); }; $(id).onpointerup = $(id).onpointercancel = () => held[k] = 0; }
-$('kx').onclick = () => endRide();
-function ride(p) {
-  const k = Math.min(2, p.pts.length >> 2), a = p.pts[k], b = p.pts[k + 2], d = Math.atan2(b[0] - a[0], b[1] - a[1]); back = [speed, C.tx, C.tz, C.td]; setTool(null); show(null); setSpeed(1);
-  V.ride = { x: a[0], z: a[1], dir: d, look: d, v: 1.2, lean: 0, p, t: 0, stop: 0, top: 0, fall: 0 }; V.rideIn = true; for (const k of ['top', 'dock', 'goal', 'event', 'season']) $(k).hidden = true; $('ski').hidden = false; $('toasts').style.top = '136px'; $('tags').innerHTML = ''; $('kl').hidden = $('kr').hidden = $('kb').hidden = !touch;
-  toast(touch ? 'Gira con las flechas y llega al final de la pista.' : 'Flechas o A y D para girar, abajo para frenar, arriba para remar. Llega al final de la pista.', '', 6000);
-}
-function endRide(done) {
-  const m = V.ride; if (!m) return; V.ride = null; $('ski').hidden = true; $('top').hidden = $('dock').hidden = false; setSpeed(back[0] || 1); C.x = C.tx = m.x; C.z = C.tz = m.z; C.d = 12; C.td = 60; goal(); event();
-  if (done) { G.skied++; const o = G.best[m.p.id], rec = !o || m.t < o; if (rec) G.best[m.p.id] = m.t; sfx('star'); toast(`<b>${tx`${dec(m.t)} s en ${esc(m.p.name)}`}</b>${tx`Punta de ${Math.round(m.top * 11)} km/h.`}${rec && o ? ' ' + tx('¡Nuevo récord!') : ''}`, 'big', 9000); }
-}
-function stepRide(dt) {
-  const m = V.ride, L = keys.ArrowLeft || keys.KeyA || held.l, Rr = keys.ArrowRight || keys.KeyD || held.r, br = keys.ArrowDown || keys.KeyS || held.b, push = keys.ArrowUp || keys.KeyW, turn = (L ? 1 : 0) - (Rr ? 1 : 0);
-  m.t += dt; if (m.fall > 0) { m.fall -= dt; m.lean = 1.3; if (m.fall <= 0) { m.lean = 0; m.v = .8; } return; }
-  m.dir += turn * dt * 2.1 / (1 + m.v * .09); m.lean += (turn * .5 - m.lean) * Math.min(1, dt * 7); let k = m.dir - m.look; m.look += k * Math.min(1, dt * 3.2);
-  const g = S.grad(m.x, m.z), s = -(g[0] * Math.sin(m.dir) + g[1] * Math.cos(m.dir)); let on = 99; for (const p of G.pistes) for (const q of p.pts) { const d = dist(q[0], q[1], m.x, m.z); if (d < on) on = d; }
-  const off = on > 1.7; m.v += (s * 5.6 - .1 - .05 * m.v * m.v - Math.abs(turn) * m.v * .13 - (off ? m.v * .4 : 0) - (br ? 4 : 0) + (push || m.v < .5 && !br ? Math.max(0, 1.2 - m.v) * 3 : 0)) * dt; m.v = clamp(m.v, 0, 12); m.top = Math.max(m.top, m.v);
-  m.x = clamp(m.x + Math.sin(m.dir) * m.v * dt, -S.HALF + 10, S.HALF - 10); m.z = clamp(m.z + Math.cos(m.dir) * m.v * dt, S.Z0 + 10, S.Z1 - 10);
-  for (const t of V.treesNear(m.x, m.z)) if (dist(t.x, t.z, m.x, m.z) < .17) { m.fall = 1.3; m.v = 0; m.x += (m.x - t.x) * 1.2 + .05; m.z += (m.z - t.z) * 1.2 + .05; sfx('bad'); }
-  $('kmh').textContent = Math.round(m.v * 11); $('skit').textContent = `${dec(m.t)} s · ${tx`${num(S.metres(S.height(m.x, m.z)))} m de altitud`}${off ? ' · ' + tx('fuera de pista') : ''}`;
-  const e = m.p.pts[m.p.pts.length - 1]; if (dist(e[0], e[1], m.x, m.z) < 2.2) return endRide(true); if (m.v < .5 && S.alti(m.x, m.z) < 2.5) { m.stop += dt; if (m.stop > 5) endRide(false); } else m.stop = 0;
-}
+let back = null; const ride = p => BAJADA.start(p);
+BAJADA.init({ dec, audio: () => mute ? null : ac, bad: () => sfx('bad'),
+  begin: () => { back = [speed]; setTool(null); show(null); setSpeed(1); for (const k of ['side', 'top', 'dock', 'goal', 'event', 'season', 'toasts', 'tags']) $(k).hidden = true; },
+  finish: m => { G.skied++; const o = G.best[m.p.id], rec = !o || m.t < o; if (rec) G.best[m.p.id] = m.t; sfx('star'); return { rec: rec && !!o, best: G.best[m.p.id] }; },
+  end: m => { $('side').hidden = $('top').hidden = $('dock').hidden = $('toasts').hidden = $('tags').hidden = false; setSpeed(back[0] || 1); C.x = C.tx = m.x; C.z = C.tz = m.z; C.d = 12; C.td = 60; V.near(); goal(); event(); } });
 
 /* ---------- Guardado ---------- */
 let db = null, uid = null, cloud = null, busy = false, saveT = 0;
 const local = () => { try { return JSON.parse(localStorage.getItem(KEYSAVE)); } catch { return null; } };
 function store(far) { if (!playing) return; const s = S.save(); try { localStorage.setItem(KEYSAVE, JSON.stringify(s)); } catch { } if (far && db && !busy) { busy = true; db.doc(`data/users/${uid}/cota-alta`).set({ json: JSON.stringify(s), saved: s.saved }).catch(() => { }).finally(() => busy = false); } }
 const newest = () => { const a = local(), b = cloud; return !a ? b : !b ? a : b.saved > a.saved ? b : a; };
-function cont() { const s = newest(), b = $('cont'); b.hidden = !s; if (s) b.textContent = s.sum ? tx`Continuar en ${s.name}, obras de verano` : tx`Continuar en ${s.name}, día ${s.day + 1}`; }
+const saves = () => [newest()].filter(Boolean); // hoy se guarda una sola partida; la portada ya recorre una lista
+function cont() { const s = saves()[0], b = $('cont'); b.hidden = !s; $('nueva').textContent = tx(s ? 'Empezar otra estación' : 'Crear mi estación'); if (s) b.innerHTML = `<i style="background-image:url(img/${s.map}.jpg)"></i><b>${esc(s.name)}</b><small>${s.sum ? tx('Obras de verano') : tx`Temporada ${s.season}, día ${s.day + 1}`}. ${s.sand ? 'Sandbox' : eur(s.money)}</small><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M10 6l8 8-8 8"/></svg>`; }
+const ask = (t, p, no, si, f) => { $('askt').textContent = tx(t); $('askp').textContent = tx(p); $('askn').textContent = tx(no); $('asky').textContent = tx(si); $('ask').hidden = false; $('askn').onclick = () => $('ask').hidden = true; $('asky').onclick = () => { $('ask').hidden = true; f(); }; $('asky').focus(); };
+const SON = on => `<svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 11v6h4l6 5V6l-6 5zM${on ? '19 10.500c2 2 2 5 0 7M22 7.500c4 4 4 9 0 13' : '19 11l6 6M25 11l-6 6'}"/></svg>`;
+function sonido(v = !mute) { mute = v; try { localStorage.setItem('estacion-sonido', mute ? '0' : '1'); } catch { } $('son').innerHTML = SON(!mute); $('son').classList.toggle('off', mute); $('son').setAttribute('aria-label', tx(mute ? 'Activar sonido' : 'Silenciar')); } sonido(mute); $('son').onclick = () => sonido();
 addEventListener('visibilitychange', () => { if (document.hidden) store(true); }); addEventListener('pagehide', () => store());
 
 /* ---------- Portada y arranque ---------- */
 function load(g) { V.reset = true; S.start(g); V.snow(true); G = S.G; V.sel = null; V.sync(); }
-let pickd = 'cerler', mode = 'cero'; const shows = {};
+let pickd = 'grandvalira', mode = 'cero', hero = 0; const shows = {}, HERO = { cerler: [2, 62, 92, .3, .5], masella: [0, 60, 92, .3, .4], grandvalira: [4, 64, 96, .3, .5] };
+// Países y sus estaciones. Para añadir una basta con ponerla en la lista de su país.
+const PAIS = { ad: { n: 'Andorra', m: ['grandvalira'], f: '<rect width="10" height="20" fill="#10069f"/><rect x="9" width="12" height="20" fill="#fedd00"/><rect x="20" width="10" height="20" fill="#d50032"/><path d="M13 7h4v4c0 2-2 3-2 3s-2-1-2-3z" fill="#c7472e"/>' }, es: { n: 'España', m: ['cerler', 'masella'], f: '<rect width="30" height="20" fill="#c60b1e"/><rect y="5" width="30" height="10" fill="#ffc400"/>' } }, paisDe = m => Object.keys(PAIS).find(k => PAIS[k].m.includes(m));
 function demo() { // la montaña elegida, ya montada, de fondo en la portada
-  playing = false; let g = shows[pickd] ? JSON.parse(shows[pickd]) : S.ready(pickd); shows[pickd] = shows[pickd] || JSON.stringify(g); g.h = 9; S.start(g); S.openSeason(); g = S.G; g.h = 9; g.fc[0] = { ...g.fc[0], k: 'sol', t: -5, s: 0 };
-  for (let i = 0; i < 700; i++) S.tick(.06); G = g; V.snow(true); V.reset = true; V.sync(); Object.assign(C, { x: 0, tx: 0, z: -30, tz: -30, d: 330, td: 330, yaw: 0, pitch: .3 });
+  playing = false; let g = shows[pickd] ? JSON.parse(shows[pickd]) : S.ready(pickd); shows[pickd] = shows[pickd] || JSON.stringify(g); g.h = 9; S.start(g); S.openSeason(); g = S.G; g.h = 9; g.fc[0] = { ...g.fc[0], k: 'sol', t: -5, s: 0 }; g.snow.d = g.snow.d.map(d => Math.max(d, 95)); g.snow.f = g.snow.f.map(() => 9);
+  for (let i = 0; i < 700; i++) S.tick(.06); G = g; V.snow(true); V.reset = true; V.sync(); { const q = HERO[pickd], ov = !$('pick').hidden; Object.assign(C, ov ? { x: 0, tx: 0, z: -30, tz: -30, d: 330, td: 330, yaw: 0, pitch: .34 } : { x: q[0], tx: q[0], z: q[1], tz: q[1], d: q[2], td: q[2], yaw: q[4], pitch: q[3] }); }
 }
-const REAL = {}; const drawMaps = () => { $('maps').innerHTML = Object.entries(S.MAPS).map(([k, m]) => `<button type="button" data-m="${k}" aria-pressed="${k == pickd}"><i style="background-image:url(img/${k}.jpg)"><svg viewBox="0 0 480 480" preserveAspectRatio="xMidYMid slice">${(REAL[k] = REAL[k] || m.real).map(q => `<path d="M${q[2] + 240} ${q[3] + 240}L${q[4] + 240} ${q[5] + 240}"/>`).join('')}</svg></i><span><b>${m.n}</b><small>${tx(m.where)}</small><small>${tx`${num(m.km)} km de pistas`}</small></span></button>`).join(''); };
-function choose(k, quiet) { pickd = k; for (const b of $('maps').children) b.setAttribute('aria-pressed', b.dataset.m == k); $('mapd').textContent = tx(S.MAPS[k].d); if (!quiet) { sfx('tap'); $('mapd').textContent += ' ' + tx('Cargando…'); V.load(k).then(() => { if (pickd != k || playing) return; demo(); $('mapd').textContent = tx(S.MAPS[k].d); }, failed); } }
+const REAL = {}, MODOS = [['new', 'cero'], ['sand', 'libre'], ['ready', 'lista']]; const drawMaps = () => { const pa = paisDe(pickd); $('paises').innerHTML = Object.entries(PAIS).map(([k, p]) => `<button type="button" data-c="${k}" aria-pressed="${k == pa}"><svg viewBox="0 0 30 20" aria-hidden="true">${p.f}</svg>${tx(p.n)}</button>`).join(''); $('maps').innerHTML = PAIS[pa].m.map(k => [k, S.MAPS[k]]).map(([k, m]) => `<button type="button" data-m="${k}" aria-pressed="${k == pickd}"><i style="background-image:url(img/${k}.jpg)"><svg viewBox="0 0 480 480" preserveAspectRatio="xMidYMid slice">${(REAL[k] = REAL[k] || m.real).map(q => `<path d="M${q[2] + 240} ${q[3] + 240}L${q[4] + 240} ${q[5] + 240}"/>`).join('')}</svg></i><span><b>${m.n}</b><small>${tx(m.where)}</small><small>${tx`${num(m.km)} km de pistas`}</small></span></button>`).join(''); };
+const drawModes = () => { for (const [id, k] of MODOS) $(id).setAttribute('aria-pressed', mode == k); $('go').textContent = tx`Empezar en ${S.MAPS[pickd].n}`; };
+function choose(k, quiet) { pickd = k; drawMaps(); drawModes(); $('mapd').textContent = tx(S.MAPS[k].d); if (!quiet) { sfx('tap'); $('mapd').textContent += ' ' + tx('Cargando…'); V.load(k).then(() => { if (pickd != k || playing) return; demo(); $('mapd').textContent = tx(S.MAPS[k].d); }, failed); } }
+$('paises').onclick = e => { const b = e.target.closest('[data-c]'); if (b && b.dataset.c != paisDe(pickd)) choose(PAIS[b.dataset.c].m[0]); };
 $('maps').onclick = e => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m != pickd) choose(b.dataset.m); };
-function title() { store(true); cloud = null; choose(G.map, true); setTool(null); show(null); playing = false; for (const k of ['top', 'dock', 'goal', 'event', 'season']) $(k).hidden = true; $('tags').innerHTML = ''; demo(); $('title').hidden = false; cont(); }
+function title() { store(true); cloud = null; choose(G.map, true); setTool(null); show(null); playing = false; for (const k of ['side', 'top', 'dock', 'goal', 'event', 'season']) $(k).hidden = true; $('tags').innerHTML = ''; demo(); $('title').hidden = false; $('pick').hidden = true; $('home').hidden = false; cont(); }
 function play(g, intro) {
-  load(g); playing = true; $('title').hidden = true; $('top').hidden = $('dock').hidden = false; setSpeed(1); goal(); event(); hud();
+  load(g); playing = true; V.limpio = false; $('title').hidden = true; $('side').hidden = $('top').hidden = $('dock').hidden = false; $('goal').classList.toggle('abre', !g.skied && G.mis < 2); setSpeed(1); goal(); event(); hud();
   Object.assign(C, { x: 0, z: 0, tx: 0, tz: g.ready ? 20 : 74, d: 300, td: g.ready ? 170 : 90, yaw: 0, pitch: .5 }); store();
 }
-let sure = null; for (const [id, k] of [['new', 'cero'], ['sand', 'libre'], ['ready', 'lista']]) $(id).onclick = () => {
-  if (newest() && sure != k) { sure = k; $('warn').hidden = false; $('warn').textContent = tx('Se borrará la partida guardada. Pulsa otra vez para confirmarlo.'); return; }
-  sure = null; $('warn').hidden = true; V.load(pickd).then(() => play(k == 'cero' ? S.fresh(pickd) : k == 'libre' ? S.sandbox(pickd) : S.ready(pickd), true), failed);
-};
+for (const [id, k] of MODOS) $(id).onclick = () => { sfx('tap'); mode = k; drawModes(); };
+$('nueva').onclick = () => { sfx('tap'); $('home').hidden = true; $('pick').hidden = false; $('title').scrollTop = 0; }; $('atras').onclick = () => { sfx('tap'); $('pick').hidden = true; $('home').hidden = false; $('warn').hidden = true; };
+$('go').onclick = () => { const f = () => { $('warn').hidden = true; V.load(pickd).then(() => play(mode == 'cero' ? S.fresh(pickd) : mode == 'libre' ? S.sandbox(pickd) : S.ready(pickd), true), failed); }; saves().length ? ask('¿Empezar otra estación?', 'De momento solo cabe una partida: la que tienes guardada se borrará.', 'Cancelar', 'Empezar', f) : f(); };
 $('cont').onclick = () => { const g = newest(); V.load(g.map).then(() => play(g), failed); };
 const failed = () => { $('warn').hidden = false; $('warn').textContent = tx('No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.'); };
 function hud() {
   const w = G.sum ? { k: 'sol', t: Math.round(S.temp(S.H0)) } : G.fc[0], n = G.sum ? null : G.fc[1], h = Math.floor(G.h % 24), mi = Math.floor(G.h % 1 * 6) * 10; $('rname').textContent = G.name; if ($('stars')._n != G.stars) { $('stars')._n = G.stars; $('stars').innerHTML = [1, 2, 3, 4, 5].map(i => STAR(i <= G.stars)).join(''); $('stars').setAttribute('aria-label', tx`${G.stars} de 5 estrellas`); }
   $('money').textContent = G.sand ? '∞' : eur(G.money); $('money').className = G.money < 0 ? 'neg' : ''; $('ppl').textContent = G.sum ? tx('Cerrada') : num(G.today | 0) + (innerWidth > 480 ? ' ' + tx(G.today == 1 ? 'visitante' : 'visitantes') : ''); $('rep').textContent = Math.round(G.rep); $('wxn').textContent = tx(G.sum ? 'Verano' : w.k == 'nieve' && !S.falling() ? 'Nublado' : S.WX[w.k].n); $('wxt').textContent = w.t + ' °C'; $('wx').title = n ? `${tx('Mañana')}: ${low(tx(S.WX[n.k].n))}, ${n.t} °C` : '';
-  $('clock').textContent = G.sum ? tx`Quedan ${S.left()} sem.` : `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`; $('date').textContent = S.date().toLocaleDateString(L10.loc[L10.id], G.sum ? { day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
-  const sb = $('season'), np = G.sum ? S.pending().length : 0; sb.hidden = !G.sum || !!V.ride || !!tool; if (G.sum) { const t = `<b>${tx('Obras de verano')}</b>${np ? plural(np, 'obra en marcha', 'obras en marcha') : tx('Nada en marcha')}`; if (sb._t != t) { sb._t = t; sb.firstElementChild.innerHTML = t; } }
+  $('clock').textContent = G.sum ? innerWidth < 560 ? wk(S.left()) : tx`Quedan ${S.left()} sem.` : `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`; $('date').textContent = S.date().toLocaleDateString(L10.loc[L10.id], G.sum ? { day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
+  const sb = $('season'), np = G.sum ? S.pending().length : 0; sb.hidden = !G.sum || !!V.ride || !!tool; document.body.classList.toggle('sum', !!G.sum); if (G.sum) { const t = `<b>${tx('Obras de verano')}</b>${np ? plural(np, 'obra en marcha', 'obras en marcha') : tx('Nada en marcha')}`; if (sb._t != t) { sb._t = t; sb.firstElementChild.innerHTML = t; } }
   goal(); if (!V.ride) { const gl = $('goal'); $('toasts').style.top = (getComputedStyle(gl).display == 'none' || gl.hidden ? $('top').getBoundingClientRect().bottom : gl.getBoundingClientRect().bottom) + 8 + 'px'; } if (!G.ev && !$('event').hidden) event(); if (panel && panel != 'menu' && !down && !$('sheet').contains(document.activeElement?.tagName == 'INPUT' ? document.activeElement : null)) { if (sel?.kind == 'guest' && sel.o.st == 'out') show(null); else show(panel, true); }
 }
 function tags() { // carteles de colas y averías
   const o = []; if (!V.ride && !G.sum && C.d < 400) for (const l of G.lifts) { const r = S.R.lift[l.id], t = l.ob ? '' : r.down > 0 ? tx('Averiado') : l.closed ? tx('Cerrado') : r.q.length > 11 ? tx`${r.q.length} en cola` : ''; if (t) { const s = V.screen(l.ax, S.height(l.ax, l.az) + 2.4, l.az); if (s) o.push([t, s, r.down > 0 || r.q.length > 30]); } }
   const el = $('tags'); while (el.children.length > o.length) el.lastChild.remove(); while (el.children.length < o.length) el.append(document.createElement('span')); o.forEach(([t, s, b], i) => { const e = el.children[i]; if (e.textContent != t) e.textContent = t; e.className = b ? 'bad' : ''; e.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`; });
 }
-let last = 0, ht = 0;
+let last = 0, ht = 0, amb = 0;
 function advance(dt) {
-  let t = dt * (playing ? { 0: 0, 1: .32, 2: .8, 5: 3 }[speed] : .32); if (playing && !V.ride && raw) t = 0; // el tiempo espera mientras dibujas
+  let t = dt * (playing ? { 0: 0, 1: .32, 2: .8, 5: 3 }[speed] : .32); if (playing && !V.ride && tool) t = 0; // el tiempo espera mientras colocas algo
   while (t > 0) { const s = Math.min(t, .06); S.tick(s); t -= s; }
-  if (!playing) { C.yaw = Math.sin(performance.now() / 16000) * .28; if (!G.sum && G.h > 15.5) G.h = 9.5; }
-  if (V.ride) stepRide(Math.min(dt, .05)); else if (playing) { const f = dt * C.d * .7, x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); if (x || y) { C.tx = clamp(C.tx + (x * Math.cos(C.yaw) + y * Math.sin(C.yaw)) * f, -LIM, LIM); C.tz = clamp(C.tz + (y * Math.cos(C.yaw) - x * Math.sin(C.yaw)) * f, S.Z0 + 20, S.Z1 - 20); follow = null; } if (keys.KeyQ) C.yaw -= dt * 1.4; if (keys.KeyE) C.yaw += dt * 1.4; if (follow) { C.tx = follow.x; C.tz = follow.z; C.td = Math.min(C.td, 14); } }
+  if (!playing) { const q = HERO[pickd] || [0, 0, 330, .3, 0], ov = !$('pick').hidden, u = Math.min(1, dt * 1.6), al = innerWidth < innerHeight * .8 ? 1 : 0; hero += dt; C.yaw += ((ov ? 0 : q[4]) + Math.sin(hero / 17) * .24 - C.yaw) * u; C.pitch += ((ov ? .34 : q[3]) - C.pitch) * u; C.td = ov ? 330 : q[2]; C.tx = ov ? 0 : q[0] + al * Math.sin(C.yaw) * 20; C.tz = ov ? -30 : q[1] + al * 20; V.limpio = !ov; if (!G.sum && G.h > 15.5) G.h = 9.5; }
+  if (V.ride) { for (let k = Math.min(dt, .1); k > 0; k -= .017) BAJADA.step(Math.min(k, .017)); } else if (playing) { const f = dt * C.d * .7, x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); if (x || y) { C.tx = clamp(C.tx + (x * Math.cos(C.yaw) + y * Math.sin(C.yaw)) * f, -LIM, LIM); C.tz = clamp(C.tz + (y * Math.cos(C.yaw) - x * Math.sin(C.yaw)) * f, S.Z0 + 20, S.Z1 - 20); follow = null; } if (keys.KeyQ) C.yaw -= dt * 1.4; if (keys.KeyE) C.yaw += dt * 1.4; if (follow) { C.tx = follow.x; C.tz = follow.z; C.td = Math.min(C.td, 14); } }
   if (dirty) { dirty = false; V.sync(); if (panel) show(panel, true); } if (snowy && performance.now() - painted > 2500) { snowy = false; painted = performance.now(); const q = G.pistes.map(p => p.sec.map(d => Math.min(12, d >> 2))).join(); if (q != psig) { psig = q; V.paint(); } }
-  if (playing) { if ((ht += dt) > .4) { ht = 0; hud(); } if ((saveT += dt) > 15) { saveT = 0; store(); } tags(); }
+  if (playing) { if ((ht += dt) > .4) { ht = 0; hud(); } if ((saveT += dt) > 15) { saveT = 0; store(); } tags(); if (tool) dragging(dt); }
+  if ((amb += dt) > .5) { amb = 0; ambient(); }
 }
-function loop(t) { requestAnimationFrame(loop); if (window.HOLD) return; const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; advance(dt); V.frame(dt); }
+function loop(t) { requestAnimationFrame(loop); if (window.HOLD) return; const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; advance(dt); V.frame(dt); if (tool) pins(); }
 addEventListener('resize', () => V.size());
 $('langs').innerHTML = L10.ids.map(i => `<button type="button" data-l="${i}" lang="${i}">${L10.names[i]}</button>`).join(''); $('langs').onclick = e => { const b = e.target.closest('[data-l]'); if (b) speak(b.dataset.l); }; speak(L10.guess());
-window.GAME = { advance, ride, play, select, setSpeed, get G() { return G; } };
+window.GAME = { pins, advance, ride, play, select, setSpeed, get G() { return G; } };
 function boot(d) {
-  try { V.init(cv); } catch (e) { $('load').textContent = tx('Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.'); return; }
+  try { V.init(cv); } catch (e) { console.error(e); $('load').textContent = tx('Tu navegador no puede mostrar gráficos 3D (WebGL). Prueba con otro o activa la aceleración gráfica.'); return; }
   choose(d?.save?.map || newest()?.map || pickd, true);
   V.load(pickd).then(() => { if (d?.save) { $('load').hidden = true; $('start').hidden = false; play(d.save); } else { demo(); $('load').hidden = true; $('start').hidden = false; cont(); } requestAnimationFrame(loop); document.fonts?.ready.then(() => V.sync()); }, () => $('load').textContent = tx('No se ha podido cargar la montaña. Recarga la página para intentarlo otra vez.'));
 }

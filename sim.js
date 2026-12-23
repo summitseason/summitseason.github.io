@@ -13,17 +13,30 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const HALF = 480, CELL = 1, N = HALF * 2 / CELL, ESC = 2, Z0 = -564, Z1 = Z0 + N;
 const HUB = { x: 0, z: 84 }, H0 = 12, FAR = 2000, FN = 200, FZ = -2084, FC = 20;
 const ROAD = [], LOT = { x: -14.5, z: 104, a: 0, n: 24 }, STOP = { x: 1.2, z: 96.2 };
-const CALLE = { z: 97, a: -43, b: 39 }, ATRAS = { z: 109.4, a: -42, b: 37 }; // las dos calles del pueblo, de oeste a este
-// Casas del pueblo: x, z, giro (0 mira al sur), clase. Las calles van llenas y luego se quitan las que caen en cuesta.
+// Las dos calles del pueblo, de oeste a este: at(x) es por dónde pasan y dir(x) su inclinación
+const curva = f => ({ at: f, dir: x => (f(x + .5) - f(x - .5)) });
+const CALLE = { z: 97, a: -43, b: 39, ...curva(x => 97 + 3.6 * smooth((-x - 17) / 25) + 2.5 * Math.sin(clamp((x - 15) / 24, 0, 1) * Math.PI * .95)) };
+const ATRAS = { z: 109.4, a: -42, b: 37, ...curva(x => 109.4 + 3.4 * smooth((-x - 13) / 26) + 2.7 * Math.sin(clamp((x + 3) / 42, 0, 1) * Math.PI * .8)) };
+// Casas del pueblo: x, z, giro (0 mira al sur), clase, tamaño. Siguen las calles sin alinearse y luego se quitan las que caen en cuesta.
 const DECOR = [], HOUSES = (() => {
-  const o = [], row = (x0, x1, z, a, list) => { let x = x0, i = 0; while (x < x1) { const k = list[i++ % list.length], w = { bloque: 5, casa: 3.3, tienda: 3.7, torre: 4.4, borda: 2.9 }[k]; if (x + w > x1 + .4) break; o.push([x + w / 2, z, a, k]); x += w + (i % 3 == 0 ? .9 : .25); } };
-  row(.2, 39, 100.5, Math.PI, ['tienda', 'bloque', 'tienda', 'casa', 'torre', 'tienda', 'casa', 'bloque', 'borda']);
-  row(-43, -28.5, 100.5, Math.PI, ['casa', 'tienda', 'torre', 'tienda']);
-  row(-1, 37, 106.4, 0, ['borda', 'casa', 'bloque', 'casa', 'borda', 'torre', 'casa']); row(-42, -21.5, 106.6, 0, ['casa', 'borda', 'bloque', 'casa']);
-  row(0, 36, 112.8, Math.PI, ['casa', 'torre', 'borda', 'casa', 'bloque', 'casa']); row(-41, -10, 112.8, Math.PI, ['borda', 'casa', 'casa', 'torre', 'borda', 'casa']);
-  row(-37, -9, 116.4, .1, ['casa', 'borda', 'casa']); row(2, 30, 116.6, -.1, ['borda', 'casa', 'borda']);
+  const o = [], W = { bloque: 5, casa: 3.3, tienda: 3.7, torre: 4.4, borda: 2.9 }, r = (i, k) => hash(i * 7.3 + k, k * 3.1 + 5);
+  const row = (st, side, x0, x1, off, list, wild = 1) => { // side: 1 al sur de la calle, -1 al norte
+    let x = x0, i = 0; while (x < x1) {
+      const n = o.length + 1, k = list[i++ % list.length], e = .9 + r(n, 1) * .22, w = W[k] * e; if (x + w > x1 + .5) break;
+      const X = x + w / 2, d = st.dir(X), l = Math.hypot(1, d), q = side * (off + (e - 1) * 1.2 + r(n, 2) * .85 * wild), nx = -d / l, nz = 1 / l;
+      o.push([+(X + nx * q).toFixed(2), +(st.at(X) + nz * q).toFixed(2), Math.atan2(-side * nx, -side * nz) + (r(n, 3) - .5) * .3 * wild, k, +e.toFixed(2)]);
+      x += w + .15 + (r(n, 4) < .38 ? 1.1 + r(n, 5) * 1.9 : r(n, 5) * .5);
+    } };
+  row(CALLE, 1, .3, 39, 3.35, ['tienda', 'bloque', 'casa', 'tienda', 'borda', 'torre', 'tienda', 'casa', 'borda'], .55);
+  row(CALLE, 1, -43, -29.4, 3.35, ['casa', 'tienda', 'torre', 'borda'], .55);
+  row(ATRAS, -1, -.6, 37, 2.85, ['borda', 'casa', 'torre', 'casa', 'borda', 'casa', 'bloque'], .45); row(ATRAS, -1, -42, -21.8, 2.85, ['casa', 'borda', 'casa', 'borda'], .45);
+  row(ATRAS, 1, .4, 36, 3.2, ['casa', 'borda', 'torre', 'casa', 'borda', 'casa']); row(ATRAS, 1, -41, -10.4, 3.2, ['borda', 'casa', 'torre', 'borda', 'casa']);
+  row(ATRAS, 1, -36, -9.5, 7.6, ['casa', 'borda', 'casa'], 2.2); row(ATRAS, 1, 3, 32, 7.6, ['borda', 'casa', 'borda'], 2.2);
+  for (let i = 0; i < 260 && o.length < 74; i++) { // casas sueltas alrededor, cada una mirando a su manera
+    const x = -66 + r(i, 11) * 128, z = 99 + r(i, 12) * 40; if (Math.abs(x) < 47 && z < 119 || o.some(h => dist(h[0], h[1], x, z) < 4.6)) continue;
+    o.push([+x.toFixed(2), +z.toFixed(2), (r(i, 13) - .5) * 1.7, r(i, 14) < .55 ? 'casa' : 'borda', +(.86 + r(i, 15) * .22).toFixed(2)]); }
   return o;
-})(), IGLESIA = [-24.6, 102.6];
+})(), IGLESIA = [-24.6, 103.5];
 function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
 function noise(x, z) {
   const i = Math.floor(x), j = Math.floor(z), u = smooth(x - i), v = smooth(z - j);
@@ -34,7 +47,7 @@ const fbm = (x, z) => noise(x, z) * .55 + noise(x * 2.1 + 7, z * 2.1) * .3 + noi
 const bytes = b => typeof Buffer != 'undefined' ? new Uint8Array(Buffer.from(b, 'base64')) : Uint8Array.from(atob(b), c => c.charCodeAt(0));
 const words = b => { const u = bytes(b); return new Uint16Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.length)); };
 const MAPS = root.MAPS || (typeof require != 'undefined' && require('./maps.js')), FM = new Float32Array((FN + 1) ** 2); let MAP;
-const RD = new Float32Array((N + 1) ** 2); // distancia a la carretera
+const RD = new Float32Array((N + 1) ** 2), RD0 = new Float32Array((N + 1) ** 2); // distancia a la carretera
 S.roadD = (x, z) => RD[clamp(Math.round(z - Z0), 0, N) * (N + 1) + clamp(Math.round(x + HALF), 0, N)];
 function makeRoad() { // la carretera baja por donde menos cuesta hasta el borde del mapa
   const K = 4, W = HALF * 2 / K, J0 = Math.ceil((118 - Z0) / K), n = (W + 1) ** 2, D = new Float32Array(n).fill(1e9), P = new Int32Array(n).fill(-1), open = new Set(), X = k => k % (W + 1) * K - HALF, Z = k => Math.floor(k / (W + 1)) * K + Z0;
@@ -47,8 +60,11 @@ function makeRoad() { // la carretera baja por donde menos cuesta hasta el borde
   for (let k = 0; k < 3; k++) { const q = [r[0]]; for (let i = 0; i < r.length - 1; i++) { const a = r[i], b = r[i + 1]; q.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } q.push(r[r.length - 1]); r = q; }
   ROAD.length = 0; ROAD.push(...even(r, 3)); RD.fill(99);
   let h = ROAD.map(q => height(q[0], q[1])); for (let k = 0; k < 14; k++) h = h.map((v, i) => i && i < h.length - 1 ? (h[i - 1] + v * 2 + h[i + 1]) / 4 : v);
-  const cut = new Map(); for (let q = 0; q < ROAD.length - 1; q++) { const a = ROAD[q], b = ROAD[q + 1]; for (let j = Math.floor(Math.min(a[1], b[1])) - 6; j <= Math.max(a[1], b[1]) + 6; j++) for (let i = Math.floor(Math.min(a[0], b[0])) - 6; i <= Math.max(a[0], b[0]) + 6; i++) { if (Math.abs(i) > HALF || j < Z0 || j > Z1) continue; const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((i - a[0]) * dx + (j - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = dist(i, j, a[0] + dx * t, a[1] + dz * t), k = (j - Z0) * (N + 1) + i + HALF; if (d < RD[k]) { RD[k] = d; cut.set(k, h[q] + (h[q + 1] - h[q]) * t); } } }
-  for (const [k, y] of cut) HM[k] += (y - HM[k]) * smooth(1.55 - RD[k] / 3.6);
+  carve(ROAD, h, 1.55 * 3.6, 3.6); RD0.set(RD);
+}
+function carve(ROAD, h, far, soft) { // explana el terreno bajo una carretera de altura h y apunta a qué distancia queda
+  const m = Math.ceil(far), cut = new Map(); for (let q = 0; q < ROAD.length - 1; q++) { const a = ROAD[q], b = ROAD[q + 1]; for (let j = Math.floor(Math.min(a[1], b[1])) - m; j <= Math.max(a[1], b[1]) + m; j++) for (let i = Math.floor(Math.min(a[0], b[0])) - m; i <= Math.max(a[0], b[0]) + m; i++) { if (Math.abs(i) > HALF || j < Z0 || j > Z1) continue; const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((i - a[0]) * dx + (j - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = dist(i, j, a[0] + dx * t, a[1] + dz * t), k = (j - Z0) * (N + 1) + i + HALF; const c = cut.get(k); if (!c || d < c[0]) cut.set(k, [d, h[q] + (h[q + 1] - h[q]) * t]); } }
+  for (const [k, [d, y]] of cut) { HM[k] += (y - HM[k]) * smooth((far - d) / soft); if (d < RD[k]) RD[k] = d; }
 }
 function even(p, need) { const out = [p[0]]; let left = need; for (let i = 1; i < p.length; i++) { let [ax, az] = p[i - 1]; const [bx, bz] = p[i]; let d = dist(ax, az, bx, bz); while (d >= left) { const f = left / d; ax += (bx - ax) * f; az += (bz - az) * f; out.push([ax, az]); d -= left; left = need; } left -= d; } out.push(p[p.length - 1]); return out; }
 const esc = (x, z) => [+(x * ESC).toFixed(2), +(HUB.z + (z - HUB.z) * ESC).toFixed(2)]; // de las coordenadas de los datos a las del juego
@@ -114,13 +130,14 @@ const BLDS = {
   cafe: { n: 'Cafetería', d: 'Quita el hambre.', cost: 5000, up: 70, r: 1.6, cap: 14, need: 'hun', pay: 8, joy: 4, star: 1, inv: 1 },
   aseos: { n: 'Aseos', d: 'Nadie los pide hasta que faltan.', cost: 1800, up: 20, r: 1.1, cap: 8, need: 'wc', pay: 0, joy: 2, star: 1, inv: 1 },
   alquiler: { n: 'Alquiler de esquís', d: 'Cuatro de cada diez vienen sin material.', cost: 6500, up: 80, r: 1.6, cap: 20, need: 'gear', pay: 15, joy: 5, star: 1, inv: 1 },
-  parking: { n: 'Aparcamiento', d: 'Caben 60 visitantes más.', cost: 4000, up: 20, r: 3.3, park: 60, star: 1, w: 3 },
+  acceso: { n: 'Acceso por carretera', d: 'Carretera, aparcamiento y taquilla en otro punto de la montaña. Reparte a la gente y caben 90 visitantes más.', cost: 9000, per: 60, up: 60, r: 4.4, park: 90, star: 1, w: 5, flat: .31 },
+  parking: { n: 'Aparcamiento', d: 'Caben 60 visitantes más.', cost: 4000, up: 20, r: 3.3, park: 60, star: 1, w: 3, flat: .27 },
   escuela: { n: 'Escuela de esquí', d: 'Los debutantes aprenden y se atreven con más.', cost: 9000, up: 130, r: 1.7, cap: 12, need: 'learn', pay: 24, joy: 10, star: 2, w: 4 },
   socorro: { n: 'Puesto de socorro', d: 'Los rescates tardan la mitad.', cost: 6000, up: 60, r: 1.4, star: 2, inv: 1 },
-  canon: { n: 'Cañón suelto', d: 'Fabrica nieve para las pistas que tenga al lado cuando hiela.', cost: 3200, up: 45, r: .5, star: 2, range: 40, inv: 1 },
+  canon: { n: 'Cañón suelto', d: 'Fabrica nieve para las pistas que tenga al lado cuando hiela.', cost: 3200, up: 45, r: .5, star: 2, range: 40, inv: 1, flat: .9 },
   restaurante: { n: 'Restaurante', d: 'Comida de verdad, mejor aún con vistas.', cost: 16000, up: 220, r: 2, cap: 34, need: 'hun', pay: 19, joy: 10, star: 3, w: 6 },
   terraza: { n: 'Terraza con música', d: 'Descanso y buen humor.', cost: 12000, up: 150, r: 1.9, cap: 26, need: 'tir', pay: 9, joy: 11, star: 3, w: 4 },
-  hotel: { n: 'Hotel', d: '40 camas: ingresos cada noche y clientes fijos.', cost: 55000, up: 700, r: 2.8, beds: 40, star: 3, w: 12 },
+  hotel: { n: 'Hotel', d: '40 camas: ingresos cada noche y clientes fijos.', cost: 55000, up: 700, r: 2.8, beds: 40, star: 3, w: 12, flat: .28 },
   spa: { n: 'Balneario', d: 'El capricho que más se recuerda.', cost: 30000, up: 350, r: 2, cap: 22, need: 'tir', pay: 28, joy: 18, star: 4, w: 9 }
 };
 const STAFF = {
@@ -163,7 +180,7 @@ S.start = g => {
   S.rebuild();
   const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
-    const slots = S.lots().flatMap(p => Array.from({ length: p == LOT ? 24 : 20 }, (_, i) => [p, i])); let car = null;
+    const slots = S.lots().flatMap(p => Array.from({ length: S.plazas(p) }, (_, i) => [p, i])); let car = null;
     for (let i = 0; i < back; i++) { if (i % 3 == 0) { const q = slots.shift(); car = null; if (q) { const p = S.slot(...q); car = { lot: q[0], i: q[1], n: Math.min(3, back - i), back: 0, path: lane(p[0], p[1], q[0]), s: 0, st: 'park', x: p[0], z: p[1], dir: p[2] + Math.PI, end: p[2], col: i % 8 }; R.cars.push(car); } } spawn(true, null, car); }
     planArrivals(true);
   }
@@ -316,9 +333,9 @@ S.pisteInfo = pts => {
   for (let i = 1; i < n; i++) { low = Math.min(low, h[i]); rise = Math.max(rise, h[i] - low); }
   for (let i = 0; i + 8 < n; i++) g.push((h[i] - h[i + 8]) / 16);
   g.sort((a, b) => a - b);
-  const s = g.length ? g[Math.floor(g.length * .8)] : 0, len = (n - 1) * 2;
+  const s = g.length ? g[Math.floor(g.length * .8)] : 0, max = g.length ? g[g.length - 1] : 0, len = (n - 1) * 2;
   const diff = s < .28 ? 0 : s < .43 ? 1 : s < .6 ? 2 : 3;
-  return { len, drop: h[0] - h[n - 1], rise, s, diff, cost: Math.round(len / ESC * 55 / 10) * 10 };
+  return { len, max, drop: h[0] - h[n - 1], rise, s, diff, cost: Math.round(len / ESC * 55 / 10) * 10 };
 };
 const inside = (x, z) => S.dentro(x, z) > 14;
 S.left = () => G.sum ? SUMMER - Math.floor(G.sum.w) : 0;
@@ -330,7 +347,10 @@ S.checkPiste = pts => {
   if (pts.some(p => !inside(p[0], p[1]))) return tx('Se sale de la montaña');
   if (i.drop < 4) return tx('Empieza arriba y dibuja cuesta abajo');
   if (i.rise > 6) return tx('Hay un tramo que sube demasiado');
-  for (const b of G.blds) if (b.t != 'canon' && pts.some(p => dist(p[0], p[1], b.x, b.z) < (BLDS[b.t]?.r || 1.6) + 1.4)) return tx('Choca con un edificio');
+  if (i.max > .95) return tx('Hay un cortado: nadie podría bajar por ahí');
+  for (const [x, z, r] of obras()) if (pts.some(p => dist(p[0], p[1], x, z) < r + 1.4)) return tx('Choca con un edificio');
+  if (Math.min(...pts.map(p => S.roadD(p[0], p[1]))) < 2.3 || pts.some(p => [CALLE, ATRAS].some(c => p[0] > c.a && p[0] < c.b && Math.abs(p[1] - c.at(p[0])) < 2))) return tx('Una pista no puede cruzar la carretera');
+  for (const l of G.lifts) for (const [x, z] of [[l.ax, l.az], [l.bx, l.bz]]) if (pts.some((p, k) => k > 4 && k < pts.length - 5 && dist(p[0], p[1], x, z) < 2)) return tx('Pasa por encima de la estación de un remonte');
   if (G.money < i.cost) return tx('No te llega el dinero');
 };
 S.liftInfo = (t, ax, az, bx, bz) => {
@@ -348,7 +368,14 @@ S.checkLift = (t, i) => {
   if (!inside(i.ax, i.az) || !inside(i.bx, i.bz)) return tx('Se sale de la montaña');
   if (i.rise < 3) return tx('Tiene que subir');
   if (i.rise / i.len > T.grad) return tx('Demasiado empinado para este remonte');
-  for (const b of G.blds) for (const [x, z] of [[i.ax, i.az], [i.bx, i.bz]]) if (dist(x, z, b.x, b.z) < (BLDS[b.t]?.r || 1.6) + 1.3) return tx('La estación choca con un edificio');
+  const E = [[i.ax, i.az], [i.bx, i.bz]], suelo = T.cls == 'suelo', ux = (i.bx - i.ax) / i.len, uz = (i.bz - i.az) / i.len, en = f => [i.ax + ux * f, i.az + uz * f];
+  if (!i.name) for (const [x, z] of E) if (relieve(x, z, 1.4) > .8) return tx('Demasiada pendiente para poner ahí la estación');
+  for (const [x, z, r] of obras()) { for (const e of E) if (dist(...e, x, z) < r + 1.3) return tx('La estación choca con un edificio'); if (segDist(x, z, i.ax, i.az, i.bx, i.bz) < r + .7) return tx('El remonte pasa por encima de un edificio'); }
+  for (const e of E) if (S.roadD(...e) < 2.4) return tx('La estación taparía la carretera');
+  if (suelo || T.cls == 'tren') for (let f = 1; f < i.len; f++) if (S.roadD(...en(f)) < 1.7) return tx('Este remonte va por el suelo y cortaría la carretera');
+  if (suelo) for (let f = 5; f < i.len - 5; f++) { const [x, z] = en(f); for (const p of G.pistes) for (let k = 1; k < p.pts.length; k++) if (dist(x, z, p.pts[k][0], p.pts[k][1]) < 3 && cruza([i.ax, i.az], [i.bx, i.bz], p.pts[k - 1], p.pts[k])) return tx('Este remonte va por el suelo y cortaría una pista'); }
+  const real = n => MAP.real.some(q => q[0] == n);
+  if (!R.quiet) for (const l of G.lifts) if (!(i.name && real(l.name))) { if (cruza([i.ax, i.az], [i.bx, i.bz], [l.ax, l.az], [l.bx, l.bz])) return tx('Se cruza con otro remonte'); for (let f = 0; f <= i.len; f += 2) if (segDist(...en(f), l.ax, l.az, l.bx, l.bz) < 1.7) return tx('Va pegado a otro remonte'); }
   for (const l of G.lifts) for (const [x, z] of [[l.ax, l.az], [l.bx, l.bz]]) if (dist(x, z, i.ax, i.az) < 2.4 || dist(x, z, i.bx, i.bz) < 2.4) return tx('Demasiado cerca de otro remonte');
   if (G.money < i.cost) return tx('No te llega el dinero');
 };
@@ -357,9 +384,9 @@ S.checkBld = (t, x, z) => {
   if (!S.abierto(T.inv)) return tx('Esta obra solo se puede hacer en verano');
   if (late(T.w)) return late(T.w);
   if (!inside(x, z)) return tx('Fuera de la estación');
-  if (slope(x, z) > (t == 'canon' ? 1 : .4)) return tx('Demasiada pendiente');
+  if (relieve(x, z, T.r) > (T.flat || .34)) return T.park ? tx('Demasiada pendiente para un aparcamiento') : tx('Demasiada pendiente');
   for (const [dx, dz] of DECOR) if (dist(x, z, dx, dz) < T.r + 1.7) return tx('Ahí ya hay una casa del pueblo');
-  if (S.roadD(x, z) < T.r + 1.2 || [CALLE, ATRAS].some(c => Math.abs(z - c.z) < T.r + 1.1 && x > c.a && x < c.b)) return tx('Taparía la carretera');
+  if (S.roadD(x, z) < T.r + 1.2 || [CALLE, ATRAS].some(c => Math.abs(z - c.at(x)) < T.r + 1.1 && x > c.a && x < c.b)) return tx('Taparía la carretera');
   if (Math.abs(x - LOT.x) < 4.3 + T.r && Math.abs(z - LOT.z) < 2.6 + T.r) return tx('Ahí está el aparcamiento');
   for (const b of G.blds) if (dist(x, z, b.x, b.z) < T.r + (BLDS[b.t]?.r || 1.6) + .3) return tx('Choca con otro edificio');
   for (const l of G.lifts) {
@@ -369,6 +396,9 @@ S.checkBld = (t, x, z) => {
   for (const p of G.pistes) if (p.pts.some(q => dist(x, z, q[0], q[1]) < T.r + (t == 'canon' ? 1.5 : 1.6))) return tx('Está encima de una pista');
   if (G.money < T.cost) return tx('No te llega el dinero');
 };
+const obras = () => [...G.blds.filter(b => b.t != 'canon').map(b => [b.x, b.z, BLDS[b.t]?.r || 1.6]), ...DECOR.map(d => [d[0], d[1], d[3] == 'iglesia' ? 2.4 : 1.7]), [LOT.x - 2.4, LOT.z, 2.6], [LOT.x + 2.4, LOT.z, 2.6]]; // todo lo que ocupa sitio en el suelo
+const relieve = (x, z, r) => { let a = 1e9, b = -1e9; for (let k = 0; k < 8; k++) { const h = height(x + Math.cos(k * .785) * r, z + Math.sin(k * .785) * r); a = Math.min(a, h); b = Math.max(b, h); } return (b - a) / (r * 2); }; // pendiente media bajo una obra de radio r
+const cruza = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
 function segDist(x, z, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
   return dist(x, z, ax + dx * t, az + dz * t);
@@ -390,7 +420,8 @@ S.liftPath = l => {
 
 /* ---------- Red: qué conecta con qué ---------- */
 S.rebuild = () => {
-  HM.set(HM0); for (const b of G.blds) if (b.t != 'canon') level(b.x, b.z, (BLDS[b.t]?.r || 1.6));
+  HM.set(HM0); RD.set(RD0); for (const b of G.blds) if (b.t != 'canon') level(b.x, b.z, (BLDS[b.t]?.r || 1.6));
+  for (const b of G.blds) if (b.road) carve(b.road, roadH(b.road), 3.4, 2.2);
   for (const p of G.pistes) if (!p.len) Object.assign(p, S.pisteInfo(p.pts));
   const near = (p, x, z, r) => { let b = -1, m = r; p.pts.forEach((q, i) => { const d = dist(q[0], q[1], x, z); if (d < m) { m = d; b = i; } }); return b; };
   for (const l of G.lifts) {
@@ -426,22 +457,53 @@ const off = l => l.closed || l.ob; S.off = off;
 S.openP = openP;
 S.CERCA = 40 * ESC;
 S.linked = p => G.lifts.some(l => R.lift[l.id].out.some(o => o.p == p)) || G.pistes.some(q => R.pj[q.id].br.some(b => b.p == p) || R.pj[q.id].end.some(b => b.p == p));
-S.exits = p => { const e = p.pts[p.pts.length - 1]; return dist(e[0], e[1], HUB.x, HUB.z) < S.CERCA || G.lifts.some(l => dist(l.ax, l.az, e[0], e[1]) < REACH) || R.pj[p.id].end.length > 0; };
+S.exits = p => { const e = p.pts[p.pts.length - 1]; return dist(e[0], e[1], HUB.x, HUB.z) < S.CERCA || G.blds.some(b => b.road && dist(e[0], e[1], b.x, b.z) < REACH) || G.lifts.some(l => dist(l.ax, l.az, e[0], e[1]) < REACH) || R.pj[p.id].end.length > 0; };
 
 /* ---------- Construir ---------- */
 const obra = w => w && G.sum && !libre() ? { k: 'nueva', w, W: w } : null;
-function built(kind, o, cost) { G[kind].push(o); pay(-cost, 'obras'); o.cost = cost; o.day = G.day; S.rebuild(); S.on('built', { kind, o }); return o; }
+function built(kind, o, cost) { G[kind].push(o); pay(-cost, 'obras'); o.cost = cost; o.day = G.day; if (!R.quiet || kind == 'blds') S.rebuild(); S.on('built', { kind, o }); return o; }
 S.addPiste = (pts) => {
   const i = S.pisteInfo(pts), used = G.pistes.map(p => p.name);
   return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...i, ...snowFor(pts), q: 90, ob: obra(2) }, i.cost);
 };
 S.addLift = (t, i) => built('lifts', { id: G.nid++, t, ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost);
-S.addBld = (t, x, z, a) => built('blds', { id: G.nid++, t, x, z, a, use: 0, earn: 0, ob: obra(BLDS[t].w) }, BLDS[t].cost);
+S.addBld = (t, x, z, a, via) => built('blds', { id: G.nid++, t, x, z, a, use: 0, earn: 0, ob: obra(BLDS[t].w), ...(via ? { road: via.road, main: via.main } : {}) }, via ? via.cost : BLDS[t].cost);
 S.remove = (kind, o, full) => {
   if (!full && !S.canDel(kind, o)) return tx('Eso solo se puede desmontar en verano');
   G[kind] = G[kind].filter(q => q != o); S.rebuild();
   pay(Math.round(o.cost * (full ? 1 : .4)), 'obras'); S.on('removed', { kind, o });
 };
+
+/* ---------- Accesos por carretera ---------- */
+S.useful = b => !b.ob && G.lifts.some(l => !off(l) && dist(l.ax, l.az, b.x, b.z) < 46 * ESC && (R.lift[l.id]?.out.length || R.lift[l.id]?.links.length)); // solo viene gente si hay un remonte al lado
+S.booth = b => { const s = Math.sin(b.a || 0), k = Math.cos(b.a || 0); return [b.x + 3.1 * s, b.z + 3.1 * k]; };
+const ruta = b => { if (b.id && b._r && b._r[0] == b.road) return b._r[1]; let r = b.road; if (b.main) { let j = 0, m = 1e9; ROAD.forEach((q, i) => { const d = dist(q[0], q[1], r[0][0], r[0][1]); if (d < m) { m = d; j = i; } }); r = [...ROAD.slice(0, j), ...r]; } if (b.id) Object.defineProperty(b, '_r', { value: [b.road, r], enumerable: false, configurable: true, writable: true }); return r; };
+function roadH(p) { let h = p.map(q => height(q[0], q[1])); const a = h[0], z = h[h.length - 1]; for (let k = 0; k < 40; k++) h = h.map((v, i) => i == 0 ? a : i >= h.length - 1 ? z : (h[i - 1] + v * 2 + h[i + 1]) / 4); return h; }
+S.planAcc = (x, z) => { // busca por dónde llegaría la carretera: sin grandes cuestas, sin cortar pistas y rodeando los edificios
+  const T = BLDS.acceso, [gx, gz] = grad(x, z), a = Math.hypot(gx, gz) > .02 ? Math.atan2(gx, gz) : 0; // el aparcamiento se pone a lo largo de la ladera, con la taquilla cuesta arriba
+  const r = { x, z, a, err: S.checkBld('acceso', x, z) }; if (r.err) return r;
+  const K = 4, W = HALF * 2 / K, w1 = W + 1, n = w1 * w1, D = new Float32Array(n).fill(1e9), P = new Int32Array(n).fill(-1), done = new Uint8Array(n), no = new Uint8Array(n), goal = new Uint8Array(n), hs = new Float32Array(n), X = k => k % w1 * K - HALF, Z = k => Math.floor(k / w1) * K + Z0, id = (u, v) => clamp(Math.round((v - Z0) / K), 0, W) * w1 + clamp(Math.round((u + HALF) / K), 0, W);
+  for (let k = 0; k < n; k++) hs[k] = height(X(k), Z(k));
+  const ban = (u, v, R, t) => { const c = Math.ceil(R / K); for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) { const k = id(u + i * K, v + j * K); if (dist(X(k), Z(k), u, v) < R) no[k] = Math.max(no[k], t); } };
+  for (const p of G.pistes) for (const q of p.pts) ban(q[0], q[1], 3.4, 1); for (const [u, v, R] of obras()) ban(u, v, R + 2.4, 2); for (const l of G.lifts) { ban(l.ax, l.az, 3.4, 2); ban(l.bx, l.bz, 3.4, 2); }
+  for (const c of [CALLE, ATRAS]) for (let u = c.a; u < c.b; u += 3) ban(u, c.at(u), 3, 2); ban(HUB.x, HUB.z, 9, 2);
+  ROAD.forEach((q, i) => { if (q[1] > 118) goal[id(...q)] = 1; }); const ot = G.blds.filter(b => b.road); for (const b of ot) b.road.forEach((q, i) => { if (i < b.road.length - 5) { goal[id(...q)] = 1; } });
+  const kx = Math.cos(a), kz = -Math.sin(a), heap = [], push = (d, k) => { let i = heap.push([d, k]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= d) break; heap[i] = heap[p]; heap[p] = [d, k]; i = p; } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { let i = 0; for (; ;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= l[0]) break; heap[i] = heap[c]; i = c; } heap[i] = l; } return t; };
+  const ini = [1, -1].map(s => { const k = id(x + kx * 8.5 * s, z + kz * 8.5 * s); D[k] = 0; push(0, k); return [k, s]; }), J = []; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if ((i || j) && !(Math.abs(i) == 2 && j % 2 == 0) && !(Math.abs(j) == 2 && i % 2 == 0)) J.push([i, j, Math.hypot(i, j) * K]);
+  let e = -1; while (heap.length) {
+    const [d, k] = pop(); if (done[k]) continue; done[k] = 1; const i = k % w1, j = Math.floor(k / w1); if (goal[k] || i == 0 || i == W || j == W) { e = k; break; }
+    for (const [u, v, l] of J) { const p = i + u, q = j + v; if (p < 0 || p > W || q < 0 || q > W) continue; const m = q * w1 + p; if (done[m] || no[m] == 2 || no[m] == 1 && !R.quiet) continue; const g = Math.abs(hs[k] - hs[m]) / l; if (g > .3) continue; const c = d + l * (1 + (g / .1) ** 2 + (g > .15 ? 8 : 0) + Math.max(0, slope(X(m), Z(m)) - .5) * 5 + no[m] * 12) + (p == 0 || p == W || q == W ? 90 : 0); if (c < D[m]) { D[m] = c; P[m] = k; push(c, m); } }
+  }
+  if (e < 0) { r.err = tx('No hay forma de llevar una carretera hasta aquí'); return r; }
+  let o = [], k = e; for (; k >= 0; k = P[k]) { o.push([X(k), Z(k)]); if (P[k] < 0) break; } const s = (ini.find(q => q[0] == k) || [0, 1])[1];
+  let pre = null; if (goal[e]) { let m = 1e9, b0, i0; for (const b of [null, ...ot]) (b ? b.road : ROAD).forEach((q, i, l) => { const d = dist(q[0], q[1], ...o[0]); if (d < m && !(b && i > l.length - 5)) { m = d; b0 = b; i0 = i; } }); o[0] = [...(b0 ? b0.road : ROAD)[i0]]; r.main = !b0 || b0.main; if (b0) pre = b0.road.slice(0, i0); }
+  o.push([x + kx * 5.2 * s, z + kz * 5.2 * s]); for (let k = 0; k < 3; k++) { const q = [o[0]]; for (let i = 0; i < o.length - 1; i++) { const A = o[i], B = o[i + 1]; q.push([A[0] * .75 + B[0] * .25, A[1] * .75 + B[1] * .25], [A[0] * .25 + B[0] * .75, A[1] * .25 + B[1] * .75]); } q.push(o[o.length - 1]); o = q; }
+  o = even(o, 3); const h = roadH(o); r.grade = 0; for (let i = 2; i < o.length; i++) r.grade = Math.max(r.grade, Math.abs(h[i] - h[i - 2]) / dist(...o[i], ...o[i - 2]));
+  r.len = o.length * 3; r.neu = o; r.road = [...(pre || []), ...o].map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]); r.main = !!r.main; r.cost = Math.round((T.cost + T.per * r.len) / 100) * 100;
+  if (r.grade > (R.quiet ? .27 : .2)) r.err = tx('La carretera tendría demasiada cuesta'); else if (G.money < r.cost) r.err = tx('No te llega el dinero'); return r;
+};
+S.near = (x, z) => G.lifts.filter(l => dist(l.ax, l.az, x, z) < 46 * ESC).length; // remontes a los que se llega andando
+const ACC = { cerler: [[-66, -198], [-256, -398]], masella: [[-334, -20], [-296, -44]], grandvalira: [[-425, -262], [-139.94, -301.94], [144.1, 124.1]] }; // Ampriu y Castanesa; La Molina; Pas de la Casa, Grau Roig y El Tarter
 
 /* ---------- Trazado automático y estación ya montada ---------- */
 S.route = (ax, az, bx, bz, seed = 1) => { // camino de bajada razonable entre dos puntos
@@ -468,6 +530,7 @@ S.ready = (map, name) => { // remontes reales más representativos y pistas apro
     const pts = S.makePts(Array.from({ length: p.length / 2 }, (_, i) => esc(p[i * 2], p[i * 2 + 1]))); G.pistes.push({ id: G.nid++, name: n || tx('Enlace') + ' ' + ++nn, pts, ...S.pisteInfo(pts), diff, ...snowFor(pts), q: 90, ob: null, day: 0 }); }
   S.rebuild(); const inutil = G.lifts.filter(l => !R.lift[l.id].out.length); if (inutil.length) { G.lifts = G.lifts.filter(l => !inutil.includes(l)); S.rebuild(); }
   put('cafe', 11, 88, 0); put('aseos', 13, 94, 0); put('alquiler', -9, 90, 0); for (const [x, z] of [[-24, 91], [19, 91], [-35, 91], [30, 91], ...(map == 'cerler' ? [] : [[41, 91], [-46, 91]])]) put('parking', x, z, 0); put('escuela', -14, 90, 0);
+  for (const [x, z] of ACC[map] || []) { let hecho = 0; for (let r = 0; r < 34 && !hecho; r += 3) for (let k = 0; k < (r ? 16 : 1) && !hecho; k++) { const u = x + Math.cos(k * .3927) * r, v = z + Math.sin(k * .3927) * r; if (S.checkBld('acceso', u, v)) continue; const q = S.planAcc(u, v); if (!q.err) { S.addBld('acceso', +u.toFixed(2), +v.toFixed(2), q.a, q); hecho = 1; } } }
   const top = G.lifts.map(l => [l, height(l.bx, l.bz)]).sort((a, b) => b[1] - a[1])[1]; if (top) put('restaurante', top[0].bx + 4.5, top[0].bz, 0);
   for (const p of G.pistes.filter(p => alti(...p.pts[p.pts.length - 1]) < 14).slice(0, 4)) { const e = p.pts[p.pts.length - 7]; put('canon', e[0] + 2.6, e[1], 0); }
   for (const k of ['lifts', 'pistes', 'blds']) for (const o of G[k]) o.cost = Math.round((o.cost || 0) * .3);
@@ -478,7 +541,7 @@ S.ready = (map, name) => { // remontes reales más representativos y pistas apro
 /* ---------- Demanda ---------- */
 S.totalLen = () => G.pistes.reduce((a, p) => a + (openP(p) && S.linked(p) ? p.len / ESC : 0), 0);
 S.fair = () => Math.round(12 + 1.0 * Math.sqrt(S.totalLen()) + G.lifts.reduce((a, l) => a + (off(l) ? 0 : LIFTS[l.t].fair || 0), 0));
-S.capacity = () => 70 + G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.park || 0) + (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)) + (!b.ob && b.t == 'parking' ? ((b.lv || 1) - 1) * 40 : 0), 0);
+S.capacity = () => 70 + G.blds.reduce((a, b) => a + (b.ob ? 0 : (b.road && !S.useful(b) ? 0 : BLDS[b.t]?.park || 0) + (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)) + (!b.ob && b.t == 'parking' ? ((b.lv || 1) - 1) * 40 : 0), 0);
 S.demand = (w = G.fc[0]) => {
   const len = S.totalLen(); if (!len || !w) return 0;
   const kinds = new Set(G.pistes.filter(openP).map(p => p.diff)).size;
@@ -487,15 +550,17 @@ S.demand = (w = G.fc[0]) => {
   if (G.ad) d *= ADS[G.ad.k].f;
   return Math.round(d + G.boost);
 };
-S.lots = () => [LOT, ...G.blds.filter(b => b.t == 'parking')];
+S.lots = () => [LOT, ...G.blds.filter(b => (b.t == 'parking' || b.t == 'acceso') && !b.ob)];
+const cols = p => p == LOT ? 12 : p.t == 'acceso' ? 14 : 10; S.plazas = p => cols(p) * 2;
 S.slot = (p, i) => { // plaza i de un aparcamiento, en coordenadas del mapa
-  const cols = p == LOT ? 12 : 10, c = i % cols, r = Math.floor(i / cols), lx = (c - (cols - 1) / 2) * .63, lz = r ? 1.25 : -1.25, k = Math.cos(p.a || 0), s = Math.sin(p.a || 0);
+  const n = cols(p), c = i % n, r = Math.floor(i / n), lx = (c - (n - 1) / 2) * .63, lz = r ? 1.25 : -1.25, k = Math.cos(p.a || 0), s = Math.sin(p.a || 0);
   return [p.x + lx * k + lz * s, p.z - lx * s + lz * k, (p.a || 0) + (r ? Math.PI : 0)];
 };
-function lane(x, z, lot) { // de la carretera a un punto, por las calles del pueblo y entrando al aparcamiento por un lado
+function lane(x, z, lot) {
+  if (lot?.road) { const r = ruta(lot), k = Math.cos(lot.a || 0), q = Math.sin(lot.a || 0), u = (x - lot.x) * k - (z - lot.z) * q, path = even([...r, [lot.x + u * k, lot.z - u * q], [x, z]], 1.5); path.road = Math.max(0, r.length * 3 - 6); return path; } // de la carretera a un punto, por las calles del pueblo y entrando al aparcamiento por un lado
   const end = [[x, z]]; let e = [x, z];
-  if (lot) { const w = (lot == LOT ? 12 : 10) * .315 + .7, k = Math.cos(lot.a || 0), q = Math.sin(lot.a || 0), at = d => [lot.x + d * k, lot.z - d * q], near = p => Math.min(Math.abs(p[1] - CALLE.z), S.roadD(...p)), u = (x - lot.x) * k - (z - lot.z) * q; e = near(at(w)) < near(at(-w)) ? at(w) : at(-w); end.unshift(e, at(u)); }
-  const side = (c, z0) => [-1, 1].map(s => { const o = [], x0 = z0; for (let X = x0; s < 0 ? X >= c.a : X <= c.b; X += s * 3) o.push([X, c.z]); return o; });
+  if (lot) { const w = cols(lot) * .315 + .7, k = Math.cos(lot.a || 0), q = Math.sin(lot.a || 0), at = d => [lot.x + d * k, lot.z - d * q], near = p => Math.min(Math.abs(p[1] - CALLE.at(p[0])), S.roadD(...p)), u = (x - lot.x) * k - (z - lot.z) * q; e = near(at(w)) < near(at(-w)) ? at(w) : at(-w); end.unshift(e, at(u)); }
+  const side = (c, z0) => [-1, 1].map(s => { const o = [], x0 = z0; for (let X = x0; s < 0 ? X >= c.a : X <= c.b; X += s * 3) o.push([X, c.at(X)]); return o; });
   let ja = ROAD.length - 1; ROAD.forEach((q, i) => { if (q[1] > 105 && Math.abs(q[1] - ATRAS.z) < Math.abs(ROAD[ja][1] - ATRAS.z)) ja = i; });
   const ways = [[ROAD, null, 0], ...side(CALLE, -4).map(o => [ROAD, o]), ...side(ATRAS, ROAD[ja][0]).map(o => [ROAD.slice(0, ja + 1), o])]; let best, bd = 1e9;
   for (const [m, o] of ways) (o || m).forEach((q, i) => { const d = dist(q[0], q[1], e[0], e[1]) + (o ? .4 : 0); if (d < bd) { bd = d; best = o ? [m, o.slice(0, i + 1)] : [m.slice(0, i + 1), []]; } });
@@ -506,7 +571,7 @@ function planArrivals(late) {
   R.planned = S.totalLen() > 0;
   const n = Math.min(620, S.capacity(), S.demand()), beds = G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)), 0), free = [];
   R.turned = Math.max(0, S.demand() - S.capacity()); R.cars = R.cars.filter(c => late && c.st == 'park');
-  for (const p of S.lots()) for (let i = 0; i < (p == LOT ? 24 : 20); i++) if (!R.cars.some(c => c.lot == p && c.i == i)) free.push([p, i]);
+  for (const p of S.lots()) if (!p.road || S.useful(p)) { let n = 0; for (let i = 0; i < S.plazas(p); i++) if (!R.cars.some(c => c.lot == p && c.i == i)) free.push([p, i, n++ + Math.random() * 9]); } free.sort((a, b) => a[2] - b[2]); // se reparten entre todos los accesos
   let left = n - Math.min(Math.round(beds * .7), n), t = () => OPEN - .6 + Math.pow(Math.random(), 1.4) * 4.2; R.come = [];
   for (let k = n - left; k > 0; k -= 2) R.come.push({ t: t(), n: Math.min(2, k), hotel: 1 });
   while (left > 0) { const k = free.length ? Math.min(left, pick([2, 2, 3, 3, 4, 4])) : Math.min(left, 40); R.come.push(free.length ? { t: t(), n: k, slot: free.shift() } : { t: OPEN + Math.random() * 2, n: k, bus: 1 }); left -= k; }
@@ -544,7 +609,8 @@ function spawn(atHub, at, car, hotel) {
     hun: Math.random() * 35, wc: Math.random() * 35, tir: Math.random() * 15, gear: atHub || Math.random() > .4, learn: skill == 0 && Math.random() < .5, col: Math.floor(Math.random() * 10), board: Math.random() < .3,
     leaveH: 14.2 + Math.random() * 2.6, runs: 0, did: {}, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
   };
-  if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
+  if (!atHub && car?.lot?.road) { const b = car.lot, [x, z] = S.booth(b); goTo(g, x + Math.random() * 1.4 - .7, z, 'ticket'); }
+  else if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
   else { goTo(g, 6 + Math.random() * 2 - 1, 91.7, 'ticket'); }
   R.guests.push(g);
 }
@@ -554,7 +620,8 @@ function mood(g, d, why) {
   if (why) { g.th = why; if (Math.abs(d) >= 2) { const k = (d < 0 ? '-' : '+') + why; if (!g.did[k]) { g.did[k] = 1; G.ops[k] = (G.ops[k] || 0) + 1; } } }
 }
 function freeGuest(g) { g.st = 'walk'; g.b = null; goTo(g, g.x, g.z, 'think'); }
-function goHome(g) { g.leave = true; const e = g.car && g.car.st == 'park' ? g.car : g.hotel || STOP, j = e == STOP ? 1.2 : .3; goTo(g, e.x + (Math.random() - .5) * j, e.z + (Math.random() - .5) * j, 'home'); }
+function goHome(g) { g.leave = true; let e = g.car && g.car.st == 'park' ? g.car : g.hotel || STOP; if (dist(e.x, e.z, g.x, g.z) > 90) { let m = 1e9; for (const q of [STOP, ...G.blds.filter(b => b.road && !b.ob)]) { const d = dist(q.x, q.z, g.x, g.z); if (d < m) { m = d; e = q; } } } // si queda lejos, vuelve en la lanzadera desde el acceso más cercano
+  const j = e == STOP || e.road ? 1.2 : .3; goTo(g, e.x + (Math.random() - .5) * j, e.z + (Math.random() - .5) * j, 'home'); }
 function findBld(g, r) {
   const wants = [];
   if (!g.gear) wants.push('gear');
@@ -566,7 +633,7 @@ function findBld(g, r) {
   }
   return false;
 }
-const atHub = g => dist(g.x, g.z, HUB.x, HUB.z) < 24 * ESC;
+const atHub = g => dist(g.x, g.z, HUB.x, HUB.z) < 24 * ESC || G.blds.some(b => b.road && !b.ob && dist(g.x, g.z, b.x, b.z) < 14 * ESC);
 function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
   const hub = atHub(g);
   if (G.h > g.leaveH || g.sat < 14) return goHome(g);
@@ -763,8 +830,8 @@ S.answer = yes => { const e = EVENTS[G.ev.k]; G.ev = null; say(yes ? e.yes() : e
 const N0 = f => G.lifts.filter(f).length;
 const lifts = c => N0(l => !l.ob && c.includes(LIFTS[l.t].cls));
 S.MISSIONS = [
-  { t: 'Pon tu primer remonte', d: 'Abre Remontes, elige uno y marca dos puntos: uno junto a la taquilla y otro más arriba.', ok: () => G.lifts.length > 0, r: 3000, go: 'lift' },
-  { t: 'Dibuja la primera pista', d: 'Abre Pista y arrastra desde lo alto del remonte cuesta abajo hasta el pueblo.', ok: () => G.lifts.some(l => R.lift[l.id].out.length), r: 3000, go: 'piste' },
+  { t: 'Pon tu primer remonte', d: 'Pulsa Construir, elige un remonte y toca dos puntos: uno junto a la taquilla y otro más arriba.', ok: () => G.lifts.length > 0, r: 3000, go: 'lift' },
+  { t: 'Dibuja la primera pista', d: 'En Construir, Pistas, toca la salida del remonte y sigue tocando cuesta abajo hasta el pueblo.', ok: () => G.lifts.some(l => R.lift[l.id].out.length), r: 3000, go: 'piste' },
   { t: 'Abre la temporada', d: 'Remontes y pistas solo se construyen de abril a noviembre. Cuando estés listo, pulsa «Abrir temporada».', ok: () => !G.sum, r: 2000 },
   { t: 'Recibe a 25 visitantes', d: 'Ya pueden venir. Acelera el tiempo con los botones de velocidad.', ok: () => G.visitors >= 25, r: 2000, p: () => [G.visitors, 25] },
   { t: 'Que nadie pase hambre', d: 'Construye una cafetería y unos aseos cerca de la taquilla.', ok: () => G.blds.some(b => b.t == 'cafe') && G.blds.some(b => b.t == 'aseos'), r: 2500, go: 'build' },
@@ -782,7 +849,8 @@ S.MISSIONS = [
   { t: 'Cabinas sobre el valle', d: 'Inaugura una telecabina, un funicular o un teleférico.', ok: () => lifts(['cabina', 'vaiven', 'tren']) > 0, r: 25000, go: 'lift' },
   { t: 'Consigue 4 estrellas', d: '6.000 visitantes en total y 60 de fama.', ok: () => G.stars >= 4, r: 30000, p: () => [G.visitors, 6000] },
   { t: 'Un pueblo con vida', d: 'Remodela la plaza del pueblo en verano.', ok: () => G.vil > 1, r: 15000 },
-  { t: 'Leyenda de la montaña', d: 'Alcanza 5 estrellas: 15.000 visitantes y 68 de fama.', ok: () => G.stars >= 5, r: 60000, p: () => [G.visitors, 15000] }
+  { t: 'Leyenda de la montaña', d: 'Alcanza 5 estrellas: 15.000 visitantes y 68 de fama.', ok: () => G.stars >= 5, r: 60000, p: () => [G.visitors, 15000] },
+  { t: 'Otra puerta de entrada', d: 'Construye un acceso por carretera en otro punto de la montaña, con un remonte al lado.', ok: () => G.blds.some(b => b.road && S.useful(b)), r: 12000, go: 'acc' }
 ];
 
 /* ---------- Bucle ---------- */

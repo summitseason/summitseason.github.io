@@ -1,46 +1,70 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Summit Season</title>
-<meta name="description" content="Build and run your own ski resort on the real terrain of the Pyrenees. Free 3D game in your browser, in English, Spanish, French and German.">
+<meta name="description" content="Build and run your own ski resort on real mountain terrain. Free 3D game in your browser, in English, Spanish, French and German.">
 <link rel="canonical" href="https://summitseason.github.io/">
-<meta property="og:type" content="website"><meta property="og:title" content="Summit Season"><meta property="og:description" content="Build and run your own ski resort on the real terrain of the Pyrenees. Free 3D game in your browser, in English, Spanish, French and German.">
+<meta property="og:type" content="website"><meta property="og:title" content="Summit Season"><meta property="og:description" content="Build and run your own ski resort on real mountain terrain. Free 3D game in your browser, in English, Spanish, French and German.">
 <meta property="og:url" content="https://summitseason.github.io/"><meta property="og:image" content="https://summitseason.github.io/img/portada.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#141a21"><link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c2f57"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="img/icono.svg">
 <link rel="stylesheet" href="style.css">
 </head><body>
 <canvas id="c" aria-label="Montaña de la estación"></canvas>
 <div id="tags" aria-hidden="true"></div>
+<div id="pins"></div>
 <header id="top" hidden>
+  <button id="burger" class="ib" data-p="menu" aria-label="Menú"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 8h18M5 14h18M5 20h18"/></svg></button>
   <div id="who"><b id="rname"></b><span id="stars"></span></div>
   <dl id="nums">
-    <div><dt data-i>Caja</dt><dd id="money"></dd></div>
-    <div><dt data-i>Hoy</dt><dd id="ppl"></dd></div>
-    <div><dt data-i>Fama</dt><dd id="rep"></dd></div>
-    <div id="wx"><dt id="wxn"></dt><dd id="wxt"></dd></div>
+    <div data-p="money"><dt data-i>Caja</dt><dd id="money"></dd></div>
+    <div data-p="people"><dt data-i>Hoy</dt><dd id="ppl"></dd></div>
+    <div data-p="people"><dt data-i>Fama</dt><dd id="rep"></dd></div>
+    <div id="wx" data-p="snow"><dt id="wxn"></dt><dd id="wxt"></dd></div>
   </dl>
   <div id="time"><div><b id="clock"></b><span id="date"></span></div>
     <div id="speed" role="group" aria-label="Velocidad"><button data-v="0" aria-label="Pausa"><i class="pa"></i></button><button data-v="1" aria-label="Normal">1×</button><button data-v="2" aria-label="Doble">2×</button><button data-v="5" aria-label="Muy rápido">5×</button></div></div>
 </header>
-<aside id="goal" hidden></aside>
+<button id="goal" hidden></button>
+<div id="side" hidden><button id="tilt" class="ib" aria-label="Inclinar la vista"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 22L11 9l5 8 3-5 5 10zM19 6h5M21.500 3.500V8.500"/></svg></button><button id="casa" class="ib" aria-label="Ir al pueblo"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 14L14 5l10 9M7 12v11h14V12M12 23v-6h4v6"/></svg></button></div>
 <div id="event" hidden></div>
 <section id="sheet" hidden></section>
 <div id="season" hidden><span></span><button data-s="works" data-i>Obras</button><button class="go" data-s="open" data-i>Abrir temporada</button></div>
 <nav id="dock" hidden></nav>
-<div id="hint" hidden></div>
+<section id="plan" hidden></section>
 <div id="toasts" role="status"></div>
 <div id="tip" hidden></div>
 <div id="ski" hidden>
-  <div id="skin"><b id="kmh">0</b><span>km/h</span></div><div id="skit"></div>
-  <button id="kl" aria-label="Girar a la izquierda">‹</button><button id="kr" aria-label="Girar a la derecha">›</button><button id="kb" data-i>Frenar</button><button id="kx" data-i>Salir</button>
+  <div id="kpad"></div><div id="knob" hidden><i></i></div>
+  <div id="khead"><button id="kx" class="round" aria-label="Salir"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M7 7l14 14M21 7L7 21"/></svg></button><div id="krun"><div><i id="kdot"></i><b id="kname"></b><span id="ktime"></span></div><div class="bar"><i id="kbar"></i></div></div></div>
+  <div id="kopt"><button id="kv"></button><button id="kt"></button></div>
+  <div id="kguide" hidden></div>
+  <div id="kspeed"><b id="kmh">0</b><span>km/h</span></div>
+  <button id="kb" data-i>Frenar</button>
+  <div id="kend" hidden><h2 id="ktitle"></h2><dl id="kres"></dl><div class="row"><button id="kback" data-i>Volver a la estación</button><button id="kagain" class="go" data-i>Otra bajada</button></div></div>
 </div>
 <main id="title">
-  <div><div id="langs" role="group" aria-label="Idioma"></div><h1>Summit Season</h1><p data-i>Elige montaña, tiende los remontes, dibuja las pistas y haz que quieran volver.</p>
-  <div id="load" data-i>Preparando la nieve…</div>
-  <div id="start" hidden><button id="cont" class="go" hidden></button>
+  <div id="tbar"><div id="langs" role="group" aria-label="Idioma"></div><button id="son" class="ib" aria-label="Sonido"></button></div>
+  <section id="home">
+    <h1><img src="img/logo.svg" alt="Summit Season" width="1000" height="364"></h1>
+    <p data-i>Construye tu propia estación de esquí en una montaña de verdad.</p>
+    <div id="load"><span data-i>Preparando la nieve…</span><i></i></div>
+    <div id="start" hidden><button id="cont" hidden></button><button id="nueva" class="go" data-i>Crear mi estación</button></div><p class="cred"><a href="credits.html">© OpenStreetMap, Copernicus, ESA</a></p>
+  </section>
+  <section id="pick" hidden>
+    <div id="phead"><button id="atras" class="ib" aria-label="Volver"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M17 6l-8 8 8 8"/></svg></button><h2 data-i>¿Dónde la construyes?</h2></div>
+    <div id="paises" role="group" aria-label="País"></div>
     <div id="maps" role="group" aria-label="Montaña"></div><p id="mapd"></p>
-    <div class="row"><button id="new"><b data-i>Empezar de cero</b><small data-i>Montaña vacía y 60.000 €</small></button><button id="sand"><b>Sandbox</b><small data-i>Todo gratis y sin límites</small></button><button id="ready"><b data-i>Estación construida</b><small data-i>Con sus pistas y remontes reales</small></button></div><p id="warn" hidden></p></div><p class="cred"><a href="credits.html">© OpenStreetMap, Copernicus, ESA</a></p></div>
+    <h2 data-i>¿Cómo quieres jugar?</h2>
+    <div id="modos" role="group" aria-label="Modo de juego">
+      <button id="new"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 23L11 8l5 9 3-5 6 11zM9 12l2 2 2-2"/></svg><span><b data-i>Empezar de cero</b><small data-i>Montaña vacía y 60.000 €. Crece temporada a temporada.</small></span></button>
+      <button id="sand"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M8.500 14c-3-4-6-2-6 0s3 4 6 0 3-4 5.500 0 6 6 9 4 2.500-6 0-7-6 1-9 3M11 14"/></svg><span><b>Sandbox</b><small data-i>Todo gratis, sin límites y sin esperar obras.</small></span></button>
+      <button id="ready"><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 9L26 3M14 6v6M8 12h12M9 12v8h10v-8M8 23h12"/></svg><span><b data-i>Estación construida</b><small data-i>Dirige la de verdad, con sus pistas y remontes reales.</small></span></button>
+    </div>
+    <button id="go" class="go"></button>
+  </section>
+  <p id="warn" hidden></p>
 </main>
+<div id="ask" hidden><div role="dialog" aria-modal="true" aria-labelledby="askt"><h2 id="askt"></h2><p id="askp"></p><div class="row"><button id="askn"></button><button id="asky" class="go"></button></div></div></div>
 <script src="lib/three.min.js"></script>
-<script src="lang.js"></script><script src="lang-en.js"></script><script src="lang-fr.js"></script><script src="lang-de.js"></script><script src="maps.js"></script><script src="sim.js"></script><script src="view.js"></script><script src="ui.js"></script>
+<script src="lang.js"></script><script src="lang-en.js"></script><script src="lang-fr.js"></script><script src="lang-de.js"></script><script src="maps.js"></script><script src="sim.js"></script><script src="arbol.js"></script><script src="remonte.js"></script><script src="gente.js"></script><script src="view.js"></script><script src="bajada.js"></script><script src="ui.js"></script>
 </body></html>
