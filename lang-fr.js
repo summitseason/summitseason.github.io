@@ -887,6 +887,12 @@
 "Agosto tranquilo": "Août calme",
 "Despejado": "Dégagé",
 "Hasta ahí llega: {0}": "Pour cette distance : {0}",
-"Hazlo en dos tramos: pon otro remonte donde acabe este": "Faites-le en deux tronçons : placez une autre remontée là où celle-ci arrive"
+"Hazlo en dos tramos: pon otro remonte donde acabe este": "Faites-le en deux tronçons : placez une autre remontée là où celle-ci arrive",
+"Preparando el terreno": "Préparation du terrain",
+"Echando los cimientos": "Coulage des fondations",
+"Levantando la estructura": "Montage de la structure",
+"Cerrando los muros": "Montage des murs",
+"Montando el tejado": "Pose du toit",
+"Rematando la obra": "Finitions"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { fr: ["La Marmotte", "Les Mélèzes", "L’Épaule", "Couloir Nord", "L’Adret", "Ruisseau Gelé", "Le Belvédère", "Les Névés", "La Corniche", "Le Renard", "Pas du Loup", "La Cheminée", "Le Balcon", "Longue Crête", "L’Écureuil", "Le Glacier", "Le Lagopède", "L’Hermine", "Grande Traverse", "Le Retour", "Les Hauts Pins", "L’Aigle", "Les Gorges", "La Combe", "Le Vautour", "Lune Froide", "Les Bouleaux", "Le Mur", "La Promenade", "Dernier Soleil"] });

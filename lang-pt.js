@@ -887,6 +887,12 @@
 "Con cañones": "Com canhões de neve",
 "Remontes": "Meios mecânicos",
 "Hasta ahí llega: {0}": "Até ali chega: {0}",
-"Hazlo en dos tramos: pon otro remonte donde acabe este": "Faça em dois trechos: coloque outro meio mecânico onde este termina"
+"Hazlo en dos tramos: pon otro remonte donde acabe este": "Faça em dois trechos: coloque outro meio mecânico onde este termina",
+"Preparando el terreno": "Preparando o terreno",
+"Echando los cimientos": "Fazendo a fundação",
+"Levantando la estructura": "Erguendo a estrutura",
+"Cerrando los muros": "Fechando as paredes",
+"Montando el tejado": "Montando o telhado",
+"Rematando la obra": "Últimos acabamentos"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { pt: ["A Marmota", "Os Lariços", "O Ombro", "Canaleta Norte", "Lado do Sol", "Riacho Gelado", "O Mirante", "O Nevado", "A Cornija", "A Raposa", "Passo do Lobo", "A Chaminé", "A Varanda", "Crista Longa", "O Esquilo", "A Geleira", "A Perdiz", "O Arminho", "Grande Travessia", "A Volta", "Pinheiros Altos", "A Águia", "O Desfiladeiro", "A Concha", "O Abutre", "Lua Fria", "As Bétulas", "O Paredão", "O Passeio", "Último Sol"] });

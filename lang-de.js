@@ -887,6 +887,12 @@
 "Agosto tranquilo": "Ruhiger August",
 "Despejado": "Klar",
 "Hasta ahí llega: {0}": "So weit reicht: {0}",
-"Hazlo en dos tramos: pon otro remonte donde acabe este": "Bau es in zwei Abschnitten: Ein weiterer Lift beginnt, wo dieser endet"
+"Hazlo en dos tramos: pon otro remonte donde acabe este": "Bau es in zwei Abschnitten: Ein weiterer Lift beginnt, wo dieser endet",
+"Preparando el terreno": "Gelände wird vorbereitet",
+"Echando los cimientos": "Fundament wird gegossen",
+"Levantando la estructura": "Rohbau wächst",
+"Cerrando los muros": "Wände werden geschlossen",
+"Montando el tejado": "Dach wird gedeckt",
+"Rematando la obra": "Letzte Arbeiten"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { de: ["Murmeltier", "Lärchenhang", "Die Schulter", "Nordrinne", "Sonnenseite", "Eisbach", "Panorama", "Firnfeld", "Wächte", "Fuchsweg", "Wolfspass", "Der Kamin", "Balkon", "Langer Grat", "Eichhörnchen", "Gletscher", "Schneehuhn", "Hermelin", "Große Querung", "Talabfahrt", "Hochwald", "Adler", "Klamm", "Die Mulde", "Geier", "Kalter Mond", "Birkenhang", "Steilhang", "Bummelweg", "Abendsonne"] });

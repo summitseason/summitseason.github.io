@@ -887,6 +887,12 @@
 "Con cañones": "Con cannoni da neve",
 "Remontes": "Impianti",
 "Hasta ahí llega: {0}": "Fin lì arriva: {0}",
-"Hazlo en dos tramos: pon otro remonte donde acabe este": "Fallo in due tronchi: metti un altro impianto dove finisce questo"
+"Hazlo en dos tramos: pon otro remonte donde acabe este": "Fallo in due tronchi: metti un altro impianto dove finisce questo",
+"Preparando el terreno": "Preparazione del terreno",
+"Echando los cimientos": "Getto delle fondamenta",
+"Levantando la estructura": "Montaggio della struttura",
+"Cerrando los muros": "Chiusura dei muri",
+"Montando el tejado": "Posa del tetto",
+"Rematando la obra": "Ultime finiture"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { it: ["La Marmotta", "I Larici", "La Spalla", "Canalone Nord", "Il Solatio", "Rio Gelato", "Belvedere", "Il Nevaio", "La Cornice", "La Volpe", "Passo del Lupo", "Il Camino", "Il Balcone", "Cresta Lunga", "Lo Scoiattolo", "Il Ghiacciaio", "La Pernice", "L’Ermellino", "Gran Traverso", "Il Rientro", "I Pini Alti", "L’Aquila", "La Gola", "La Conca", "L’Avvoltoio", "Luna Fredda", "Le Betulle", "Il Muro", "La Passeggiata", "Ultimo Sole"] });
