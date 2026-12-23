@@ -150,34 +150,44 @@ function makeNoise() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = (y * n + x) * 4, a = h[y * n + x], q = clamp((a - .5) * 1.9 + .5, 0, 1); d[k] = q * 255; d[k + 1] = per(x, y, 40) * 160 + per(x, y, 90) * 95; d[k + 2] = clamp(.5 + (h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n]) * 7, 0, 1) * 255; d[k + 3] = clamp(.5 + (h[(y + 1) % n * n + x] - h[(y + n - 1) % n * n + x]) * 7, 0, 1) * 255; }
   const t = new T.DataTexture(d, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+// tono de la roca y la pedrera de cada montaña; el resto del suelo sale de img/<id>-suelo.png (R verdor, G bosque, B agua-nada-hielo)
+const ROCA = {aspen:[1.202,1.032,0.766],baqueira:[1.154,1.048,0.797],catedral:[1.166,1.023,0.811],cerler:[1.158,1.042,0.8],chamonix:[1.106,1.035,0.859],cortina:[1.122,1.02,0.858],garmisch:[1.05,1.031,0.918],grandvalira:[1.135,1.054,0.81],jackson:[1.115,1.023,0.861],kitzbuhel:[1.13,1.05,0.82],masella:[1.139,1.043,0.817],nevado:[1.204,1.005,0.791],niseko:[1.129,1.063,0.808],sierranevada:[1.169,1.032,0.799],stanton:[1.121,1.032,0.847],vail:[1.194,1.042,0.764],valdisere:[1.131,1.034,0.836],valgardena:[1.115,1.018,0.868],valthorens:[1.12,1.039,0.841],verbier:[1.132,1.034,0.834],whistler:[1.111,1.04,0.849],zermatt:[1.12,1.037,0.843]};
 const TERRAIN = `
 vec3 wn=normalize(vWN);float hgt=vW.y-12.;vec2 p=vW.xz;float dcam=length(vViewPosition);
 vec4 n1=texture2D(tNoise,p*.013),n2=texture2D(tNoise,p*.083),n3=texture2D(tNoise,p*.47),n4=texture2D(tNoise,p*2.3);
 float near1=1.-smoothstep(60.,220.,dcam),near2=1.-smoothstep(6.,34.,dcam);vec2 suv=(p-uO)/uS;
-vec3 sat=pow(texture2D(tSat,suv).rgb,vec3(2.2)),ver=pow(texture2D(tVer,suv).rgb,vec3(2.2));float lum=dot(sat,vec3(.33));
+vec3 sat=pow(texture2D(tSat,suv).rgb,vec3(2.2)),su=texture2D(tVer,suv).rgb;float lum=dot(sat,vec3(.33));
 float steep=1.-wn.y+(n2.r-.5)*.12+(n3.r-.5)*.07*near1;
-vec4 sn=texture2D(tSnow,vec2((clamp((vW.y-uLH.x)/(uLH.y-uLH.x),0.,1.)*19.+.5)/20.,.5));float dep=sn.r*120.;
+vec4 sn=texture2D(tSnow,vec2((clamp((vW.y-uLH.x)/(uLH.y-uLH.x),0.,1.)*19.+.5)/20.,.5));float dep=sn.r*120.,snow0=smoothstep(0.,12.,dep);
 #ifdef NEAR
 float wood=texture2D(tTree,suv).r;
 #else
-float wood=smoothstep(-.004,.012,sat.g-sat.r)*(1.-smoothstep(.1,.3,lum));
+float wood=max(su.g*(1.-snow0),smoothstep(-.004,.012,sat.g-sat.r)*(1.-smoothstep(.1,.3,lum))*snow0);
 #endif
 float pe=texture2D(tNoise,vec2(p.x+p.y*.6,vW.y*1.6+p.y*.4)*.16).r;float rock=smoothstep(.31,.54,steep)*smoothstep(.34,.56,pe+steep*.18),seen=smoothstep(.12,.42,lum+(n2.r-.5)*.16);
 // la nieve se queda antes donde la foto de invierno la enseña y en lo llano
 float cover=smoothstep(3.,20.,dep+(seen-.6)*16.*(1.-smoothstep(25.,60.,dep)*.8)+(n2.r-.5)*20.+(n3.r-.5)*12.-steep*10.);
 cover=max(cover,smoothstep(.04,.4,sn.g+(n3.r-.5)*.12)*(1.-rock*.5))*smoothstep(0.,7.,dep);
 float snow=cover*(1.-rock*mix(.4,.2,smoothstep(40.,110.,dep)));
-vec3 stone=mix(vec3(.105,.098,.092),vec3(.3,.285,.265),n3.r*.6+n2.g*.4)*(.7+n1.r*.6);
-vec3 soil=mix(ver*(.72+.3*n3.r+.28*n4.r),stone*.8+ver*.25,rock*.75);
+vec3 stone=mix(vec3(.105,.098,.092),vec3(.3,.285,.265),n3.r*.6+n2.g*.4)*(.7+n1.r*.6)*mix(vec3(1.),uRoca,.55);
+// suelo sin nieve: del verdor sale pedrera, pasto seco o prado, con manchas, matas y sendas de ganado propias
+vec3 soil=stone*.6;if(snow<.995){float vj=su.r+(n1.r-.5)*.34+(n2.r-.5)*.34+(n3.r-.5)*.22*near1-steep*.22,mata=n3.r*.55+n4.r*.45;
+vec3 seco=mix(vec3(.105,.092,.04),vec3(.215,.18,.088),n2.g*.5+mata*.5),prado=mix(vec3(.032,.062,.016),vec3(.088,.128,.04),n2.g*.45+mata*.55);prado=mix(prado,vec3(.125,.135,.05),smoothstep(.5,.8,n1.g*.5+n2.r*.5)*.5);
+vec3 grava=mix(vec3(.115,.108,.1),vec3(.29,.275,.255),n3.g*.5+mata*.5)*uRoca*(.72+.5*smoothstep(.25,.75,n1.r*.6+n2.r*.4));
+float verde=smoothstep(.1,.36,vj+(n4.r-.5)*.3*near1);soil=mix(grava,mix(seco,prado,smoothstep(.34,.72,vj)),verde);
+if(near1>0.)soil*=1.-.2*near1*verde*smoothstep(.06,.16,steep)*smoothstep(.45,.95,sin(hgt*7.+n2.r*9.+n3.r*2.));
+float canto=smoothstep(.5,.66,pe*.6+n2.g*.25+n3.r*.15+steep*.35)*(1.-verde*.8);soil=mix(soil,stone*.8,max(rock*.85,canto*.75));
+soil=mix(soil,stone*.95,smoothstep(.82,.88,n4.g*.55+n3.g*.45+(1.-vj)*.12)*near2*.6);soil=mix(soil,vec3(.5,.56,.6)*(.8+.3*n2.r),smoothstep(.62,.86,su.b+(n2.r-.5)*.3+(n3.r-.5)*.2)*.7);}
 vec3 white=vec3(.68,.735,.81)*(.9+.1*n2.r)*mix(1.,clamp(lum*1.35,.8,1.04),.4);white*=mix(vec3(1.),vec3(.84,.86,.87),smoothstep(.3,.9,sn.b));white=mix(white,vec3(.5,.62,.72),smoothstep(.4,.9,sn.a)*smoothstep(.5,.75,n2.g*.5+n3.r*.5)*.6);
-vec3 floorc=mix(vec3(.03,.034,.02),ver*.75,.45)*(.6+.8*n3.r);vec3 under=mix(floorc,white*.72,smoothstep(.4,.7,n3.r*.5+n4.g*.5)*.8*snow);
+vec3 floorc=mix(vec3(.028,.032,.014),soil*.6,.35)*(.6+.8*n3.r);vec3 under=mix(floorc,white*.72,smoothstep(.4,.7,n3.r*.5+n4.g*.5)*.8*snow);
 vec3 alb=mix(soil,white,snow);
 #ifdef NEAR
-alb=mix(alb,mix(mix(ver*.7,sat*.9,snow),under,near1*.6),wood*.66);
+alb=mix(alb,mix(mix(vec3(.034,.05,.016)*(.7+.6*n2.r),sat*.9,snow),under,near1*.6),wood*mix(.8,.66,snow));
 #else
-alb=mix(alb,mix(ver*.8,mix(sat*.75,white,smoothstep(.45,.85,n2.r*.5+n3.r*.5)*.45),snow),wood);
+alb=mix(alb,mix(vec3(.026,.04,.014)*(.45+n3.r*.6+n2.r*.5),mix(sat*.75,white,smoothstep(.45,.85,n2.r*.5+n3.r*.5)*.45),snow),wood);
 #endif
-float rough=mix(.95,.72,snow);vec2 g=((n2.ba-.5)*.16+(n3.ba-.5)*.3*near1+(n4.ba-.5)*.3*near2)*mix(1.4,.55,snow);
+float agua=(1.-smoothstep(.12,.34,su.b))*(1.-snow);alb=mix(alb,vec3(.018,.042,.055),agua);
+float rough=mix(mix(.95,.22,agua),.72,snow);vec2 g=(1.-agua)*((n2.ba-.5)*.16+(n3.ba-.5)*.3*near1+(n4.ba-.5)*.3*near2)*mix(1.4,.55,snow);
 #ifdef NEAR
 vec4 m=texture2D(tMask,suv);vec4 dd=texture2D(tDir,suv);
 float edge=(n3.r-.5)*.25*near1;float gr=smoothstep(.35,.62,m.r+edge);
@@ -204,15 +214,15 @@ vec2 vu=(p-vec2(-50.,78.))/96.;if(vu.x>0.&&vu.x<1.&&vu.y>0.&&vu.y<1.){vec4 vt=te
 #ifdef NEAR
 if(uFlat>0.){float sl=length(wn.xz)/max(wn.y,.05);float okf=1.-smoothstep(uFlat*.82,uFlat*1.05,sl);alb=mix(alb*vec3(.72,.66,.68),mix(alb,vec3(.1,.55,.25),.62),okf);}
 #endif
-diffuseColor.rgb=alb*mix(1.,vAO,.6-.35*snow)*mix(1.,.93+.14*n1.g,snow);
+diffuseColor.rgb=alb*mix(1.,max(vAO,.68*(1.-snow)),.95-.7*snow)*mix(1.,.93+.14*n1.g,snow);
 `;
 V.uRide = { value: 0 }; V.flat = { value: 0 }; // pendiente máxima de lo que se está colocando: tiñe de verde el terreno que sirve
-function terrainMat(near, sat, ver) {
+function terrainMat(near, sat, ver, id) {
   const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tSat: { value: sat }, tVer: { value: ver }, tNoise: { value: noiseT }, uO: { value: near ? new T.Vector2(-HALF, Z0) : new T.Vector2(-FAR, FZ) }, uS: { value: near ? HALF * 2 : FAR * 2 } }, uSnow, near ? { tVil: { value: vilT }, tMask: { value: maskT }, tDir: { value: dirT }, tTree: { value: treeT }, uFlat: V.flat, uRide: V.uRide } : {});
+    Object.assign(s.uniforms, { tSat: { value: sat }, tVer: { value: ver }, uRoca: { value: new T.Vector3(...(ROCA[id] || [1.12, 1.04, .84])) }, tNoise: { value: noiseT }, uO: { value: near ? new T.Vector2(-HALF, Z0) : new T.Vector2(-FAR, FZ) }, uS: { value: near ? HALF * 2 : FAR * 2 } }, uSnow, near ? { tVil: { value: vilT }, tMask: { value: maskT }, tDir: { value: dirT }, tTree: { value: treeT }, uFlat: V.flat, uRide: V.uRide } : {});
     s.vertexShader = (near ? '#define NEAR\nattribute vec2 pei;varying vec2 vPe;\n' : '') + 'attribute float ao;varying vec3 vW;varying vec3 vWN;varying float vAO;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normal;vAO=ao;\n#ifdef NEAR\nvPe=pei;\n#endif');
-    s.fragmentShader = (near ? '#define NEAR\nuniform sampler2D tMask,tDir,tTree,tVil;uniform float uFlat,uRide;varying vec2 vPe;\n' : '') + 'uniform sampler2D tSat,tVer,tNoise,tSnow;uniform vec2 uLH;uniform vec2 uO;uniform float uS;varying vec3 vW;varying vec3 vWN;varying float vAO;\n' + s.fragmentShader.replace('#include <map_fragment>', TERRAIN)
+    s.fragmentShader = (near ? '#define NEAR\nuniform sampler2D tMask,tDir,tTree,tVil;uniform float uFlat,uRide;varying vec2 vPe;\n' : '') + 'uniform sampler2D tSat,tVer,tNoise,tSnow;uniform vec3 uRoca;uniform vec2 uLH;uniform vec2 uO;uniform float uS;varying vec3 vW;varying vec3 vWN;varying float vAO;\n' + s.fragmentShader.replace('#include <map_fragment>', TERRAIN)
       .replace('#include <tonemapping_fragment>', near ? '{vec2 gc=floor(p*170.);float gh=fract(sin(dot(gc,vec2(12.99,78.23)))*43758.54);float gv=fract(gh*7.+dot(normalize(vViewPosition),vec3(31.,17.,23.)));gl_FragColor.rgb+=vec3(1.,1.02,1.06)*smoothstep(.9965,1.,gh)*smoothstep(.55,1.,gv)*snow*(1.-smoothstep(1.,7.,dcam))*dot(gl_FragColor.rgb,vec3(.4));}\n#include <tonemapping_fragment>' : '#include <tonemapping_fragment>').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(normalize(wn-vec3(g.x,0.,g.y)),0.)).xyz);');
   };
   m.extensions = { derivatives: true }; m.customProgramCacheKey = () => near ? 'cerca' : 'lejos'; return m;
@@ -676,9 +686,9 @@ V.snow = now => { // lleva la nieve de cada altura a la textura que usan suelo, 
 
 /* ---------- Cada montaña ---------- */
 let decor, shown; const imgs = {};
-const photo = f => imgs[f] || (imgs[f] = new Promise((ok, no) => new T.TextureLoader().load('img/' + f + '.jpg', t => { t.flipY = false; t.anisotropy = small ? 4 : 8; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; ok(t); }, undefined, e => { delete imgs[f]; no(e); })));
+const photo = f => imgs[f] || (imgs[f] = new Promise((ok, no) => new T.TextureLoader().load('img/' + f + (f.endsWith('-suelo') ? '.png' : '.jpg'), t => { t.flipY = false; t.anisotropy = f.endsWith('-suelo') ? 1 : small ? 4 : 8; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; ok(t); }, undefined, e => { delete imgs[f]; no(e); })));
 const datos = {}, ficha = id => S.MAPS[id].hm ? Promise.resolve() : datos[id] || (datos[id] = new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'maps/' + id + '.js'; e.onload = ok; e.onerror = () => { delete datos[id]; e.remove(); no(); }; document.head.append(e); }));
-V.load = id => Promise.all([ficha(id), photo(id), photo(id + '-lejos'), photo(id + '-verano'), photo(id + '-lejos-verano')]).then(t => { V.sat = V.sat || {}; V.sat[id] = t.slice(1); });
+V.load = id => Promise.all([ficha(id), photo(id), photo(id + '-lejos'), photo(id + '-suelo'), photo(id + '-lejos-suelo')]).then(t => { V.sat = V.sat || {}; V.sat[id] = t.slice(1); });
 // Malla por trozos que comparten vértices, para no dibujar lo que queda fuera de cámara
 function surface(n, cell, x0, z0, f, parts, lods = [1]) {
   const w = n + 1, p = new Float32Array(w * w * 3); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * w + i; p[k * 3] = i * cell + x0; p[k * 3 + 1] = f(i, j, k); p[k * 3 + 2] = j * cell + z0; }
@@ -706,8 +716,8 @@ let surf; let peiA = null; V.peina = p => { // para cada vértice junto a la pis
 V.setMap = () => {
   if (shown == S.MAP.id && V.cual == S.cual) return; V.cual = S.cual; shown = S.MAP.id; for (const k in V.sat) if (k != shown) { for (const t of V.sat[k]) t.dispose(); delete V.sat[k]; for (const f in imgs) if (f == k || f.startsWith(k + '-')) delete imgs[f]; } V.reset = true; for (const o of [ground, far, decor, banks]) if (o) { scene.remove(o); o.traverse(k => k.geometry && k.geometry.dispose()); }
   if (treeT) treeT.dispose(); const floor = new Uint8Array(S.MAP.treeA); const tw = HALF / 2 + 1; for (let j = 158; j < tw; j++) for (let i = 0; i < tw; i++) if (clearing(i * 4 - HALF, j * 4 + Z0)) floor[j * tw + i] = 0; treeT = new T.DataTexture(floor, tw, tw, T.LuminanceFormat); treeT.unpackAlignment = 1; treeT.magFilter = treeT.minFilter = T.LinearFilter; treeT.needsUpdate = true;
-  const [a, b, a2, b2] = V.sat[shown]; uSnow.uLH.value.set(S.lo, S.hi); surf = surface(S.N, S.CELL, -HALF, Z0, (i, j, k) => S.HM[k], 16, [1, 2, 4]); paintVillage(); ground = meshes(surf, terrainMat(true, a, a2), true); scene.add(ground);
-  far = meshes(surface(S.FN, FC, -FAR, FZ, (i, j, k) => { const x = i * FC - FAR, z = j * FC + FZ, m = S.dentro(x, z); return m > 10 ? S.FM[k] - 60 : m >= 0 ? height(x, z) - .2 : S.FM[k]; }, 4), terrainMat(false, b, b2), false); scene.add(far);
+  const [a, b, a2, b2] = V.sat[shown]; uSnow.uLH.value.set(S.lo, S.hi); surf = surface(S.N, S.CELL, -HALF, Z0, (i, j, k) => S.HM[k], 16, [1, 2, 4]); paintVillage(); ground = meshes(surf, terrainMat(true, a, a2, shown), true); scene.add(ground);
+  far = meshes(surface(S.FN, FC, -FAR, FZ, (i, j, k) => { const x = i * FC - FAR, z = j * FC + FZ, m = S.dentro(x, z); return m > 10 ? S.FM[k] - 60 : m >= 0 ? height(x, z) - .2 : S.FM[k]; }, 4), terrainMat(false, b, b2, shown), false); scene.add(far);
   plantTrees(); village(); lastSun = -9; V.snow(true);
 };
 /* ---------- Arranque ---------- */
