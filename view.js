@@ -500,6 +500,11 @@ V.screen = (x, y, z) => { P3.set(x, y, z).project(cam); return P3.z > 1 ? null :
 /* ---------- Vistas previas ---------- */
 let ghost, gkey, ribbon, rings = [], guide; const gm = new T.MeshBasicMaterial({ color: 0x1f9d55, transparent: true, opacity: .7, side: T.DoubleSide, depthTest: false, toneMapped: false });
 V.ribbon = (pts, col, w = 2.6) => { if (ribbon) { scene.remove(ribbon); ribbon.geometry.dispose(); ribbon = null; } if (!pts || pts.length < 2) return; const [v, ix] = strip(pts, -w / 2, w / 2, .15); gm.color.copy(lin(col)); ribbon = ribbonMesh(v, ix, gm); ribbon.renderOrder = 9; };
+let cerco, cercoK = ''; const cercoM = new T.MeshBasicMaterial({ color: lin('#f0b23c'), transparent: true, opacity: .85, side: T.DoubleSide, depthTest: false, toneMapped: false });
+V.cerco = (x, z, r) => { // hasta dónde llega un remonte que sale de aquí: una línea sobre el terreno
+  const k = r ? [x.toFixed(1), z.toFixed(1), r].join() : ''; if (k == cercoK) return; cercoK = k; if (cerco) { scene.remove(cerco); cerco.geometry.dispose(); cerco = null; } if (!r) return;
+  const n = clamp(Math.round(r * 1.5), 48, 360), v = [], ix = [], w = clamp(r * .013, .15, 3); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; for (const q of [r - w, r]) { const X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; v.push(X, height(X, Z) + .15, Z); } if (i < n && S.dentro(x + Math.cos(a) * r, z + Math.sin(a) * r) > 0) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+  cerco = ribbonMesh(v, ix, cercoM); cerco.renderOrder = 7; };
 const ringMesh = (x, z, r, col) => { const p = [], ix = [], t = Math.max(.05, r * .014); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; for (const k of [r - t, r + t]) { const X = x + Math.cos(a) * k, Z = z + Math.sin(a) * k; p.push(X, height(X, Z) + .12, Z); } if (i < 64) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const m = ribbonMesh(p, ix, new T.MeshBasicMaterial({ color: lin(col), transparent: true, opacity: .9, side: T.DoubleSide, depthTest: false, toneMapped: false })); m.renderOrder = 8; return m; };
 let gring; V.ghost = (t, x, z, a, ok) => {
   if (gring) { scene.remove(gring); gring.geometry.dispose(); gring = null; }

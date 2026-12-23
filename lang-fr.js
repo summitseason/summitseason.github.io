@@ -885,6 +885,8 @@
 "Última semana, con fiesta de despedida en el pueblo.": "Dernière semaine, avec une fête d’adieu au village.",
 "Vacaciones de invierno": "Vacances d’hiver",
 "Agosto tranquilo": "Août calme",
-"Despejado": "Dégagé"
+"Despejado": "Dégagé",
+"Hasta ahí llega: {0}": "Pour cette distance : {0}",
+"Hazlo en dos tramos: pon otro remonte donde acabe este": "Faites-le en deux tronçons : placez une autre remontée là où celle-ci arrive"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { fr: ["La Marmotte", "Les Mélèzes", "L’Épaule", "Couloir Nord", "L’Adret", "Ruisseau Gelé", "Le Belvédère", "Les Névés", "La Corniche", "Le Renard", "Pas du Loup", "La Cheminée", "Le Balcon", "Longue Crête", "L’Écureuil", "Le Glacier", "Le Lagopède", "L’Hermine", "Grande Traverse", "Le Retour", "Les Hauts Pins", "L’Aigle", "Les Gorges", "La Combe", "Le Vautour", "Lune Froide", "Les Bouleaux", "Le Mur", "La Promenade", "Dernier Soleil"] });

@@ -69,7 +69,7 @@ function carve(ROAD, h, far, soft) { // explana el terreno bajo una carretera de
 function even(p, need) { const out = [p[0]]; let left = need; for (let i = 1; i < p.length; i++) { let [ax, az] = p[i - 1]; const [bx, bz] = p[i]; let d = dist(ax, az, bx, bz); while (d >= left) { const f = left / d; ax += (bx - ax) * f; az += (bz - az) * f; out.push([ax, az]); d -= left; left = need; } left -= d; } out.push(p[p.length - 1]); return out; }
 const esc = (x, z) => [+(x * ESC).toFixed(2), +(HUB.z + (z - HUB.z) * ESC).toFixed(2)]; // de las coordenadas de los datos a las del juego
 S.setMap = id => {
-  if (MAP && MAP.id == id) return; MAP = S.MAP = MAPS[id]; MAP.id = id; L.sur = !!MAP.sur; if (!MAP.esc) { MAP.esc = 1; MAP.sc /= ESC; MAP.real = MAP.real.map(q => [q[0], q[1], ...esc(q[2], q[3]), ...esc(q[4], q[5])]); } const y = m => H0 + (m / 10 + MAP.zero - MAP.h0) / MAP.sc, h = words(MAP.hm), f = words(MAP.far);
+  if (MAP && MAP.id == id) return; MAP = S.MAP = MAPS[id]; MAP.id = id; L.sur = !!MAP.sur; if (!MAP.esc) { MAP.esc = 1; MAP.sc /= ESC; MAP.real = MAP.real.map(q => [q[0], q[1], ...esc(q[2], q[3]), ...esc(q[4], q[5])]); } for (const T of Object.values(LIFTS)) T.max = T.m / MAP.sc; const y = m => H0 + (m / 10 + MAP.zero - MAP.h0) / MAP.sc, h = words(MAP.hm), f = words(MAP.far);
   MAP.treeA = MAP.treeA || bytes(MAP.tree); S.lo = 1e9; S.hi = -1e9; const M = N / ESC, g = (i, j) => h[(j < 0 ? 0 : j > M ? M : j) * (M + 1) + (i < 0 ? 0 : i > M ? M : i)], cu = (a, b, c, d) => (9 * (b + c) - a - d) / 16, fila = (i, j) => i % 2 ? cu(g((i - 3) / 2, j), g((i - 1) / 2, j), g((i + 1) / 2, j), g((i + 3) / 2, j)) : g(i / 2, j);
   const raw = new Float32Array((N + 1) ** 2); for (let j = 0; j <= N; j += 2) for (let i = 0; i <= N; i++) raw[j * (N + 1) + i] = fila(i, j / 2); for (let j = 1; j < N; j += 2) for (let i = 0; i <= N; i++) { const q = a => raw[clamp(a, 0, N) * (N + 1) + i]; raw[j * (N + 1) + i] = cu(q(j - 3), q(j - 1), q(j + 1), q(j + 3)); }
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -142,24 +142,25 @@ const ronda = g => { // al acabar de esquiar, parte de la gente se queda a tomar
 /* ---------- Catálogo ---------- */
 const DIFF = [
   { k: 'verde', color: '#1f9d55' }, { k: 'azul', color: '#1769d2' }, { k: 'roja', color: '#dc2430' }, { k: 'negra', color: '#17171c' }];
+// max: longitud máxima en metros reales; S.setMap la pasa a la escala de cada mapa.
 // cls: suelo, silla, cabina, vaiven (dos coches que suben y bajan a la vez). wind: a qué ritmo sigue con ventisca. w: semanas de obra.
 const LIFTS = {
-  telecuerda: { n: 'Telecuerda', g: 'De arrastre', d: 'Una cuerda y a sujetarse. Lo más barato para el jardín de nieve.', base: 1200, per: 30, sp: 2.6, gap: 2.6, cap: 1, up: 50, max: 26, grad: .3, star: 1, cls: 'suelo', y: .3, w: 1, inv: 1, wind: .6 },
-  cinta: { n: 'Cinta', g: 'De arrastre', d: 'Para debutantes. Corta y cómoda.', base: 3000, per: 55, sp: 2.8, gap: 3, cap: 1, up: 110, max: 48, grad: .3, star: 1, cls: 'suelo', y: 0, w: 2, inv: 1, wind: .6 },
-  telesqui: { n: 'Telesquí de plato', g: 'De arrastre', d: 'Arrastra uno a uno. A los debutantes no les gusta.', base: 6500, per: 80, sp: 4.6, gap: 5, cap: 1, up: 240, max: 125, grad: .6, star: 1, cls: 'suelo', y: .95, w: 3, wind: .6, joy: -.05 },
-  ancla: { n: 'Telesquí de ancla', g: 'De arrastre', d: 'Arrastra de dos en dos: el doble de gente que el de plato.', base: 9000, per: 95, sp: 4.8, gap: 5, cap: 2, up: 300, max: 135, grad: .55, star: 1, cls: 'suelo', y: 1, w: 3, wind: .6, joy: -.05 },
-  biplaza: { n: 'Telesilla biplaza', g: 'Telesillas', d: 'Antiguo y tranquilo, pero llega a donde no llega un telesquí.', base: 14000, per: 140, sp: 4.6, gap: 7, cap: 2, up: 420, max: 170, grad: 1, star: 1, cls: 'silla', y: 1.5, w: 5, wind: .5 },
-  telesilla: { n: 'Telesilla triplaza', g: 'Telesillas', d: 'Pinza fija y tres plazas.', base: 20000, per: 190, sp: 5.4, gap: 8.5, cap: 3, up: 620, max: 190, grad: 1, star: 2, cls: 'silla', y: 1.6, w: 6, wind: .55 },
-  cuatro: { n: 'Telesilla cuatriplaza', g: 'Telesillas', d: 'El caballo de batalla de cualquier estación.', base: 26000, per: 220, sp: 5.6, gap: 8.5, cap: 4, up: 740, max: 210, grad: 1, star: 2, cls: 'silla', y: 1.6, w: 7, wind: .6, joy: .1 },
-  rapido: { n: 'Telesilla desembragable', g: 'Telesillas', d: 'Seis plazas y el doble de veloz.', base: 48000, per: 320, sp: 9.5, gap: 13, cap: 6, up: 1150, max: 250, grad: 1, star: 3, cls: 'silla', y: 1.6, w: 8, wind: .65, joy: .3, fair: 1 },
-  burbuja: { n: 'Telesilla con burbuja', g: 'Telesillas', d: 'Ocho plazas con cubierta y asiento caliente. Encanta los días de frío.', base: 72000, per: 400, sp: 11, gap: 15, cap: 8, up: 1500, max: 280, grad: 1, star: 4, cls: 'silla', y: 1.7, w: 9, wind: .85, joy: .5, warm: 1, fair: 1.8 },
-  telemix: { n: 'Telemix', g: 'Cabinas', d: 'Mezcla sillas y cabinas en el mismo cable: cada cual elige.', base: 80000, per: 420, sp: 10.5, gap: 14, cap: 8, up: 1600, max: 290, grad: 1.1, star: 4, cls: 'silla', y: 1.9, w: 9, wind: .75, joy: .5, warm: .5, fair: 2 },
-  cabina: { n: 'Telecabina', g: 'Cabinas', d: 'Diez plazas a cubierto: gusta aunque haga frío.', base: 95000, per: 460, sp: 11, gap: 19, cap: 10, up: 1900, max: 340, grad: 1.1, star: 3, cls: 'cabina', y: 2.2, w: 10, wind: 1, joy: .5, warm: 1, fair: 2.5 },
-  tricable: { n: 'Telecabina tricable', g: 'Cabinas', d: 'Cabinas de 28 plazas sobre tres cables. Salva valles enteros y no la para el viento.', base: 240000, per: 700, sp: 15, gap: 36, cap: 28, up: 3400, max: 480, grad: 1.1, star: 5, cls: 'cabina', y: 3.4, w: 13, wind: 1, joy: .8, warm: 1, fair: 5 },
-  funicular: { fuera: 1, n: 'Funicular', g: 'Grandes obras', d: 'Dos trenes sobre raíles. Ni el viento ni la niebla lo detienen.', base: 110000, per: 380, sp: 13, cap: 60, dwell: 5, up: 1700, max: 220, grad: .9, star: 3, cls: 'tren', y: .2, w: 12, wind: 1, joy: .5, warm: 1, fair: 2.5 },
-  teleferico: { n: 'Teleférico', g: 'Grandes obras', d: 'Dos cabinas de 45 plazas y casi sin torres. Con ventisca no funciona.', base: 160000, per: 300, sp: 17, cap: 45, dwell: 6, up: 2300, max: 460, grad: 1.2, star: 4, cls: 'vaiven', y: 3.6, w: 12, wind: 0, joy: .9, warm: 1, fair: 4 }
+  telecuerda: { n: 'Telecuerda', g: 'De arrastre', d: 'Una cuerda y a sujetarse. Lo más barato para el jardín de nieve.', base: 1200, per: 30, sp: 2.6, gap: 2.6, cap: 1, up: 50, max: 250, grad: .3, star: 1, cls: 'suelo', y: .3, w: 1, inv: 1, wind: .6 },
+  cinta: { n: 'Cinta', g: 'De arrastre', d: 'Para debutantes. Corta y cómoda.', base: 3000, per: 55, sp: 2.8, gap: 3, cap: 1, up: 110, max: 300, grad: .3, star: 1, cls: 'suelo', y: 0, w: 2, inv: 1, wind: .6 },
+  telesqui: { n: 'Telesquí de plato', g: 'De arrastre', d: 'Arrastra uno a uno. A los debutantes no les gusta.', base: 6500, per: 80, sp: 4.6, gap: 5, cap: 1, up: 240, max: 1500, grad: .6, star: 1, cls: 'suelo', y: .95, w: 3, wind: .6, joy: -.05 },
+  ancla: { n: 'Telesquí de ancla', g: 'De arrastre', d: 'Arrastra de dos en dos: el doble de gente que el de plato.', base: 9000, per: 95, sp: 4.8, gap: 5, cap: 2, up: 300, max: 1600, grad: .55, star: 1, cls: 'suelo', y: 1, w: 3, wind: .6, joy: -.05 },
+  biplaza: { n: 'Telesilla biplaza', g: 'Telesillas', d: 'Antiguo y tranquilo, pero llega a donde no llega un telesquí.', base: 14000, per: 140, sp: 4.6, gap: 7, cap: 2, up: 420, max: 1700, grad: 1, star: 1, cls: 'silla', y: 1.5, w: 5, wind: .5 },
+  telesilla: { n: 'Telesilla triplaza', g: 'Telesillas', d: 'Pinza fija y tres plazas.', base: 20000, per: 190, sp: 5.4, gap: 8.5, cap: 3, up: 620, max: 1900, grad: 1, star: 2, cls: 'silla', y: 1.6, w: 6, wind: .55 },
+  cuatro: { n: 'Telesilla cuatriplaza', g: 'Telesillas', d: 'El caballo de batalla de cualquier estación.', base: 26000, per: 220, sp: 5.6, gap: 8.5, cap: 4, up: 740, max: 2200, grad: 1, star: 2, cls: 'silla', y: 1.6, w: 7, wind: .6, joy: .1 },
+  rapido: { n: 'Telesilla desembragable', g: 'Telesillas', d: 'Seis plazas y el doble de veloz.', base: 48000, per: 320, sp: 9.5, gap: 13, cap: 6, up: 1150, max: 3000, grad: 1, star: 3, cls: 'silla', y: 1.6, w: 8, wind: .65, joy: .3, fair: 1 },
+  burbuja: { n: 'Telesilla con burbuja', g: 'Telesillas', d: 'Ocho plazas con cubierta y asiento caliente. Encanta los días de frío.', base: 72000, per: 400, sp: 11, gap: 15, cap: 8, up: 1500, max: 3000, grad: 1, star: 4, cls: 'silla', y: 1.7, w: 9, wind: .85, joy: .5, warm: 1, fair: 1.8 },
+  telemix: { n: 'Telemix', g: 'Cabinas', d: 'Mezcla sillas y cabinas en el mismo cable: cada cual elige.', base: 80000, per: 420, sp: 10.5, gap: 14, cap: 8, up: 1600, max: 3000, grad: 1.1, star: 4, cls: 'silla', y: 1.9, w: 9, wind: .75, joy: .5, warm: .5, fair: 2 },
+  cabina: { n: 'Telecabina', g: 'Cabinas', d: 'Diez plazas a cubierto: gusta aunque haga frío.', base: 95000, per: 460, sp: 11, gap: 19, cap: 10, up: 1900, max: 4000, grad: 1.1, star: 3, cls: 'cabina', y: 2.2, w: 10, wind: 1, joy: .5, warm: 1, fair: 2.5 },
+  tricable: { n: 'Telecabina tricable', g: 'Cabinas', d: 'Cabinas de 28 plazas sobre tres cables. Salva valles enteros y no la para el viento.', base: 240000, per: 700, sp: 15, gap: 36, cap: 28, up: 3400, max: 4500, grad: 1.1, star: 5, cls: 'cabina', y: 3.4, w: 13, wind: 1, joy: .8, warm: 1, fair: 5 },
+  funicular: { fuera: 1, n: 'Funicular', g: 'Grandes obras', d: 'Dos trenes sobre raíles. Ni el viento ni la niebla lo detienen.', base: 110000, per: 380, sp: 13, cap: 60, dwell: 5, up: 1700, max: 2500, grad: .9, star: 3, cls: 'tren', y: .2, w: 12, wind: 1, joy: .5, warm: 1, fair: 2.5 },
+  teleferico: { n: 'Teleférico', g: 'Grandes obras', d: 'Dos cabinas de 45 plazas y casi sin torres. Con ventisca no funciona.', base: 160000, per: 300, sp: 17, cap: 45, dwell: 6, up: 2300, max: 3700, grad: 1.2, star: 4, cls: 'vaiven', y: 3.6, w: 12, wind: 0, joy: .9, warm: 1, fair: 4 }
 };
-const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.max *= ESC; T.per /= ESC; T.sp *= RIT * 1.4; T.rit = 1.4; if (T.dwell) T.dwell /= 1.4; if (T.gap) T.gap *= RIT; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
+const RIT = 1.1; for (const T of Object.values(LIFTS)) { T.m = T.max; T.per /= ESC; T.sp *= RIT * 1.4; T.rit = 1.4; if (T.dwell) T.dwell /= 1.4; if (T.gap) T.gap *= RIT; } // velocidad y separación bajan a la vez: suben despacio pero cabe la misma gente por hora
 S.rate = (t, L, v = 1) => { const T = LIFTS[t]; return T.dwell ? T.cap / (L / T.sp / v + T.dwell / v) : T.cap * T.sp * v / T.gap; }; // personas por segundo de juego
 const BLDS = {
   cafe: { n: 'Cafetería', d: 'Quita el hambre.', cost: 5000, up: 70, r: 1.6, cap: 14, need: 'hun', pay: 8, joy: 4, star: 1, w: 2, inv: 1 },
@@ -331,7 +332,8 @@ S.works = () => { // obras grandes que se pueden encargar: devuelve opciones por
 };
 S.upCost = (l, t) => Math.round(Math.max(.4 * liftCost(t, l), liftCost(t, l) - .5 * (liftCost(l.t, l) + S.mejVale(l))) / 100) * 100; // las mejoras del antiguo no pasan al nuevo, pero descuentan la mitad
 const liftCost = (t, l) => LIFTS[t].base + LIFTS[t].per * dist(l.ax, l.az, l.bx, l.bz);
-S.canUp = (l, t) => { const T = LIFTS[t], L = dist(l.ax, l.az, l.bx, l.bz); return t != l.t && !T.fuera && LIFTS[t].base > LIFTS[l.t].base && S.libre(t) && L <= T.max && L >= 10 && Math.abs(height(l.bx, l.bz) - height(l.ax, l.az)) / L <= T.grad && sostiene(t, l); };
+S.tope = (t, n) => Math.max(LIFTS[t].max, ...MAP.real.filter(q => q[0] == n && q[1] == t).map(q => dist(...q.slice(2, 6)) + .1)); // los remontes que existen de verdad pueden medir lo que miden
+S.canUp = (l, t) => { const T = LIFTS[t], L = dist(l.ax, l.az, l.bx, l.bz); return t != l.t && !T.fuera && LIFTS[t].base > LIFTS[l.t].base && S.libre(t) && L <= S.tope(t, l.name) && L >= 10 && Math.abs(height(l.bx, l.bz) - height(l.ax, l.az)) / L <= T.grad && sostiene(t, l); };
 /* ---------- Mejoras de los remontes ---------- */
 // l.mj = { vel, com }: 1 a 3, y si falta es 1. La fiabilidad va en l.over (0 a 2). Cada paso: [nombre, qué es]. Lo que no figura en un tipo, ese remonte no lo admite.
 S.LINEAS = { vel: 'Velocidad', com: 'Comodidad', fia: 'Fiabilidad' };
@@ -499,7 +501,7 @@ S.liftInfo = (t, ax, az, bx, bz) => {
 S.checkLift = (t, i) => {
   const T = LIFTS[t];
   if (i.len < 10) return tx('Demasiado corto');
-  if (i.len > T.max) return tx`Máximo ${mt(T.max).toLocaleString(L.loc[L.id])} m para ${L.low(tx(T.n))}`;
+  if (i.len > S.tope(t, i.name)) { const q = Object.keys(LIFTS).filter(k => !LIFTS[k].fuera && S.libre(k) && i.len <= LIFTS[k].max && i.rise / i.len <= LIFTS[k].grad).sort((a, b) => LIFTS[a].base - LIFTS[b].base)[0]; return tx`Máximo ${mt(T.max).toLocaleString(L.loc[L.id], { useGrouping: 'always' })} m para ${L.low(tx(T.n))}` + '. ' + (q ? tx`Hasta ahí llega: ${L.low(tx(LIFTS[q].n))}` : tx('Hazlo en dos tramos: pon otro remonte donde acabe este')); }
   if (!inside(i.ax, i.az) || !inside(i.bx, i.bz)) return tx('Se sale de la montaña');
   if (i.rise < 3) return tx('Tiene que subir');
   if (i.rise / i.len > T.grad) return tx('Demasiado empinado para este remonte');

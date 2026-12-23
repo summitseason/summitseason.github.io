@@ -885,6 +885,8 @@
 "Última semana, con fiesta de despedida en el pueblo.": "The last week, with a farewell party in the village.",
 "Vacaciones de invierno": "Winter holidays",
 "Agosto tranquilo": "Quiet August",
-"Despejado": "Clear"
+"Despejado": "Clear",
+"Hasta ahí llega: {0}": "This one reaches that far: {0}",
+"Hazlo en dos tramos: pon otro remonte donde acabe este": "Do it in two stages: start another lift where this one ends"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { en: ["Marmot Way", "Old Larch", "The Shoulder", "North Gully", "Sunny Side", "Frozen Creek", "Lookout", "Snowfield", "The Cornice", "Fox Trail", "Wolf Pass", "The Chimney", "The Balcony", "Long Ridge", "Squirrel Run", "The Glacier", "Ptarmigan", "Stoat Alley", "Big Traverse", "Homeward", "High Pines", "Eagle", "The Gorge", "Shovel Bowl", "Vulture", "Cold Moon", "Silver Birch", "Thunder Drop", "Easy Street", "Last Light"] });

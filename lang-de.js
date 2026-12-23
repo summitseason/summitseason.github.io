@@ -885,6 +885,8 @@
 "Última semana, con fiesta de despedida en el pueblo.": "Letzte Woche, mit Abschiedsfest im Dorf.",
 "Vacaciones de invierno": "Winterferien",
 "Agosto tranquilo": "Ruhiger August",
-"Despejado": "Klar"
+"Despejado": "Klar",
+"Hasta ahí llega: {0}": "So weit reicht: {0}",
+"Hazlo en dos tramos: pon otro remonte donde acabe este": "Bau es in zwei Abschnitten: Ein weiterer Lift beginnt, wo dieser endet"
 };
 (typeof window != 'undefined' ? window : globalThis).LANG.names2 = Object.assign((typeof window != 'undefined' ? window : globalThis).LANG.names2 || {}, { de: ["Murmeltier", "Lärchenhang", "Die Schulter", "Nordrinne", "Sonnenseite", "Eisbach", "Panorama", "Firnfeld", "Wächte", "Fuchsweg", "Wolfspass", "Der Kamin", "Balkon", "Langer Grat", "Eichhörnchen", "Gletscher", "Schneehuhn", "Hermelin", "Große Querung", "Talabfahrt", "Hochwald", "Adler", "Klamm", "Die Mulde", "Geier", "Kalter Mond", "Birkenhang", "Steilhang", "Bummelweg", "Abendsonne"] });
