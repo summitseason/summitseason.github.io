@@ -251,41 +251,77 @@ const KIND = { polvo: ['Nieve polvo', 1.2], dura: ['Nieve compacta', 1], primave
 S.kind = (y, dep) => { const a = S.at(y); return KIND[(dep ?? a.d + a.f) < 3 ? 'nada' : a.f > 6 && a.w < .3 ? 'polvo' : a.i > .45 ? 'hielo' : a.w > .7 ? 'humeda' : a.w > .35 ? 'primavera' : 'dura']; };
 const seasonT = m => [-.8, -.2, 2.6, 5.5, 9.5, 13.5, 16.5, 16.5, 12, 7, 2, .2][m]; // media a 1.500 m
 const cotaOf = t => Math.round((MAP.h0 + t / .0065 - 250) / 50) * 50;
+const FUNDE = .095, CUNDE = STEP / 5; // la nieve sigue al calendario: si un día de juego vale más días, cunde más
+const mesDe = d => new Date(2026, 11, 1 + d * STEP).getMonth(), tDe = (y, mes) => seasonT(mes) - (metres(y) - 1500) * .0065 + MAP.t * .5; // temperatura media a esa altura
 function weather(d, prev) {
-  const base = seasonT(fecha(Math.min(d, SEASON)).getMonth()) - (MAP.h0 - 1500) * .0065 + MAP.t * .5; let t = base + (Math.random() - .5) * 11; if (prev) t = (t * 1.4 + prev.t) / 2.4;
+  const base = seasonT(mesDe(Math.min(d, SEASON))) - (MAP.h0 - 1500) * .0065 + MAP.t * .5; let t = base + (Math.random() - .5) * 11; if (prev) t = (t * 1.4 + prev.t) / 2.4;
   const q = Math.random(), wet = q > .62, storm = q > .94, s = !wet ? 0 : storm ? 24 + Math.random() * 14 : 4 + Math.random() * 13, a = 7 + Math.random() * 6, c = cotaOf(t);
   return { k: !wet ? (q < .36 ? 'sol' : 'nubes') : c > MAP.h0 + 60 ? 'lluvia' : storm ? 'ventisca' : 'nieve', t: Math.round(t), s: Math.round(s), c, a: +a.toFixed(1), b: +(a + 4 + Math.random() * 9).toFixed(1), dc: Math.round((Math.random() - .6) * 8) * 50 };
 }
 S.cota = (w = G.fc[0], h = G.h) => w.c + w.dc * clamp((h - w.a) / Math.max(1, w.b - w.a), 0, 1);
 S.falling = () => { const w = G.fc[0]; return !G.sum && w && w.s && G.h > w.a && G.h < w.b ? clamp(w.s / 14, .35, 1.8) : 0; };
 S.temp = (y, h = G.h) => (G.sum ? seasonT(fecha().getMonth()) - (MAP.h0 - 1500) * .0065 + MAP.t * .5 : G.fc[0].t) + 2.6 * Math.cos((h - 14) / 12 * Math.PI) - (y - H0) * MAP.sc * .0065;
+// Primera nieve: el 1 de diciembre hay hierba abajo y nieve arriba. Cada año llega antes o después (G.oto, en grados). El primer invierno de una partida nueva nieva pronto en toda la montaña.
+const primera = (y, s = G.oto) => { const x = -1 - tDe(H0, 11) * .25 + (metres(y) - MAP.h0) * .0065 - s; return x > 0 ? Math.min(110, 15 * Math.pow(x, .75)) : 0; };
+const pronto = () => !G.first && !G.sand && !G.ready, nevado0 = b => { const y = bandY(b), m = (y - H0) * MAP.sc, a = primera(y); return pronto() ? Math.max(a, clamp(28 + m * .055, 4, 120)) : a; };
+const otono = () => { G.oto = +((Math.random() + Math.random() - 1) * 1.1).toFixed(2); };
 function newSnow() { // cómo está la montaña al empezar
-  G.snow = { d: [], f: [], w: [], i: [] }; for (let b = 0; b < B; b++) { const m = (bandY(b) - H0) * MAP.sc; G.snow.d.push(G.sum ? G.sum.w < 4 ? clamp(m * .1 - 40, 0, 90) : 0 : clamp(28 + m * .055, 4, 120)); G.snow.f.push(0); G.snow.w.push(.1); G.snow.i.push(.05); }
+  if (G.oto == null) otono(); G.snow = { d: [], f: [], w: [], i: [] }; for (let b = 0; b < B; b++) { const m = (bandY(b) - H0) * MAP.sc; G.snow.d.push(G.sum ? G.sum.w < 4 ? clamp(m * .1 - 40, 0, 90) : 0 : nevado0(b)); G.snow.f.push(0); G.snow.w.push(.1); G.snow.i.push(.05); }
 }
 const secs = p => { const n = clamp(Math.round(p.pts.length / 20), 2, 9); return Array.from({ length: n }, (_, i) => height(...p.pts[Math.round((i + .5) / n * (p.pts.length - 1))])); };
 const snowFor = pts => { const a = secs({ pts }).map(y => S.depth(y) * .9); return { sec: a, sn: Math.min(...a) }; };
 S.secs = p => secs(p).map((y, i) => ({ y, m: metres(y), d: p.sec[i], k: S.kind(y, p.sec[i])[0] }));
 const guns = p => p.gun ? 1 : Math.min(.8, G.blds.filter(b => b.t == 'canon' && p.pts.some(q => dist(q[0], q[1], b.x, b.z) < BLDS.canon.range)).length * .3);
-S.WATER = [400, 900, 2000]; const TARGET = 55;
-function snowStep(dh, w, h) { // avanza dh horas la nieve de la montaña y la de las pistas
-  const q = G.snow, dD = [], c = S.cota(w, h), on = w.s && h > w.a && h < w.b, rate = on ? w.s / (w.b - w.a) * dh : 0;
+S.WATER = [400, 900, 2000]; const TARGET = 55; S.TARGET = TARGET;
+S.pisada = p => clamp((p.q - 40) / 50, 0, 1); // de 0 a 1: cuánto han apretado la nieve los pisapistas
+const solDe = d => (10 + clamp(-tDe(H0, 11), 0, 6) * 1.5) * smooth((d * STEP - 50) / 66); // desde febrero el sol calienta cada vez más
+// Avanza dh horas la nieve q de la montaña. Devuelve, para cada franja, lo caído, lo fundido y la temperatura.
+function franjas(q, w, h, dh, sol, ver) { // ver: en verano se funde al ritmo que espera S.prevision
+  const dD = [], c = S.cota(w, h), on = w.s && h > w.a && h < w.b, dq = ver ? dh : dh * CUNDE, rate = on ? w.s / (w.b - w.a) * dq : 0, dia = Math.max(0, Math.cos((h - 13) / 12 * Math.PI));
   for (let b = 0; b < B; b++) {
-    const y = bandY(b), m = metres(y), t = w.t + 2.6 * Math.cos((h - 14) / 12 * Math.PI) - (m - MAP.h0) * .0065; let add = 0, melt = 0;
+    const y = bandY(b), m = metres(y), t = w.t + 2.6 * Math.cos((h - 14) / 12 * Math.PI) - (m - MAP.h0) * .0065, ts = t + sol * dia * (w.k == 'sol' ? 1.6 : 1); let add = 0, melt = 0;
     if (on) { const cold = clamp((m - c) / 120 + .5, 0, 1); add = rate * cold * (1 + clamp((m - MAP.h0) / 1500, 0, 1) * .5); melt += rate * (1 - cold) * .3; q.w[b] += (1 - cold) * .07 * dh; q.i[b] *= 1 - .12 * cold * dh; }
-    if (t > 0) { melt += .16 * t * dh * (w.k == 'sol' ? 1.25 : 1); q.w[b] += .035 * t * dh; } else { if (q.w[b] > .25) q.i[b] += .035 * dh; q.w[b] -= .05 * dh * (1 - t * .1); }
+    if (ts > 0) { melt += (ver ? .16 : FUNDE) * ts * dq * (w.k == 'sol' ? 1.25 : 1); q.w[b] += .035 * ts * dh; } else { if (q.w[b] > .25) q.i[b] += .035 * dh; q.w[b] -= .05 * dh * (1 - t * .1); }
     q.i[b] = clamp(q.i[b] - .004 * dh, 0, 1); q.w[b] = clamp(q.w[b], 0, 1); q.f[b] += add; const set = q.f[b] * Math.min(.5, .03 * dh); q.f[b] -= set; q.d[b] += set * .5;
     let k = melt; const mf = Math.min(q.f[b], k); q.f[b] -= mf; q.d[b] = clamp(q.d[b] - (k - mf), 0, 260); dD.push([add, melt, t]);
   }
-  G.water = Math.min(S.WATER[G.res], G.water + dh * 5 * (1 + G.res)); R.guns = R.guns || {}; let cost = 0;
+  return dD;
+}
+const enPista = (d, add, melt, pis) => clamp(d + add * .8 - melt * (1.05 - .5 * pis), 0, 200); // la nieve pisada es más densa y se funde más despacio que la de fuera
+const frio = (gun, t) => gun == 2 ? t < 11 ? clamp((3 - t) / 6, .45, 1.15) : 0 : t < -1 ? clamp((1 - t) / 6, .33, 1.15) : 0; // cuanto más frío, más nieve fabrican
+function snowStep(dh, w, h) { // avanza dh horas la nieve de la montaña y la de las pistas
+  const dD = franjas(G.snow, w, h, dh, G.sum ? 0 : solDe(G.day), G.sum), dq = G.sum ? dh : dh * CUNDE;
+  G.water = Math.min(S.WATER[G.res], G.water + dq * 5 * (1 + G.res)); R.guns = R.guns || {}; let cost = 0;
   for (const p of G.pistes) {
-    const cov = G.guns && !G.sum && !p.closed ? guns(p) : 0, ys = secs(p); let run = 0; if (!p.sec || p.sec.length != ys.length) p.sec = ys.map(() => p.sn || 0);
-    ys.forEach((y, i) => { const k = bandAt(y), j = Math.min(B - 2, Math.floor(k)), u = k - j, m = a => dD[j][a] * (1 - u) + dD[j + 1][a] * u; let d = p.sec[i] + m(0) * .6 - m(1) * 1.05;
-      if (cov && d < TARGET && m(2) < (p.gun == 2 ? 11 : -1)) { const v = p.len / ys.length / 100 / ESC, a = Math.min(1.7 * cov * dh, TARGET - d, G.water / v); if (a > 0) { d += a; G.water -= a * v; cost += a * v * 9; run = G.sum ? 0 : 1; } }
-      p.sec[i] = clamp(d, 0, 200); });
+    const cov = G.guns && !G.sum && !p.closed ? guns(p) : 0, ys = secs(p), pis = S.pisada(p); let run = 0; if (!p.sec || p.sec.length != ys.length) p.sec = ys.map(() => p.sn || 0);
+    ys.forEach((y, i) => { const k = bandAt(y), j = Math.min(B - 2, Math.floor(k)), u = k - j, m = a => dD[j][a] * (1 - u) + dD[j + 1][a] * u; let d = enPista(p.sec[i], m(0), m(1), pis);
+      const f = cov && d < TARGET ? frio(p.gun, m(2)) : 0; if (f) { const v = p.len / ys.length / 100 / ESC, a = Math.min(2.1 * f * cov * dq, TARGET - d, G.water / v); if (a > 0) { d += a; G.water -= a * v; cost += a * v * 9; run = 1; } }
+      p.sec[i] = d; });
     R.guns[p.id] = run; p.sn = Math.min(...p.sec);
   }
   if (cost) { pay(-cost, 'nieve'); }
 }
+const noviembre = (y, gun, s = G.oto) => gun == 2 ? TARGET : TARGET * clamp((2.6 - tDe(y, 11) - s) / 4, 0, 1); // hasta dónde pueden llenar los cañones antes de abrir, según el frío que haga a esa altura
+function prepara() { // las cuatro últimas semanas antes de abrir, los cañones van dejando base en sus pistas
+  R.guns = {}; if (!G.guns) return; let cost = 0, agua = S.WATER[G.res]; for (const p of G.pistes) { const cov = Math.min(1, guns(p) * 1.4); if (!cov || p.closed || p.ob) continue; const ys = secs(p), v = p.len / ys.length / 100 / ESC;
+    ys.forEach((y, i) => { const a = Math.min(clamp(noviembre(y, p.gun) * cov - p.sec[i], 0, TARGET / 3.5), agua / v); if (a > 0) { p.sec[i] += a; agua -= a * v; cost += a * v * 9; R.guns[p.id] = 1; } }); p.sn = Math.min(...p.sec); }
+  if (cost) pay(-cost, 'nieve');
+}
+/* Cuándo suele haber nieve: veinticuatro inviernos de prueba por montaña, siempre los mismos */
+let CLI, cliK; const AZAR = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function clima() { // para cada franja y día, en cuántos de los inviernos abriría una pista: sin cañones, con ellos y con los de cualquier temperatura
+  const key = G.map + STEP + SEASON; if (cliK == key) return CLI; cliK = key; const N = 24, o = [0, 1, 2].map(() => Array.from({ length: SEASON }, () => new Float32Array(B))), rn = Math.random; Math.random = AZAR(77);
+  try { for (let n = 0; n < N; n++) { const s = (Math.random() + Math.random() - 1) * 1.1, q = { d: [], f: [], w: [], i: [] }, P = [0, 1, 2].map(() => []); for (let b = 0; b < B; b++) { const y = bandY(b), a = primera(y, s); q.d.push(a); q.f.push(0); q.w.push(.1); q.i.push(.05); for (const g of [0, 1, 2]) P[g].push(Math.max(a * .85, g ? noviembre(y, g, s) : 0)); }
+    let w; for (let d = 0; d < SEASON; d++) { w = weather(d, w); for (let g = 0; g < 3; g++) for (let b = 0; b < B; b++) if (P[g][b] >= 10) o[g][d][b] += 1 / N;
+      for (let h = OPEN; h < 24 + OPEN; h += 3) { const D = franjas(q, w, h % 24 + (h >= 24 ? 24 : 0), 3, solDe(d)); for (let g = 0; g < 3; g++) for (let b = 0; b < B; b++) { let v = enPista(P[g][b], D[b][0], D[b][1], .8); if (g && v < TARGET) v = Math.min(TARGET, v + 2.1 * frio(g, D[b][2]) * 3 * CUNDE); P[g][b] = v; } }
+      for (const p of P) for (let b = 0; b < B; b++) p[b] = Math.max(0, p[b] - 1 - CUNDE); } } } finally { Math.random = rn; }
+  return CLI = o;
+}
+S.vida = (p, gun = p.gun | 0) => S.vidaY(secs(p), gun);
+S.vidaY = (ys, gun) => { // [primer día, último día] con nieve la mayoría de los inviernos en esas alturas, o null
+  const c = clima()[gun], ks = [].concat(ys).map(bandAt); let a = -1, z = -1; for (let d = 0; d < SEASON; d++) if (ks.every(k => { const j = Math.min(B - 2, Math.floor(k)), u = k - j; return c[d][j] * (1 - u) + c[d][j + 1] * u >= .5; })) { if (a < 0) a = d; z = d; } return a < 0 ? null : [a, z]; };
+S.fechaDia = d => { const t = new Date(2026 + G.season - (G.sum && G.first != null ? 0 : 1), 11, 1 + Math.round(d * STEP)); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
+S.lineaNieve = () => { for (let b = 0; b < 60; b++) { const y = H0 + (S.hi - H0) * b / 59; if (S.depth(y) >= 8) return b ? Math.round(metres(y) / 10) * 10 : 0; } return Infinity; }; // altura desde la que hay nieve; 0 si llega hasta abajo
 let half = -1; function snowClock() { const k = Math.floor(G.h * 2); if (k == half) return; const n = half < 0 || k < half ? 1 : Math.min(8, k - half); half = k; for (let i = 0; i < n; i++) snowStep(.5, G.fc[0], G.h % 24 + (G.h >= 24 ? 24 : 0)); S.on('snow'); }
 
 /* ---------- Verano y obras ---------- */
@@ -402,11 +438,14 @@ function summerWeek() {
   for (let k = 0; k < 8; k++) snowStep(6, w, k % 4 * 6 + 2);
   const beds = G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)), 0), up = G.lifts.filter(l => !off(l) && LIFTS[l.t].cls != 'suelo').length;
   if (m > 4 && m < 9) { if (beds) pay(Math.round(beds * 38), 'hotel'); if (up) pay(Math.min(up, 6) * 260, 'verano'); } pay(-Math.round(20 * Object.values(G.staff).reduce((a, b) => a + b, 0)), 'personal'); if (G.loan) pay(-Math.round(G.loan * .002), 'otros');
+  if (g.w == SUMMER - 7) otono(); if (g.w > SUMMER - 6) { const f = (g.w - SUMMER + 6) / 6, q = G.snow; for (let b = 0; b < B; b++) { q.d[b] += (Math.min(nevado0(b) * f, CORTA - 1) - q.d[b]) * .6; q.f[b] *= .15; } } if (g.w > SUMMER - 4) prepara();
   workWeeks(1); if (g.w == SUMMER - 5) for (const [o, w] of S.pending()) if (o && !w.av && S.prevision(o, w).tarde) { w.av = 1; say(tx`${nom(o)} no llegará a tiempo: quedará a medias hasta el próximo verano.`, 'bad', o.pts ? o.pts[0] : [o.x ?? o.ax, o.z ?? o.az]); }
   S.on('snow'); S.on('week');
   if (g.w >= SUMMER) { // empieza la temporada
-    G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) { G.first = 1; G.season = 1; } G.day = 0; G.h = OPEN; G.evDay = 4; G.fc = []; while (G.fc.length < 4) G.fc.push(weather(G.fc.length, G.fc[G.fc.length - 1])); if (G.fc[0].k == 'lluvia') G.fc[0] = { k: 'sol', t: -3, s: 0, c: cotaOf(-3), a: 9, b: 12, dc: 0 };
-    const old = G.snow; newSnow(); for (let b = 0; b < B; b++) G.snow.d[b] = Math.max(G.snow.d[b] * (.8 + Math.random() * .1), old.d[b]); for (const p of G.pistes) { p.sec = secs(p).map(y => Math.max(36, S.depth(y) * .85 + 12)); p.sn = Math.min(...p.sec); p.q = 95; p.warn = 0; } G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); S.on('newday'); S.on('winter');
+    G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) G.season = 1; G.day = 0; G.h = OPEN; G.evDay = 4; G.fc = []; while (G.fc.length < 4) G.fc.push(weather(G.fc.length, G.fc[G.fc.length - 1])); if (G.fc[0].k == 'lluvia') G.fc[0] = { k: 'sol', t: -3, s: 0, c: cotaOf(-3), a: 9, b: 12, dc: 0 };
+    const ant = G.pistes.map(p => p.sec); R.guns = {}; newSnow(); G.pistes.forEach((p, i) => { const c = G.guns && !p.closed ? guns(p) : 0; p.sec = secs(p).map((y, k) => Math.max(S.depth(y) * .85, c && ant[i] ? Math.min(TARGET, ant[i][k] || 0) : 0, pronto() ? 36 : 0)); p.sn = Math.min(...p.sec); p.q = 95; p.warn = +(p.sn < need(p)); });
+    G.first ??= 1; { const n = G.pistes.filter(p => !p.ob && !p.closed), k = n.filter(p => !p.warn).length; if (k < n.length) say(k ? tx`Abren ${k} de ${n.length} pistas. Las demás esperan más nieve.` : tx('Todavía no hay nieve para abrir ninguna pista. Los cañones ayudan a empezar antes.'), k ? 'ok' : 'bad'); }
+    G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); S.on('newday'); S.on('winter');
   }
 }
 
@@ -923,10 +962,10 @@ function stepLift(l, dt) {
 
 /* ---------- Día y noche ---------- */
 function closeDay() {
-  const f = G.fin;
-  for (const l of G.lifts) if (!off(l)) pay(-S.upDe(l), 'remontes');
+  const f = G.fin, cerrada = !G.today && !S.totalLen(), k0 = cerrada ? .4 : 1; // sin pistas abiertas la estación no abre: remontes parados y plantilla mínima
+  if (!cerrada) for (const l of G.lifts) if (!off(l)) pay(-S.upDe(l), 'remontes');
   pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed || p.ob ? 0 : p.len / ESC), 0) * .9), 'pistas');
-  for (const k in STAFF) pay(-STAFF[k].w * G.staff[k], 'personal');
+  for (const k in STAFF) pay(-Math.round(STAFF[k].w * G.staff[k] * k0), 'personal');
   let beds = 0; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob) { pay(-Math.round(b.her ? 0 : T.up * (lv(b).up || 1)), 'edificios'); beds += (T.beds || 0) * (lv(b).cap || 1); } }
   if (beds && S.totalLen()) { const occ = clamp(G.rep / 80, .2, 1) * clamp(S.totalLen() / 600, .2, 1); pay(Math.round(beds * occ) * 52, 'hotel'); }
   if (G.loan) pay(-Math.round(G.loan * .004), 'otros');
@@ -943,7 +982,7 @@ function closeDay() {
 }
 function nightWork() {
   let can = G.staff.pisa * 150;
-  for (const p of G.pistes) { const tr = (p.today | 0) / p.len * ESC; p.q = clamp(p.q - 4, 0, 100); p.sec = p.sec.map(d => Math.max(0, d - tr * .8 - 1)); p.sn = Math.min(...p.sec); p.last = p.today | 0; p.today = 0; }
+  for (const p of G.pistes) { const tr = (p.today | 0) / p.len * ESC; p.q = clamp(p.q - 4, 0, 100); p.sec = p.sec.map(d => Math.max(0, d - tr * .8 - CUNDE)); p.sn = Math.min(...p.sec); p.last = p.today | 0; p.today = 0; }
   PER.noche();
   let mec = G.staff.mec * 2;
   for (const l of [...G.lifts].sort((a, b) => a.cond - b.cond)) { l.cond = clamp(l.cond - (l.over ? .02 : .034) + (mec-- > 0 ? .06 : 0), .2, 1); l.fail = 0; }
@@ -955,7 +994,9 @@ function newDay() {
   for (const b of G.blds) b.in = 0;
   G.fc.shift(); while (G.fc.length < 4) G.fc.push(weather(G.day + G.fc.length, G.fc[G.fc.length - 1])); workWeeks(STEP / 7);
   for (const l of G.lifts) if (Math.random() < S.averia(l)) l.fail = 10 + Math.random() * 5;
-  for (const p of G.pistes) if (!p.closed && !p.ob && p.sn < need(p) && !p.warn) { p.warn = 1; say(tx`${p.name} cierra por falta de nieve.` + (p.gun ? '' : ' ' + tx('Tócala para ponerle cañones.')), 'bad', p.pts[0]); } else if (p.sn > need(p) + 4) p.warn = 0;
+  { const a = [], c = []; for (const p of G.pistes) if (!p.closed && !p.ob) { if (p.sn < need(p) && !p.warn) { p.warn = 1; c.push(p); } else if (p.warn && p.sn > need(p) + 2) { p.warn = 0; a.push(p); } }
+    if (c.length > 2) say(tx`Cierran ${c.length} pistas por falta de nieve.`, 'bad'); else for (const p of c) say(tx`${p.name} cierra por falta de nieve.` + (p.gun ? '' : ' ' + tx('Tócala para ponerle cañones.')), 'bad', p.pts[0]);
+    if (a.length > 2) say(tx`Ya hay nieve: abren ${a.length} pistas más.`, 'ok'); else for (const p of a) say(tx`Ya hay nieve en ${p.name}: abre hoy.`, 'ok', p.pts[0]); }
   if (G.day >= G.evDay && !G.ev && G.pistes.length) { G.ev = { k: pick(Object.keys(EVENTS).filter(k => EVENTS[k].ok(G))) }; G.evDay = G.day + 6 + Math.floor(Math.random() * 6); S.on('event'); } else if (G.ev && G.ev.age++ > 2) G.ev = null;
   if (G.ev) G.ev.age |= 0;
   S.rebuild(); planArrivals();
