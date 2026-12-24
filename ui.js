@@ -474,7 +474,7 @@ $('cont').onclick = () => { const g = newest(); arranca(g.map, () => g); };
 const failed = () => { $('warn').hidden = false; $('warn').textContent = tx('No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.'); };
 function semana() { // un día de juego es una semana: el número, sus fechas y los siete días que van pasando
   const e = $('sem'), ver = !G.sum && !V.ride; if (e.hidden == ver) { e.hidden = !ver; document.body.classList.toggle('sem', ver); } if (!ver) return;
-  const f = clamp((G.h - S.OPEN) / 24, 0, .999) * 7, k = G.season + '/' + G.day + L10.id; e.lastElementChild.style.setProperty('--f', (f / 7 * 100).toFixed(1) + '%');
+  const f = clamp(S.NOC.parte(G.h), 0, .999) * 7, k = G.season + '/' + G.day + L10.id; e.lastElementChild.style.setProperty('--f', (f / 7 * 100).toFixed(1) + '%');
   if (e._k != k) { e._k = k; const a = S.date(G.day), b = new Date(a); b.setDate(b.getDate() + 6); const q = new Intl.DateTimeFormat(L10.loc[L10.id], { day: 'numeric', month: 'short' }), w = S.semana(); e.querySelector('b').textContent = tx`Semana ${G.day + 1} de ${S.largo()}`; e.querySelector('span').textContent = q.format(a) + ' – ' + q.format(b); e.title = w.n ? tx(w.n) : ''; }
 }
 function hud() {

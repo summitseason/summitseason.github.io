@@ -2,12 +2,14 @@
 (function (root) {
 root.TEMPORADA = (S, h) => { // h: lo que sim.js no publica: { pay, capOf, lv, off }
 const { clamp, smooth, dist, BLDS } = S, N = {}, OPEN = 8.5, CLOSE = 17.5; let G, R;
-N.SEASON = 17; N.STEP = 7; N.DAY = 114; N.NIGHT = 47; N.VEL = .42; N.VELN = 1.3; // semanas, días del calendario por semana, segundos de simulación y cuántos pasan por segundo real a 1x de día y de noche: 17 x (323 + 19) segundos son hora y media a 1x y media hora a 3x
+N.SEASON = 17; N.STEP = 7; N.DAY = 114; N.NIGHT = 47; N.VEL = .42; N.LAB = 5; // semanas, días del calendario por semana, segundos de simulación, cuántos pasan por segundo real a 1x de día y cuántos de los siete días son de día (los otros dos son de noche): 17 x (271 + 109) segundos son 108 minutos a 1x y 36 a 3x
 // La noche va por tramos [hasta qué hora, segundos]: el atardecer y el amanecer duran lo justo para verlos
 const TRAMO = [[20, 22], [30.5, 20], [24 + OPEN, 5]];
 N.ritmo = t => { if (t < CLOSE) return (CLOSE - OPEN) / N.DAY; let a = CLOSE; for (const [b, s] of TRAMO) { if (t < b) return (b - a) / s; a = b; } return 2 / 6; }; // horas de juego por segundo de simulación
 N.seg = t => { let a = CLOSE, n = 0; for (const [b, s] of TRAMO) { if (t <= b) return n + Math.max(0, t - a) / (b - a) * s; n += s; a = b; } return n; }; // segundos desde que cierra
-N.vel = () => !G || G.sum ? N.VEL : G.h < 20 && !G.today && !R.guests.length && !G.pistes.some(S.openP) ? N.VEL * 4 : G.h > 20 && G.h < 24 + OPEN ? N.VELN : N.VEL; // hasta las 20 h sigue el ritmo del día, para ver bajar y marcharse a los últimos. Sin pistas abiertas ni visitantes no hay nada que esperar: la semana pasa cuatro veces más deprisa
+N.VELN = (N.NIGHT - TRAMO[0][1]) / (N.DAY / N.VEL * (N.STEP - N.LAB) / N.LAB - TRAMO[0][1] / N.VEL); // la noche entera dura dos quintos de lo que dura el día
+N.parte = t => t < CLOSE ? clamp((t - OPEN) / (CLOSE - OPEN), 0, 1) * N.LAB / N.STEP : (N.LAB + N.seg(t) / N.NIGHT * (N.STEP - N.LAB)) / N.STEP; // qué parte de la semana ha pasado
+N.vel = () => !G || G.sum ? N.VEL : (G.h > 20 && G.h < 24 + OPEN ? N.VELN : N.VEL) * (!G.today && !R.guests.length && !G.pistes.some(S.openP) ? 4 : 1); // hasta las 20 h sigue el ritmo del día, para ver bajar y marcharse a los últimos. Sin pistas abiertas ni visitantes no hay nada que esperar: la semana pasa cuatro veces más deprisa
 N.esNoche = () => !G.sum && G.h >= CLOSE;
 
 /* ---------- Semanas con carácter ---------- */
