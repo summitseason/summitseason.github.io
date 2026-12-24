@@ -224,7 +224,12 @@ if(gr>.001){vec2 d=normalize(dd.rg*2.-1.+1e-4),q=vec2(-d.y,d.x);float c=dot(p,q)
  vec3 pw=vec3(.74,.785,.845)*(1.-.075*cor-.05*band*(1.-wornv));
  pw*=1.-cut*vec3(.13,.09,.05);
  pw=mix(pw,mix(vec3(.62,.72,.82),vec3(.76,.79,.83),smoothstep(.35,.65,n3.r)),wornv*.75);
- float bare=smoothstep(.05,.95,m.b+(n3.r*.55+n2.g*.45-.5)*.65*step(.02,m.b)*step(m.b,.98));
+ // La máscara azul guarda nieve (no tierra) premultiplicada por la cobertura roja.
+ // En un cruce conserva el tramo con más nieve; el borde se funde con la nieve fabricada de alrededor.
+ float pisteSnow=clamp(m.b/max(m.r,.001),0.,1.);
+ pisteSnow=max(pisteSnow,.8*smoothstep(0.,28.,localSnow.r*60.));
+ float dirt=1.-pisteSnow;
+ float bare=smoothstep(.05,.95,dirt+(n3.r*.55+n2.g*.45-.5)*.65*step(.02,dirt)*step(dirt,.98));
  pw=mix(pw,soil*(.72+.28*n3.r),bare);
  alb=mix(alb,pw,gr);g=mix(g,q*cor*.42*(1.-bare)+(n3.ba-.5)*max(wornv*.9,bare*.5),gr);rough=mix(rough,mix(.58,.95,bare),gr);}
 {float o=1.1/3840.*4.;vec2 gm=vec2(texture2D(tMask,suv+vec2(o,0.)).r-texture2D(tMask,suv-vec2(o,0.)).r,texture2D(tMask,suv+vec2(0.,o)).r-texture2D(tMask,suv-vec2(0.,o)).r);g+=gm*.55*snow*near1*(.6+.8*n3.r);}
@@ -260,9 +265,9 @@ V.paint = nieve => { // máscaras (con «nieve», solo lo que cambia al nevar o 
   const path = (x, pts) => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(px(p[0]), pz(p[1])) : x.moveTo(px(p[0]), pz(p[1]))); };
   c.globalCompositeOperation = 'lighter'; c.filter = 'none';
   const G0 = S.G; for (const p of enteras()) {
-    const w0 = p.wide ? 1.35 : 1, worn = Math.round(clamp((66 - p.q) / 60, 0, 1) * 255), ns = p.sec.length, nn = p.pts.length, trozos = [];
-    for (let k = 0; k < ns; k++) { const q = p.sec.map(V.calva), v = q[k], i0 = q[k - 1] ?? v, i1 = q[k + 1] ?? v, m = i0 == v && i1 == v ? 1 : 4; for (let j = 0; j < m; j++) { const f = (j + .5) / m - .5, e = m == 1 ? v : v + (f < 0 ? i0 - v : i1 - v) * Math.abs(f); trozos.push([Math.floor((k + j / m) / ns * (nn - 1)), Math.ceil((k + (j + 1) / m) / ns * (nn - 1)), Math.round(e * 255)]); } } // el paso de nieve a tierra es gradual
-    c.globalCompositeOperation = 'lighten'; for (const [w, v] of [[3.3, 70], [3, 130], [2.7, 200], [2.35, 255]]) for (const [a, b, bare] of trozos) { path(c, p.pts.slice(a, b + 1)); c.strokeStyle = `rgb(${v},0,${bare})`; c.lineWidth = w * w0 * u; c.stroke(); }
+    const w0 = p.wide ? 1.35 : 1, worn = Math.round(clamp((66 - p.q) / 60, 0, 1) * 255), ns = p.sec.length, nn = p.pts.length, trozos = [], q = p.sec.map(V.calva);
+    for (let k = 0; k < ns; k++) { const v = q[k], i0 = q[k - 1] ?? v, i1 = q[k + 1] ?? v, m = i0 == v && i1 == v ? 1 : 4; for (let j = 0; j < m; j++) { const f = (j + .5) / m - .5, e = m == 1 ? v : v + (f < 0 ? i0 - v : i1 - v) * Math.abs(f); trozos.push([Math.floor((k + j / m) / ns * (nn - 1)), Math.ceil((k + (j + 1) / m) / ns * (nn - 1)), Math.round(e * 255)]); } } // el paso de nieve a tierra es gradual
+    c.globalCompositeOperation = 'lighten'; for (const [w, v] of [[3.3, 70], [3, 130], [2.7, 200], [2.35, 255]]) for (const [a, b, bare] of trozos) { path(c, p.pts.slice(a, b + 1)); c.strokeStyle = `rgb(${v},0,${Math.round(v * (1 - bare / 255))})`; c.lineWidth = w * w0 * u; c.stroke(); }
     d.lineCap = 'round'; d.lineWidth = 4 * w0 * u; for (let i = 0; i < p.pts.length - 1; i++) { const a = p.pts[Math.max(0, i - 1)], b = p.pts[Math.min(p.pts.length - 1, i + 2)], l = dist(a[0], a[1], b[0], b[1]) || 1; d.strokeStyle = `rgb(${Math.round(128 + (b[0] - a[0]) / l * 127)},${Math.round(128 + (b[1] - a[1]) / l * 127)},${worn})`; path(d, [p.pts[i], p.pts[i + 1]]); d.stroke(); }
   }
   c.globalCompositeOperation = 'lighter'; const via = (pts, w) => S.VIA.abierta(pts).forEach(q => road(q, w)), road = (pts, w) => { for (const [k, v] of [[1.25, 90], [1, 165]]) { path(c, pts); c.strokeStyle = `rgb(0,${v},0)`; c.lineWidth = w * k * u; c.stroke(); } };
