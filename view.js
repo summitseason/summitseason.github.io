@@ -341,7 +341,7 @@ function nearTrees() {
 }
 V.treesNear = (x, z) => { const o = [], i = Math.floor(x + HALF) >> 2, j = Math.floor(z - Z0) >> 2; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of grid[(i + a) * 1000 + j + b] || []) if (t.on) o.push(t); return o; };
 function clearTrees() {
-  const G = S.G; for (const t of TR) t.on = !G.areas?.some(a=>S.EXP.contains(a,t.x,t.z,.5)); const cut = (x, z, r) => { for (const t of V.treesNear(x, z)) if (!t.keep && dist(t.x, t.z, x, z) < r) t.on = false; };
+  const G = S.G; for (const t of TR) t.on = !G.areas?.some(a=>S.DEP.contains(a,t.x,t.z,.5)); const cut = (x, z, r) => { for (const t of V.treesNear(x, z)) if (!t.keep && dist(t.x, t.z, x, z) < r) t.on = false; };
   for (const p of tramos()) for (let i = 0; i < p.pts.length; i++) { cut(...p.pts[i], p.wide ? 2.5 : 1.95); if (i) cut((p.pts[i][0] + p.pts[i - 1][0]) / 2, (p.pts[i][1] + p.pts[i - 1][1]) / 2, 1.95); }
   for (const l of hechas(G.lifts)) { const n = Math.ceil(dist(l.ax, l.az, l.bx, l.bz)); for (let i = 0; i <= n; i++) cut(l.ax + (l.bx - l.ax) * i / n, l.az + (l.bz - l.az) * i / n, i < 4 || i > n - 4 ? (S.LIFTS[l.t].cls == 'suelo' ? 1.9 : S.LIFTS[l.t].cls == 'silla' ? 2.7 : 3.2) : 1.15); }
   for (const b of hechas(G.blds)) cut(b.x, b.z, Math.min(3.9, (S.BLDS[b.t]?.r || 1.6) * 1.25 + .5)); for (const d of S.DECOR) cut(d[0], d[1], d[3] == 'iglesia' ? 3 : 1.9); for (const p of S.lots()) { for (const q of S.lane(p.x, p.z, p).slice(-8)) cut(...q, 1.3); cut(p.x - 2, p.z, 3); cut(p.x + 2, p.z, 3); }
@@ -458,7 +458,7 @@ V.sync = () => { // pone en escena lo que dice el estado
   for (const b of hechas(G.blds)) if (!bldV[b.id]) { const L = b.lv || 1, def = defB(b.t, L), g = building(b.t, 0, def); g.position.set(b.x, height(b.x, b.z), b.z); g.rotation.y = b.a || 0; g.lv = L; g.smoke = def.smoke; scene.add(g); bldV[b.id] = g; }
   sites(); signs(); obrasSig = '';
   G.pistes.forEach((p, i) => { const s = label(p, i + 1), k = p.pts[Math.floor(p.pts.length * .3)]; s.position.set(k[0], height(...k) + .3, k[1]); scene.add(s); poles[p.id] = s; });
-  clearTrees(); planos(); V.paint(); V.obras(true); shadows(1);
+  clearTrees(); planos(); V.paint(); V.obras(true); V.deporte?.(true); shadows(1);
 };
 const shadows = ya => SOMBRAS.pide(ya);
 

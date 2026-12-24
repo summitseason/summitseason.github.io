@@ -9,18 +9,51 @@ const abiertas = () => G.pistes.filter(p => !p.ob && S.linked(p)), km = () => ab
 const aforo = () => G.lifts.reduce((a, l) => a + (l.ob ? 0 : S.rateDe(l, S.dist(l.ax, l.az, l.bx, l.bz))), 0), libre = t => S.libre(t), n0 = t => G.blds.filter(b => b.t == t && !b.ob).length, enc = t => G.blds.some(b => b.t == t && b.ob);
 
 /* ---------- Prestigio: una sola barra que nunca baja ---------- */
-// Cada paso deja elegir una de las dos siguientes novedades; la otra sigue disponible en el paso siguiente.
+// Cola y escalas anteriores: se conservan para cargar las partidas guardadas.
 T.COLA = ['canon', 'ancla', 'alquiler', 'biplaza', 'escuela', 'telesilla', 'acceso', 'cuatro', 'restaurante', 'terraza', 'rapido', 'hotel', 'cabina', 'burbuja', 'spa', 'telemix', 'teleferico', 'tricable'];
 T.INI = ['telecuerda', 'cinta', 'telesqui', 'cafe', 'aseos', 'parking', 'garaje', 'socorro', 'taller'];
-// Los primeros retos bastan para montar una base; las últimas novedades siguen siendo objetivos a largo plazo.
+// Escalas de prestigio de las partidas antiguas.
 const PASOS_ANT = [12, 24, 36, 50, 68, 90, 118, 152, 194, 246, 310, 386, 474, 574, 686, 810, 946, 1094];
 T.PASOS = [4, 9, 15, 23, 34, 48, 66, 90, 120, 158, 205, 263, 333, 418, 518, 638, 778, 938];
 T.ESTRELLA = { 3: 2, 7: 3, 12: 4, 17: 5 }; // al completar ese paso se gana la estrella
-S.libre = t => !!(G.sand || G.lib.includes(t));
-T.oferta = () => G.sand ? [] : T.COLA.filter(t => !G.lib.includes(t)).slice(0, 2);
-T.falta = () => { const a = T.PASOS[G.paso - 1] || 0, b = T.PASOS[G.paso]; return b ? [Math.max(0, G.pres - a), b - a] : null; };
-S.elige = t => { if (!G.elige || !T.oferta().includes(t)) return; G.elige--; G.lib.push(t); S.on('libre', { t, c: S.consejo(t) }); };
-S.presti = n => { if (G.sand) return; G.pres += n; while (G.paso < T.PASOS.length && G.pres >= T.PASOS[G.paso]) { G.paso++; G.elige++; const s = Math.max(1, ...Object.keys(T.ESTRELLA).filter(k => k <= G.paso).map(k => T.ESTRELLA[k])); if (s > G.stars) { G.stars++; S.crece(); S.pay(T.BONO[G.stars], 'premios'); S.on('star', G.stars); } S.on('paso', T.oferta()); } };
+/* ---------- Investigación: distintas formas de hacer crecer la estación ---------- */
+T.branches = [
+  ['lift','Remontes'],['snow','Innivación'],['service','Servicios'],['ops','Operaciones'],['sport','Deporte y freestyle']
+ ];
+const nodes = T.nodes = [
+  ['ancla','lift',12,[],1,0],['biplaza','lift',18,[],1,1],['telesilla','lift',28,['biplaza'],2,1],['cuatro','lift',42,['telesilla'],3,1],['rapido','lift',66,['cuatro'],4,1],['burbuja','lift',85,['rapido'],5,0],['cabina','lift',82,['rapido'],5,1],['telemix','lift',115,['cabina','burbuja'],6,0],['teleferico','lift',112,['cabina'],6,1],['tricable','lift',155,['teleferico'],7,1],
+  ['canon','snow',12,[],1,0],['wide','snow',22,['canon'],2,1,'Ensanchar pistas'],['res1','snow',24,['canon'],2,0,'Balsa de agua'],['res2','snow',48,['res1'],3,0,'Gran balsa'],['gun2','snow',75,['res2'],4,0,'Innivación avanzada'],
+  ['alquiler','service',12,[],1,0],['escuela','service',20,['alquiler'],2,0],['restaurante','service',30,['alquiler'],2,1],['terraza','service',35,['restaurante'],3,0],['hotel','service',65,['restaurante'],3,1],['spa','service',92,['hotel'],4,1],
+  ['acceso','ops',16,[],1,0],['light','ops',28,[],1,1,'Iluminación nocturna'],['mantenimiento','ops',38,['acceso'],2,0,'Mantenimiento avanzado'],['vil1','ops',28,['acceso'],2,1,'Plaza y mercado'],['vil2','ops',60,['vil1'],3,1,'Pueblo premium'],
+  ['park','sport',14,[],1,0,'Snowpark básico'],['cross','sport',24,['park'],2,0,'Snowboard y ski cross'],['halfpipe','sport',36,['park'],2,1,'Halfpipe y slopestyle'],['race','sport',22,[],1,2,'Pista homologable'],['jump','sport',52,['race'],2,2,'Trampolín de saltos'],['nordic','sport',45,['race'],2,3,'Esquí de fondo y biatlón'],['ice','sport',65,['race'],3,3,'Bobsleigh y luge'],['stadium','sport',62,['race'],3,2,'Estadio y centro de prensa'],['village','sport',90,['stadium'],4,2,'Villa de atletas']
+ ].map(([id,branch,cost,req,col,row,title])=>({id,branch,cost,req,col,row,title:title||S.LIFTS[id]?.n||S.BLDS[id]?.n||id}));
+const by = T.by = Object.fromEntries(nodes.map(n=>[n.id,n]));
+const migraInvestigacion = g => {
+  if(!g.research){g.research={points:8+Math.max(0,g.elige|0)*12,spent:0,done:[]};}
+  const done=g.research.done||[];
+  const grant=id=>{if(!by[id]||done.includes(id))return;for(const k of by[id].req)grant(k);done.push(id);};
+  g.research.done=done;
+  for(const id of g.lib)grant(id);
+  for(const o of [...g.blds,...g.lifts,...(g.alm||[])]){grant(o.t);grant(o.prox?.to);grant(o.ob?.to);if(o.lv>=3||o.over>=3||Object.values(o.mj||{}).some(v=>v>=3))grant('mantenimiento');}
+  for(const p of g.pistes){if(p.wide||p.prox?.k==='wide'||p.ob?.k==='wide')grant('wide');if(p.lit||p.prox?.k==='light'||p.ob?.k==='light')grant('light');if(p.gun===2||p.prox?.k==='gun2'||p.ob?.k==='gun2')grant('gun2');}
+  if(g.res>0||g.obg.some(o=>o.k==='res'))grant(g.res>=2||g.res===1&&g.obg.some(o=>o.k==='res')?'res2':'res1');
+  if(g.vil>1||g.obg.some(o=>o.k==='vil'))grant(g.vil>=3||g.vil===2&&g.obg.some(o=>o.k==='vil')?'vil2':'vil1');
+  for(const id of done)if((S.LIFTS[id]||S.BLDS[id])&&!g.lib.includes(id))g.lib.push(id);
+  g.elige = 0;
+ };
+ S.libre=id=>!!(G?.sand||G?.research?.done?.includes(id)||G?.lib?.includes(id));
+ T.name=id=>by[id]?.title||id;
+ T.points=()=>G.research.points;
+ T.status=id=>!by[id]?'locked':S.libre(id)?'done':!by[id].req.every(S.libre)?'locked':T.points()<by[id].cost?'poor':'ready';
+ T.oferta=()=>G.sand?[]:nodes.filter(n=>T.status(n.id)==='ready').map(n=>n.id);
+ T.earn=n=>{if(!G||G.sand)return;G.research.points+=Math.max(0,Math.round(n));};
+ S.elige=id=>{if(T.status(id)!=='ready')return false;const n=by[id];G.research.points-=n.cost;G.research.spent+=n.cost;G.research.done.push(id);if((S.LIFTS[id]||S.BLDS[id])&&!G.lib.includes(id))G.lib.push(id);S.on('researchDone',n);return true;};
+// El prestigio no depende de la investigación: cualquier tipo de estación puede llegar a cinco estrellas.
+ const thresholds=[0,0,45,165,420,950];
+ T.falta=()=>G.stars>=5?null:[Math.max(0,Math.min(thresholds[G.stars+1]-thresholds[G.stars],G.pres-thresholds[G.stars])),thresholds[G.stars+1]-thresholds[G.stars]];
+ S.presti=n=>{if(!G||G.sand)return;G.pres=(G.pres||0)+Math.max(0,n||0);while(G.stars<5&&G.pres>=thresholds[G.stars+1]){G.stars++;S.crece();S.pay(T.BONO[G.stars],'premios');T.earn(G.stars+2);S.on('star',G.stars);} };
+ T.jobTech=j=>j?.k==='res'?(G.res?'res2':'res1'):j?.k==='vil'?(G.vil>1?'vil2':'vil1'):['light','wide','gun2'].includes(j?.k)?j.k:null;
+
 T.BONO = [0, 0, 8000, 18000, 35000, 70000];
 // Qué cambiaría en la estación con lo que se acaba de desbloquear: señala un sitio concreto
 S.consejo = t => {
@@ -91,7 +124,7 @@ const nuevo = s => { // elige un reto que tenga sentido ahora y que no se haya v
   if (!m) { if (G.ret.vis.some(k => K[k].s == s)) G.ret.vis = G.ret.vis.filter(k => K[k].s != s); return null; }
   m.o.r = m.o.r || (s ? eu(nv() * 1.4) : red(clamp(Math.abs(media('inc', 4)) * .08, 400, 2500), 50)); G.ret.vis.push(m.o.k); if (!s) G.ret.ult = m.o.k; const mio = G.ret.vis.filter(k => K[k].s == s), tope = [4, 2, 4][s]; if (mio.length > tope) G.ret.vis.splice(G.ret.vis.indexOf(mio[0]), 1); return m.o;
 };
-const paga = (n, o, ev, p) => { S.pay(n, 'premios'); if (p) {S.presti(p);S.EXP?.earn(Math.max(1,Math.round(p*.65)));} S.on(ev, { t: T.titulo(o), r: n, p, k: o.k }); };
+const paga = (n, o, ev, p) => { S.pay(n, 'premios'); if (p) {S.presti(p);T.earn(Math.max(1, Math.round(p * .65)));} S.on(ev, { t: T.titulo(o), r: n, p, k: o.k }); };
 T.titulo = o => K[o.k].t(o); T.texto = o => K[o.k].d(o); T.go = o => K[o.k].go; T.dinero = o => !!K[o.k].e; T.avance = o => { const v = K[o.k].v(o), a = o.a || 0; return { v: Math.min(v, o.n), n: o.n, f: clamp((v - a) / (o.n - a || 1), 0, 1), enc: !!o.ant }; };
 S.cambiaReto = s => { const o = G.ret.s[s]; if (!o || K[o.k].tut || o.ant || G.ret.cam == G.season * 100 + (G.sum ? 99 : G.day)) return; G.ret.s[s] = null; const n = nuevo(s); G.ret.s[s] = n || o; if (n) G.ret.cam = G.season * 100 + (G.sum ? 99 : G.day); S.on('reto'); };
 const agrado = s => clamp((s - 30) / 30, .15, 1.4) * .085; let visto = null, nv0 = 0;
@@ -105,9 +138,10 @@ T.tick = () => { // dos veces por segundo de juego
 T.cierre = r => { // al acabar el día
   if (G.sand) return; r.baj = bajadas(); r.taq = G.fin.forfaits; r.noc = G.fin.noche + G.fin.hotel; for (const o of G.ret.s) if (o) K[o.k].fin?.(o, r);
   const c = G.ret.s[0]; if (c && !K[c.k].tut && K[c.k].v(c) < c.n && (c.dias = (c.dias | 0) + 1) >= ({ verde: 4 }[c.k] || 1)) { G.ret.s[0] = null; G.ret.pausa[0] = 0; G.ret.mal = (G.ret.mal | 0) + 1; } /* sin castigo: lo que no sale hoy deja sitio a otro más asequible */ G.vt = (G.vt | 0) + r.v; G.nt = (G.nt || 0) + r.net - (r.pre || 0); if (r.v) S.presti(Math.max(0, r.v - (G.ps | 0)) * agrado(r.sat)); G.ps = 0;
+  if (r.v > 0) T.earn(1 + Math.min(4, Math.floor(r.v / 75)));
   if (G.money < 0 && !G.aval) { G.aval = 1; S.pay(12000, 'premios'); G.ret.s[0] = { k: 'verde', n: 2, r: 4000 }; S.on('aval', 12000); }
 };
-T.temporada = () => { G.ant = { v: G.vt | 0, net: G.nt | 0 }; const o = G.ret.s[1]; if (o) { const f = T.avance(o).f; if (f > .5) paga(eu(o.r * f * .7), o, 'parcial', Math.round(K[o.k].p * f * .5)); } G.ret.s[1] = null; if (G.ret.s[0] && !K[G.ret.s[0].k].tut) G.ret.s[0] = null; G.vt = 0; G.nt = 0; };
+T.temporada = () => { if (G.vt > 0 && G.nt > 0) T.earn(8 + Math.min(6, Math.floor(G.nt / 10000))); G.ant = { v: G.vt | 0, net: G.nt | 0 }; const o = G.ret.s[1]; if (o) { const f = T.avance(o).f; if (f > .5) paga(eu(o.r * f * .7), o, 'parcial', Math.round(K[o.k].p * f * .5)); } G.ret.s[1] = null; if (G.ret.s[0] && !K[G.ret.s[0].k].tut) G.ret.s[0] = null; G.vt = 0; G.nt = 0; };
 T.start = g => { G = g; R = S.R; if (!g.lib) { const viejo = g.lifts.length || g.visitors || g.ready; // partidas anteriores: conserva todo lo que ya tenía desbloqueado
     g.rit = 2; g.lib = viejo ? [...new Set([...T.INI, ...Object.keys(L).filter(t => L[t].star <= g.stars), ...Object.keys(B).filter(t => B[t].star <= g.stars)])] : [...T.INI]; g.paso = viejo ? T.COLA.filter(t => g.lib.includes(t)).length : 0; g.pres = T.PASOS[g.paso - 1] || 0; g.elige = 0; }
   if (!g.rit) { g.rit = 1; const V = [0, 12, 30, 52, 80, 114, 152, 196, 246, 302, 366, 438, 518, 606, 702, 806, 918, 1038, 1166], a = PASOS_ANT[g.paso - 1] || 0, b = PASOS_ANT[g.paso]; if (b) g.pres = a + (b - a) * clamp((g.pres - V[g.paso]) / (V[g.paso + 1] - V[g.paso]), 0, .99); } // la misma novedad y la misma parte de la barra, con la escala nueva
@@ -116,6 +150,6 @@ T.start = g => { G = g; R = S.R; if (!g.lib) { const viejo = g.lifts.length || g
     g.pres = b ? c + (d - c) * clamp((g.pres - a) / (b - a), 0, .999) : Math.max(c, g.pres || 0); g.rit = 2;
   }
   if (!g.sand && !g.lib.includes('garaje')) { if (g.lib.includes('socorro') && T.COLA.some(t => !g.lib.includes(t))) g.elige = (g.elige | 0) + 1; for (const t of T.INI) if (!g.lib.includes(t)) g.lib.push(t); } // el puesto de socorro ya no gasta una novedad: se devuelve
-  if (!g.ret) g.ret = { s: [null, null, null], vis: [], hechos: g.visitors ? [...TUT] : [], n: 0, pausa: [0, 0, 0] }; g.alm = g.alm || []; for (const [a, b] of [['t3', 'tn'], ['t5', 'p1'], ['t5', 'p2'], ['t6', 'p1'], ['t6', 'p2'], ['t6', 't7']]) if (g.ret.hechos.includes(a) && !g.ret.hechos.includes(b)) g.ret.hechos.push(b); /* pasos añadidos después */ if (g.ret.s[0]?.k == 't6') g.ret.s[0].n = 1; };
+  if (!g.ret) g.ret = { s: [null, null, null], vis: [], hechos: g.visitors ? [...TUT] : [], n: 0, pausa: [0, 0, 0] }; g.alm = g.alm || []; for (const [a, b] of [['t3', 'tn'], ['t5', 'p1'], ['t5', 'p2'], ['t6', 'p1'], ['t6', 'p2'], ['t6', 't7']]) if (g.ret.hechos.includes(a) && !g.ret.hechos.includes(b)) g.ret.hechos.push(b); /* pasos añadidos después */ if (g.ret.s[0]?.k == 't6') g.ret.s[0].n = 1; migraInvestigacion(g); };
 return T; };
 })(typeof window != 'undefined' ? window : globalThis);

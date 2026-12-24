@@ -89,7 +89,7 @@ function step(dt) {
   // Contact follows the actual terrain. Only a genuine convex crest or a built jump launches the skier.
   const behind=V.ground(q.x-sn*.8,q.z-cs*.8), ahead=V.ground(q.x+sn*.8,q.z+cs*.8);
   const crest=(gy-behind)/.8-(ahead-gy)/.8;
-  const launch=(q.v>2.5&&S.EXP?.jumpAt(q.x,q.z,q.dir)) || (crest>.42 && q.v>5.5 && (gy-behind)/.8>-.12);
+  const launch=(q.v>2.5&&S.DEP?.jumpAt(q.x,q.z,q.dir)) || (crest>.42 && q.v>5.5 && (gy-behind)/.8>-.12);
   if(!was && launch && (q.cool||0)<=0){q.air=dt;q.vy=Math.min(2.4,Math.max(.7,q.v*Math.max(.12,(gy-behind)/.8)));q.y=gy+.015;q.cool=.8;}
   else if(was){q.vy-=5.2*dt;q.y+=q.vy*dt;if(q.y<=gy+.015){q.y=gy;q.air=0;q.vy=0;q.bump=Math.min(.35,was*.5);q.jump=Math.max(q.jump,was);}else q.air+=dt;}
   else {q.y=gy;q.vy=0;q.air=0;}

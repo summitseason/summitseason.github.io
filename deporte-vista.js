@@ -1,6 +1,6 @@
-// Outdoor areas: surface mesh conforms to the real terrain; equipment and gates are distinct 3D objects.
+// Las zonas siguen el relieve; las balizas, módulos y edificios forman parte de la escena.
 (function(){
- const V=VIEW,S=SIM,T=THREE,X=S.EXP;let group=null,key='',lastMap=null;
+ const V=VIEW,S=SIM,T=THREE,X=S.DEP;let group=null,key='',lastMap=null;
  const mat=(color)=>new T.MeshStandardMaterial({color,roughness:.93});
  const remove=()=>{if(!group)return;group.parent?.remove(group);group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});group=null;};
  const block=(parent,x,y,z,w,h,d,c,rot=0)=>{const o=new T.Mesh(new T.BoxBufferGeometry(w,h,d),mat(c));o.position.set(x,y,z);o.rotation.y=rot;parent.add(o);return o;};
@@ -25,6 +25,5 @@
   if(a.guns){for(let i=0;i<2;i++){const xx=i?a.x1-.4:a.x0+.4,zz=z;post(p,xx,zz,.55,0x6c7784);const q=block(p,xx,h(xx,zz)+.6,zz,.28,.26,.45,0xf0c247);q.rotation.x=-.35;}}
   if(a.lit){for(const xx of [a.x0+.4,a.x1-.4]){post(p,xx,z,1.9,0x64748b);block(p,xx,h(xx,z)+1.9,z,.35,.13,.25,(S.G.h>=17.5&&S.G.h<22)?0xffee9e:0xe6edf3);}}
  }
- V.sportSync=(force=false)=>{if(!V.scene||!S.G?.areas)return;const sig=JSON.stringify(S.G.areas.map(a=>[a.id,a.x0,a.x1,a.z0,a.z1,a.guns,a.lit,Math.round(X.depth(a)/5),S.G.h>=17.5&&S.G.h<22]));if(!force&&sig===key&&lastMap===S.G)return;key=sig;lastMap=S.G;remove();group=new T.Group();for(const a of S.G.areas){const p=new T.Group();surface(a,p);equipment(a,p);group.add(p);}V.scene.add(group);};
- const sync=V.sync;V.sync=(...args)=>{sync(...args);V.sportSync(true);};
+ V.deporte=(force=false)=>{if(!V.scene||!S.G?.areas)return;const sig=JSON.stringify(S.G.areas.map(a=>[a.id,a.x0,a.x1,a.z0,a.z1,a.guns,a.lit,Math.round(X.depth(a)/5),S.G.h>=17.5&&S.G.h<22]));if(!force&&sig===key&&lastMap===S.G)return;key=sig;lastMap=S.G;remove();group=new T.Group();for(const a of S.G.areas){const p=new T.Group();surface(a,p);equipment(a,p);group.add(p);}V.scene.add(group);};
 })();

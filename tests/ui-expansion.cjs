@@ -1,0 +1,10 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');process.chdir(path.resolve(__dirname,'..'));
+vm.runInThisContext('(function(module){'+fs.readFileSync('maps.js','utf8')+'})(undefined)');vm.runInThisContext(fs.readFileSync('maps/masella.js','utf8'));
+const S=require(path.resolve('sim.js'));const G=S.fresh('masella');S.start(G);
+vm.runInThisContext(fs.readFileSync('gestion-ui.js','utf8'));
+const U=GESTIONUI({S,partida:()=>G,tx:s=>s,esc:String,num:String,eur:n=>n+' €',coste:n=>n+' €',head:t=>'<h2>'+t+'</h2>',kv:(a,b)=>a+': '+b,bar:()=>'',tabs:()=>'<h2>Construir</h2>',NOV:id=>S.LIFTS[id]||S.BLDS[id]});
+const render={researchPanel:U.investigacion,sportsPanel:U.deporte,areaPanel:U.zonaDetalle,events(){U.solapa='events';return U.deporte();}};
+let graph=render.researchPanel();assert.ok(graph.includes('8 PI')&&graph.includes('data-t="tricable"')&&graph.includes('tech-links'));assert.ok(!graph.includes('undefined'));
+let sports=render.sportsPanel();assert.ok(sports.includes('Zona de debutantes')&&sports.includes('Zona de trineos')&&sports.includes('Snowboard / ski cross'));assert.ok(!sports.includes('undefined'));
+let events=render.events();assert.ok(events.includes('Juegos de Invierno')&&events.includes('★★★★★')&&events.includes('disabled'));assert.ok(!events.includes('undefined'));
+console.log('PASS research graph, facilities catalog, and event panel render from real game model');
