@@ -32,9 +32,9 @@ S.baseDe = (k, x, z) => { let m = null, u = 1e9; for (const b of P.activos(DE[k]
 
 /* ---------- Trabajo de cada día ---------- */
 P.noche = () => { // cada máquina alisa solo lo que tiene a mano; las peores pistas, primero
-  const can = new Map(P.activos('garaje').map(b => [b, b.n * NOCHE])); R.groom = [];
+  const can = new Map(P.activos('garaje').map(b => [b, b.n * NOCHE])); R.groom = []; R.groomJobs = [];
   for (const p of [...G.pistes].sort((a, b) => a.q - b.q)) { if (p.q > 92 || p.closed || p.ob) continue; let f = 0;
-    for (const [l, v] of P.tramos(p, 'garaje')) { let q = v; for (const b of [...l].sort((a, c) => can.get(c) - can.get(a))) { const u = Math.min(q, can.get(b)); if (u <= 0) break; can.set(b, can.get(b) - u); q -= u; f += u; } }
+    for (const [l, v] of P.tramos(p, 'garaje')) { let q = v; for (const b of [...l].sort((a, c) => can.get(c) - can.get(a))) { const u = Math.min(q, can.get(b)); if (u <= 0) break; can.set(b, can.get(b) - u); q -= u; f += u; const job=R.groomJobs.find(j=>j.b==b.id&&j.p==p.id);if(job)job.len+=u;else R.groomJobs.push({b:b.id,p:p.id,len:u}); } }
     if (f > 0) { p.q = clamp(p.q + 62 * f / p.len, 0, 97); R.groom.push(p); } } };
 P.herido = g => { // va el puesto que antes llegue
   const l = P.activos('socorro'); let t = 1e9, m; for (const b of l) { const d = dist(b.x, b.z, g.x, g.z); if (d > S.alcance(b) && !g.p?.her?.includes('socorro')) continue; const k = R.guests.filter(o => o.st == 'hurt' && o.puesto == b).length, u = (6 + Math.min(d, 160) * .045) / Math.sqrt(b.n) * (1 + Math.floor(k / b.n)); if (u < t) { t = u; m = b; } }

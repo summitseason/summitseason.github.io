@@ -16,7 +16,7 @@ root.COLAS = (S, { dist, clamp, height, LIFTS, CAM }) => {
     if (!g.ruta) { const r = g.volvio ? null : refugio(g, g.tx, g.tz); g.ref = !!r; traza(g, ...(r || [g.tx, g.tz])); g.vp = PIE; }
     else if (!g.ref && (g.rx != g.tx || g.rz != g.tz) && dist(g.rx, g.rz, g.tx, g.tz) > .9) traza(g, g.tx, g.tz); // la cola a la que va ha crecido o ha menguado
     const p = g.ruta[Math.min(g.k, g.ruta.length - 1)], l = dist(g.x, g.z, ...p) || 1, o = Math.min(l, .8), cu = (height(g.x + (p[0] - g.x) / l * o, g.z + (p[1] - g.z) / l * o) - height(g.x, g.z)) / o, largo = l > 4 || g.k < g.ruta.length - 1;
-    const des = g.gear && (g.des ? cu < .03 && (l > .6 || largo) : cu < -.07 && largo); if (des) g.w = (g.w || 0) + dt * 2.4; g.des = des; g.pose = des ? 'ski' : 0; // cuesta abajo y con esquís, se desliza; cuesta arriba, a pie y más despacio
+    const des = g.gear && S.snowAt(g.x,g.z) >= 5 && S.snowAt(g.x+(p[0]-g.x)/l*o,g.z+(p[1]-g.z)/l*o) >= 5 && (g.des ? cu < .03 && (l > .6 || largo) : cu < -.07 && largo); if (des) g.w = (g.w || 0) + dt * 2.4; g.des = des; g.pose = des ? 'ski' : 0; // cuesta abajo y con esquís, se desliza; cuesta arriba, a pie y más despacio
     g.vp += ((des ? DESLIZA * clamp(.6 - cu * 1.6, .6, 1.4) : PIE * g.brio * (g.leave ? 1.3 : 1) * clamp(1 - 1.5 * cu, .4, 1)) - g.vp) * Math.min(1, dt * 3); let v = g.vp * dt;
     while (g.k < g.ruta.length) { const [qx, qz] = g.ruta[g.k], dx = qx - g.x, dz = qz - g.z, d = Math.hypot(dx, dz); if (d > .03) g.dir = Math.atan2(dx, dz); if (d > v) { g.x += dx / d * v; g.z += dz / d * v; return false; } g.x = qx; g.z = qz; v -= d; g.k++; }
     if (g.ref) { g.ref = false; g.volvio = true; g.oculto = 1 + dist(g.x, g.z, g.tx, g.tz) / 14; g.pose = 0; return false; } // baja o sube en el remonte

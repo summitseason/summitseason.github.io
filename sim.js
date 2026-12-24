@@ -216,7 +216,7 @@ S.fresh = (map, name) => ({
 S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
   S.setMap(g.map, g.desvio); if (!g.desvio) { const t = [...g.blds.filter(b => b.t != 'taquilla' && !b.road).map(b => [b.x, b.z, BLDS[b.t]?.r || 1.6]), ...g.lifts.flatMap(l => [[l.ax, l.az, 2], [l.bx, l.bz, 2]])]; if (t.some(q => S.roadD(q[0], q[1]) < q[2] + .8)) { g.desvio = t.map(q => [+q[0].toFixed(1), +q[1].toFixed(1), q[2] + 3.5]).filter(q => q[1] > 100); S.setMap(g.map, g.desvio); } else g.desvio = []; } // la carretera nueva rodea lo que ya estaba hecho
-  G = S.G = g; NOC.start(g, R); old(g); R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
+  G = S.G = g; NOC.start(g, R); old(g); if (!g.sum && g.h>=CLOSE && g.noc && g.noc.ski==null) {g.noc.ski=0;g.noc.groomStart=19;} R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
   S.rebuild(); PER.alta();
   S.crece(); VIA.arregla(); const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
@@ -270,10 +270,37 @@ const otono = () => { G.oto = +((Math.random() + Math.random() - 1) * 1.1).toFix
 function newSnow() { // cómo está la montaña al empezar
   if (G.oto == null) otono(); G.snow = { d: [], f: [], w: [], i: [] }; for (let b = 0; b < B; b++) { const m = (bandY(b) - H0) * MAP.sc; G.snow.d.push(G.sum ? G.sum.w < 4 ? clamp(m * .1 - 40, 0, 90) : 0 : nevado0(b)); G.snow.f.push(0); G.snow.w.push(.1); G.snow.i.push(.05); }
 }
-const secs = p => { const n = clamp(Math.round(p.pts.length / 20), 2, 9); return Array.from({ length: n }, (_, i) => height(...p.pts[Math.round((i + .5) / n * (p.pts.length - 1))])); };
+const secPts = p => { const n = clamp(Math.round(p.pts.length / 20), 2, 9); return Array.from({ length: n }, (_, i) => p.pts[Math.round((i + .5) / n * (p.pts.length - 1))]); };
+const secs = p => secPts(p).map(q => height(...q));
+const secIndex = (p, i) => clamp(Math.floor(i / Math.max(1, p.pts.length - 1) * p.sec.length), 0, p.sec.length - 1);
+S.secIndex = secIndex;
 const snowFor = pts => { const a = secs({ pts }).map(y => S.depth(y) * .9); return { sec: a, sn: Math.min(...a) }; };
 S.secs = p => secs(p).map((y, i) => ({ y, m: metres(y), d: p.sec[i], k: S.kind(y, p.sec[i])[0] }));
-const guns = p => p.gun ? 1 : Math.min(.8, G.blds.filter(b => b.t == 'canon' && !b.ob && p.pts.some(q => dist(q[0], q[1], b.x, b.z) < BLDS.canon.range)).length * .3);
+const looseGuns = () => G.blds.filter(b => b.t == 'canon' && !b.ob);
+const guns = p => p.gun ? 1 : Math.min(.8, looseGuns().filter(b => p.pts.some(q => dist(...q, b.x, b.z) < BLDS.canon.range)).length * .3);
+S.baseGun = b => dist(b.x, b.z, HUB.x, HUB.z) < 20;
+S.gunPatch = b => [b.x + Math.sin(b.a || 0) * 3, b.z + Math.cos(b.a || 0) * 3];
+S.towSnow = l => !G.sum && !off(l) && LIFTS[l.t].cls == 'suelo' ? 24 : 0;
+// Índice espacial: las huellas de nieve se consultan también por los visitantes al caminar.
+let snowGrid, snowGraph = -1, snowG;
+S.snowAt = (x, z) => {
+  let d = S.depth(height(x, z)); if (d >= 8) return d;
+  const cell = (a, b) => Math.floor(a / 4) + ',' + Math.floor(b / 4);
+  if (!snowGrid || snowG != G || snowGraph != R.graph) {
+    snowGrid = new Map(); snowG = G; snowGraph = R.graph;
+    const add = (a, b, q) => { const k = cell(a, b); if (!snowGrid.has(k)) snowGrid.set(k, []); snowGrid.get(k).push(q); };
+    for (const p of G.pistes) if (!p.ob) p.pts.forEach((q, i) => add(...q, [q[0], q[1], p, i]));
+    for (const l of G.lifts) if (LIFTS[l.t].cls == 'suelo' && !l.ob) { const n = Math.max(1, Math.ceil(dist(l.ax, l.az, l.bx, l.bz) / 2)); for (let i = 0; i <= n; i++) { const a = l.ax + (l.bx-l.ax)*i/n, b = l.az + (l.bz-l.az)*i/n; add(a,b,[a,b,l]); } }
+    for (const b of looseGuns()) { const q = S.gunPatch(b); add(...q,[...q,b]); }
+  }
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [a,b,o,k] of snowGrid.get(cell(x+i*4,z+j*4)) || []) {
+    const r = dist(x,z,a,b);
+    if (o.pts) { const s = secIndex(o,k); d = Math.max(d, r < (o.wide ? 2.2 : 1.65) ? o.sec[s] : r < 5 ? (o.spill?.[s] || 0) * (1-r/5) : 0); }
+    else if (o.ax != null) { if (r < 1.2) d = Math.max(d,S.towSnow(o)); }
+    else if (r < 8) d = Math.max(d,(o.snowMade || 0) * (1-r/8));
+  }
+  return d;
+};
 S.WATER = [400, 900, 2000]; const TARGET = 55; S.TARGET = TARGET;
 S.pisada = p => clamp((p.q - 40) / 50, 0, 1); // de 0 a 1: cuánto han apretado la nieve los pisapistas
 const solDe = d => (10 + clamp(-tDe(H0, 11), 0, 6) * 1.5) * smooth((d * STEP - 50) / 66); // desde febrero el sol calienta cada vez más
@@ -290,24 +317,48 @@ function franjas(q, w, h, dh, sol, ver) { // ver: en verano se funde al ritmo qu
   return dD;
 }
 const enPista = (d, add, melt, pis) => clamp(d + add * .8 - melt * (1.05 - .5 * pis), 0, 200); // la nieve pisada es más densa y se funde más despacio que la de fuera
-const CHORRO = .6, RESERVA = 90; // cm por hora de un cañón a pleno rendimiento, y hasta dónde guardan nieve para el final del invierno
+const CHORRO = .6, RESERVA = TARGET, RESTART = 32; // cm por hora de un cañón a pleno rendimiento, y hasta dónde guardan nieve para el final del invierno
 const frio = (gun, t) => gun == 2 ? t < 11 ? clamp((3 - t) / 6, .45, 1.15) : 0 : t < -1 ? clamp((1 - t) / 6, .33, 1.15) : 0; // cuanto más frío, más nieve fabrican
 function snowStep(dh, w, h) { // avanza dh horas la nieve de la montaña y la de las pistas
   const dD = franjas(G.snow, w, h, dh, G.sum ? 0 : solDe(G.day), G.sum), dq = G.sum ? dh : dh * CUNDE;
-  G.water = Math.min(S.WATER[G.res], G.water + dq * 5 * (1 + G.res)); R.guns = R.guns || {}; R.fab = R.fab || {}; let cost = 0;
+  G.water = Math.min(S.WATER[G.res], G.water + dq * 5 * (1 + G.res)); R.guns = {}; R.gunSecs = {}; R.fab = R.fab || {}; let cost = 0;
+  const loose = looseGuns(), made = new Map(), band = y => { const k = bandAt(y), j = Math.min(B - 2, Math.floor(k)), u = k - j; return a => dD[j][a] * (1-u) + dD[j+1][a]*u; };
+  const make = (d, f, cov, v) => { const a = Math.max(0, Math.min(CHORRO * f * cov * dq, RESERVA - d, G.water / Math.max(.001,v))); G.water -= a*v; cost += a*v*9; return a; };
   for (const p of G.pistes) {
-    const cov = G.guns && !G.sum && !p.closed ? guns(p) : 0, ys = secs(p), pis = S.pisada(p); let run = 0, fab = 0; if (!p.sec || p.sec.length != ys.length) p.sec = ys.map(() => p.sn || 0);
-    ys.forEach((y, i) => { const k = bandAt(y), j = Math.min(B - 2, Math.floor(k)), u = k - j, m = a => dD[j][a] * (1 - u) + dD[j + 1][a] * u; let d = enPista(p.sec[i], m(0), m(1), pis);
-      const f = cov && d < RESERVA ? frio(p.gun, m(2)) * (d < TARGET ? 1 : .35) : 0; /* con la base hecha trabajan más despacio */ if (f) { const v = p.len / ys.length / 100 / ESC, a = Math.min(CHORRO * f * cov * dq, RESERVA - d, G.water / v); if (a > 0) { d += a; G.water -= a * v; cost += a * v * 9; run = 1; fab += a / ys.length; } }
-      p.sec[i] = d; });
-    R.guns[p.id] = run; if (fab) R.fab[p.id] = (R.fab[p.id] || 0) + fab; p.sn = Math.min(...p.sec);
+    const xy = secPts(p), ys = xy.map(q => height(...q)), pis = S.pisada(p), enabled = G.guns && !G.sum && !p.closed && !p.ob && !S.nightP?.(p); let fab = 0;
+    if (!p.sec || p.sec.length != ys.length) p.sec = ys.map(() => p.sn || 0);
+    if (!p.spill || p.spill.length != ys.length) p.spill = ys.map(() => 0);
+    if (!p.gunDemand || p.gunDemand.length != ys.length) p.gunDemand = ys.map(() => 0);
+    const running = R.gunSecs[p.id] = ys.map(() => 0);
+    ys.forEach((y,i) => { const m = band(y), d0 = enPista(p.sec[i],m(0),m(1),pis), nearby = loose.filter(b => dist(...xy[i], b.x,b.z) < BLDS.canon.range), cov = p.gun ? 1 : Math.min(.8,nearby.length*.3);
+      let d = d0; p.spill[i] = Math.max(0,p.spill[i]-m(1)*1.15);
+      // Histéresis: se empieza a fabricar al bajar de 32 cm y se para con 55 cm, no al máximo de acumulación.
+      p.gunDemand[i] = enabled && cov && d < RESERVA && (d < RESTART || p.gunDemand[i]) ? 1 : 0;
+      if (p.gunDemand[i]) { const a = make(d,frio(p.gun,m(2)),cov,p.len/ys.length/100/ESC); if (a > 0) { d+=a; running[i]=1; fab+=a/ys.length; p.spill[i]=Math.min(45,p.spill[i]+a*.5); if (!p.gun) for (const b of nearby) made.set(b,Math.max(made.get(b)||0,a*.6)); } }
+      if (d >= RESERVA-.01) p.gunDemand[i]=0; p.sec[i]=d;
+    });
+    R.guns[p.id]=+running.some(Boolean); if (fab) R.fab[p.id]=(R.fab[p.id]||0)+fab; p.sn=Math.min(...p.sec);
   }
-  if (cost) { pay(-cost, 'nieve'); }
+  for (const b of loose) {
+    const m=band(height(b.x,b.z)); b.snowMade=Math.max(0,(b.snowMade||0)-m(1)*1.15);
+    let a=made.get(b)||0;
+    if (G.guns && !G.sum && S.baseGun(b)) {
+      const current=b.snowMade+S.depth(height(b.x,b.z));
+      b.snowDemand=current<RESERVA && (current<RESTART || b.snowDemand) ? 1 : 0;
+      if (b.snowDemand) a=Math.max(a,make(current,frio(1,m(2)),.6,.045));
+    } else b.snowDemand=0;
+    if(a>0) { b.snowMade=Math.min(RESERVA,b.snowMade+a); R.guns['b'+b.id]=1; }
+  }
+  if (cost) pay(-cost,'nieve');
 }
 const noviembre = (y, gun, s = G.oto) => gun == 2 ? TARGET : TARGET * (tDe(y, 11) + s < 3 ? clamp((2.6 - tDe(y, 11) - s) / 4, .75, 1) : 0); // hasta dónde pueden llenar los cañones antes de abrir, según el frío que haga a esa altura
 function prepara() { // las cuatro últimas semanas antes de abrir, los cañones van dejando base en sus pistas
-  R.guns = {}; if (!G.guns) return; const f = clamp((G.sum.w - SUMMER + 4) / 4, 0, 1); let cost = 0, agua = S.WATER[G.res]; for (const p of G.pistes) { const cov = Math.min(1, guns(p) * 1.4); if (!cov || p.closed || p.ob) continue; const ys = secs(p), v = p.len / ys.length / 100 / ESC;
-    ys.forEach((y, i) => { const a = Math.min(clamp(noviembre(y, p.gun) * cov * f - p.sec[i], clamp(noviembre(y, p.gun) * cov - p.sec[i], 0, 3), TARGET / 2), agua / v); if (a > 0) { p.sec[i] += a; agua -= a * v; cost += a * v * 9; R.guns[p.id] = 1; } }); p.sn = Math.min(...p.sec); }
+  R.guns = {}; R.gunSecs = {}; if (!G.guns) return; const f = clamp((G.sum.w - SUMMER + 4) / 4, 0, 1); let cost = 0, agua = S.WATER[G.res], loose = looseGuns(); 
+  for (const p of G.pistes) { if (p.closed || p.ob) continue; const xy=secPts(p),ys=xy.map(q=>height(...q)),v=p.len/ys.length/100/ESC;
+    if(!p.spill||p.spill.length!=ys.length)p.spill=ys.map(()=>0);
+    ys.forEach((y,i)=>{const near=loose.filter(b=>dist(...xy[i],b.x,b.z)<BLDS.canon.range),cov=p.gun?1:Math.min(1,near.length*.42);if(!cov)return;const target=noviembre(y,p.gun)*cov, a=Math.min(Math.max(0,target*f-p.sec[i]),TARGET/2,agua/v);
+      if(a>0){p.sec[i]+=a;p.spill[i]=Math.min(45,(p.spill[i]||0)+a*.5);agua-=a*v;cost+=a*v*9;R.guns[p.id]=1;(R.gunSecs[p.id]||=ys.map(()=>0))[i]=1;if(!p.gun)for(const b of near){b.snowMade=Math.min(TARGET,(b.snowMade||0)+a*.2);R.guns['b'+b.id]=1;}}});p.sn=Math.min(...p.sec); }
+  for (const b of looseGuns().filter(S.baseGun)) { const a = Math.max(0,Math.min(noviembre(height(b.x,b.z),1)*f-(b.snowMade||0),agua/.045)); if(a>0){b.snowMade=(b.snowMade||0)+a;agua-=a*.045;cost+=a*.045*9;R.guns['b'+b.id]=1;} }
   if (cost) pay(-cost, 'nieve');
 }
 /* Cuándo suele haber nieve: veinticuatro inviernos de prueba por montaña, siempre los mismos */
@@ -326,10 +377,10 @@ S.vidaY = (ys, gun) => { // [primer día, último día] con nieve la mayoría de
 S.conGun = p => p.gun ? p.gun : [p.ob, p.prox].some(w => w && (w.k == 'gun' || w.g)) ? 1 : 0; // cañones ya puestos, instalándose o encargados
 S.gunYa = p => p.gun ? p.gun : p.ob && !p.ob.plan && (p.ob.k == 'gun' || p.ob.g) ? 1 : 0; // los que estarán listos este invierno
 S.alDia = (p, g = S.gunYa(p)) => [0, 1, 2, 3].every(d => (c => secs(p).map(bandAt).every(k => { const j = Math.min(B - 2, Math.floor(k)), u = k - j; return c[j] * (1 - u) + c[j + 1] * u > (g ? .75 : .85); }))(clima()[g][d])); // ¿tendrá nieve casi seguro desde el primer día y en las semanas siguientes?
-S.gunPor = p => !G.guns ? 'Cañones apagados' : R.guns?.[p.id] ? 'Cañones fabricando nieve' : G.sum ? 'Con cañones' : p.closed ? 'Con cañones' : p.sec?.every(d => d > RESERVA - 2) ? 'Cañones en espera: ya hay buena base' : G.water < 5 ? 'Cañones parados: la balsa está vacía' : 'Cañones parados: no hiela lo bastante'; // qué hacen ahora
+S.gunPor = p => !G.guns ? 'Cañones apagados' : R.guns?.[p.id] ? 'Cañones fabricando nieve' : G.sum ? 'Con cañones' : p.closed ? 'Con cañones' : p.sec?.every(d => d >= RESTART && !p.gunDemand?.some(Boolean)) ? 'Cañones en espera: ya hay buena base' : G.water < 5 ? 'Cañones parados: la balsa está vacía' : 'Cañones parados: no hiela lo bastante'; // qué hacen ahora
 S.fechaDia = d => { const t = new Date(2026 + G.season - (G.sum && G.first != null ? 0 : 1), 11, 1 + Math.round(d * STEP)); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
 S.lineaNieve = () => { for (let b = 0; b < 60; b++) { const y = H0 + (S.hi - H0) * b / 59; if (S.depth(y) >= 8) return b ? Math.round(metres(y) / 10) * 10 : 0; } return Infinity; }; // altura desde la que hay nieve; 0 si llega hasta abajo
-let half = -1; function snowClock() { const k = Math.floor(G.h * 2); if (k == half) return; const n = half < 0 || k < half ? 1 : Math.min(8, k - half); half = k; for (let i = 0; i < n; i++) snowStep(.5, G.fc[0], G.h % 24 + (G.h >= 24 ? 24 : 0)); S.on('snow'); }
+let half = -1; function snowClock() { const k = Math.floor(G.h * 2); if (k == half) return; const n = half < 0 || k < half ? 1 : Math.min(8, k - half); half = k; for (let i = 0; i < n; i++) snowStep(.5, G.fc[0], G.h % 24 + (G.h >= 24 ? 24 : 0)); refreshNight(); S.on('snow'); }
 
 /* ---------- Verano y obras ---------- */
 const VIL = [null, 0, 45000, 120000], RES = [0, 24000, 60000];
@@ -390,6 +441,7 @@ S.amplia = o => { const n = o.lv || 1, T = BLDS[o.t]; if (!T || n > 2 || !(MEJB[
 S.jobs = o => { // obras posibles sobre un remonte, un edificio o una pista
   if (o.ob || o.prox) return []; const j = [];
   if (o.pts) {
+    if (!o.lit) j.push({ k: 'light', t: 'Iluminación nocturna', d: 'Instala focos para abrir hasta las 22:00 con los remontes conectados.', c: Math.max(1800,Math.round(o.len*2)*10), w: 2 });
     if (!o.wide) j.push({ k: 'wide', t: 'Ensanchar y nivelar', d: 'Abre con 6 cm de nieve, se estropea la mitad y cabe más gente.', c: Math.round(o.len * 3.5) * 10, w: 5 });
     if (o.gun == 1) j.push({ k: 'gun2', t: 'Cañones para cualquier temperatura', d: 'Fabrican nieve hasta con 11 °C: la pista aguanta toda la temporada.', c: Math.round(o.len * 7) * 10, w: 4 });
   } /* los remontes van en S.mejoras */ else if (BLDS[o.t]) { const q = S.amplia(o); if (q) j.push(q); }
@@ -433,7 +485,7 @@ function workWeeks(n) {
   let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan || n && !avanza(o, w)) continue; if ((w.w -= n) > .01) continue; ch = 1; const name = o ? nom(o) : '';
     if (o) o.ob = null; else G.obg = G.obg.filter(q => q != w);
     if (w.k == 'mod') { const auto = L.ids.some(i => o.name.startsWith(i == 'es' ? LIFTS[o.t].n : L.dict[i]?.[LIFTS[o.t].n] || '\n')); o.t = w.to; o.cond = 1; o.over = 1; o.mj = null; if (auto) o.name = tx(LIFTS[o.t].n) + ' ' + o.id; delete R.lift[o.id]; }
-    if (w.k == 'mej') mejHecha(o, w.m); if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if (w.k == 'gun' || w.g) o.gun = o.gun || 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
+    if (w.k == 'mej') mejHecha(o, w.m); if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if (w.k == 'light') { o.lit = 1; o.nightOff = 0; } if (w.k == 'gun' || w.g) o.gun = o.gun || 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
     say(w.k == 'nueva' ? tx`Obra terminada: ${name}.` : o ? tx`Obra terminada en ${name}: ${S.obT(w)}.` : tx`Obra terminada: ${S.obT(w)}.`, 'ok', o ? o.pts ? o.pts[0] : [o.x ?? o.ax, o.z ?? o.az] : [0, 92]);
     S.on('done', { o, kind, w }); }
   if (ch) S.rebuild();
@@ -456,7 +508,7 @@ function summerWeek() {
   S.on('snow'); S.on('week');
   if (g.w >= SUMMER) { // empieza la temporada
     G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) G.season = 1; G.day = 0; G.h = OPEN; G.evDay = 2; G.fc = []; while (G.fc.length < 4) G.fc.push(weather(G.fc.length, G.fc[G.fc.length - 1])); if (G.fc[0].k == 'lluvia') G.fc[0] = { k: 'sol', t: -3, s: 0, c: cotaOf(-3), a: 9, b: 12, dc: 0 };
-    const ant = G.pistes.map(p => p.sec); R.guns = {}; newSnow(); G.pistes.forEach((p, i) => { const c = G.guns && !p.closed ? guns(p) : 0; p.sec = secs(p).map((y, k) => Math.max(S.depth(y) * .85, c && ant[i] ? Math.min(TARGET, ant[i][k] || 0) : 0)); p.sn = Math.min(...p.sec); p.q = 95; p.warn = +(p.sn < need(p)); });
+    const ant = G.pistes.map(p => p.sec); R.guns = {}; newSnow(); G.pistes.forEach((p, i) => { const c = G.guns && !p.closed ? guns(p) : 0; p.sec = secs(p).map((y, k) => Math.max(S.depth(y) * .85, c && ant[i] ? Math.min(TARGET, ant[i][k] || 0) : 0)); p.sn = Math.min(...p.sec); p.gunDemand = p.sec.map(() => 0); p.q = 95; p.warn = +(p.sn < need(p)); });
     G.first ??= 1; { const n = G.pistes.filter(p => !p.ob && !p.closed), k = n.filter(p => !p.warn).length; if (k < n.length) say(k ? tx`Abren ${k} de ${n.length} pistas. Las demás esperan más nieve.` : tx('Todavía no hay nieve para abrir ninguna pista. Los cañones ayudan a empezar antes.'), k ? 'ok' : 'bad'); }
     G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); madruga(); S.on('newday'); S.on('winter');
   }
@@ -529,7 +581,7 @@ S.checkLift = (t, i) => {
   if (!R.quiet && !sostiene(t, i)) return tx('Aquí el cable no se sostiene: harían falta torres demasiado altas. Prueba otro trazado u otro remonte');
   if (G.money < i.cost) return tx('No te llega el dinero');
 };
-S.checkBld = (t, x, z) => {
+S.checkBld = (t, x, z, a = 0) => {
   const T = BLDS[t];
   if (!inside(x, z)) return tx('Fuera de la estación');
   if (relieve(x, z, T.r) > (T.flat || .34)) return T.park ? tx('Demasiada pendiente para un aparcamiento') : tx('Demasiada pendiente');
@@ -544,6 +596,7 @@ S.checkBld = (t, x, z) => {
     if (t != 'canon' && segDist(x, z, l.ax, l.az, l.bx, l.bz) < T.r + .5) return tx('Está bajo un remonte');
   }
   for (const p of G.pistes) if (p.pts.some(q => dist(x, z, q[0], q[1]) < T.r + (t == 'canon' ? 1.5 : 1.6))) return tx('Está encima de una pista');
+  if (t == 'parking' && !CAM.entrada({ x,z,a },3.85,true)) return tx('Construye primero una carretera junto al aparcamiento');
   if (G.money < T.cost) return tx('No te llega el dinero');
 };
 const obras = () => [...G.blds.filter(b => b.t != 'canon').map(b => [b.x, b.z, BLDS[b.t]?.r || 1.6]), ...DECOR.map(d => [d[0], d[1], d[3] == 'iglesia' ? 2.4 : 1.7]), [LOT.x - 2.4, LOT.z, 2.6], [LOT.x + 2.4, LOT.z, 2.6]]; // todo lo que ocupa sitio en el suelo
@@ -641,12 +694,32 @@ S.rebuild = () => {
   for (const id in R.lift) if (!G.lifts.some(l => l.id == id)) { for (const g of [...R.lift[id].q, ...R.lift[id].car.flat()]) freeGuest(g); delete R.lift[id]; }
   for (const g of R.guests) if (g.st == 'ski' && !G.pistes.includes(g.p)) freeGuest(g);
   for (const g of R.guests) if ((g.st == 'in' || g.st == 'walk') && g.b && !G.blds.includes(g.b)) freeGuest(g);
-  R.graph++; if (G.per) PER.cuenta();
+  R.graph++; refreshNight(); if (G.per) PER.cuenta();
   if (!G.sum && !R.planned && S.totalLen() && G.h < 13.5) { R.planned = 1; planArrivals(true); }
 };
 const need = p => p.wide ? 6 : 10, openP = p => !p.closed && !p.ob && p.sn >= need(p); S.need = need;
 const off = l => l.closed || l.ob; S.off = off;
 S.openP = openP;
+// La apertura física (nieve, obras, cierre manual) es independiente de los horarios.
+// De noche sólo suben los remontes con una bajada iluminada o enlace directo a uno que la tenga.
+const NIGHT_END = 22, NIGHT_CLEAR = 23; S.nightEnd = NIGHT_END;
+function refreshNight() {
+  const valid = G.pistes.filter(p => p.lit && !p.nightOff && openP(p)), ids = new Set(valid.map(p=>p.id));
+  const usable = G.lifts.filter(l=>!off(l) && R.lift[l.id]?.llega), lifts = new Set(usable.filter(l=>R.lift[l.id].out.some(o=>ids.has(o.p.id))).map(l=>l.id));
+  let change=true;while(change){change=false;for(const l of usable)if(!lifts.has(l.id)&&R.lift[l.id].links.some(m=>lifts.has(m.id))){lifts.add(l.id);change=true;}}
+  const reachable = new Set(); for(const l of usable)if(lifts.has(l.id))for(const o of R.lift[l.id].out)if(ids.has(o.p.id))reachable.add(o.p.id);
+  // Permite continuar por otra pista iluminada conectada pendiente abajo.
+  for(let change=true;change;){change=false;for(const id of [...reachable])for(const o of [...(R.pj[id]?.end||[]),...(R.pj[id]?.br||[])])if(ids.has(o.p.id)&&!reachable.has(o.p.id)){reachable.add(o.p.id);change=true;}}
+  R.nightPistes=reachable; R.nightLifts=lifts;
+}
+S.hasNight=()=>!G.sum && !!R.nightLifts?.size;
+S.nightEligible=p=>!!R.nightPistes?.has(p.id);
+S.nightLift=l=>!!R.nightLifts?.has(l.id);
+S.nightP=p=>!G.sum && G.h>=CLOSE && G.h<NIGHT_CLEAR && G.noc?.ski && S.nightEligible(p);
+S.setNight=p=>{if(!p.lit)return;p.nightOff=p.nightOff?0:1;refreshNight();S.on('work');};
+const skiable=(g,p)=>openP(p)&&(G.h<CLOSE||!g.nightSki&&G.h<20||G.h<NIGHT_CLEAR&&S.nightEligible(p));
+const skiLift=l=>!off(l)&&(G.h<CLOSE||G.h<NIGHT_END&&G.noc?.ski&&S.nightLift(l));
+S.liftOperating=l=>!G.sum&&G.h>=OPEN&&skiLift(l);
 S.CERCA = 40 * ESC;
 const paso = (s, p, l) => openP(p) && (p.diff <= s || SUIT[s][p.diff] >= .3) ? Math.max(0, ...R.pj[p.id].va.map(m => m == l || off(m) ? 0 : R.lift[m.id].val?.[s] || 0)) : 0;
 S.linked = p => G.lifts.some(l => R.lift[l.id].out.some(o => o.p == p)) || G.pistes.some(q => R.pj[q.id].br.some(b => b.p == p) || R.pj[q.id].end.some(b => b.p == p));
@@ -673,15 +746,16 @@ S.vende = i => { const a = G.alm.splice(i, 1)[0]; if (a) pay(Math.round(a.v * .4
 const sin = (k, o, f) => { const l = G[k]; G[k] = l.filter(q => q != o); const e = f(); G[k] = l; return e; };
 S.retrazaCost = (p, pts) => { const n = S.pisteInfo(pts, VIA.pista(pts)), g = p.gun ? Math.max(0, n.len - p.len) * 21 : 0; return Math.round((Math.max(n.cost * .35, n.cost - S.pisteInfo(p.pts).cost * .65) + g) / 10) * 10; };
 S.checkRetraza = (p, pts) => { if (!S.abierto()) return tx('Esta obra solo se puede hacer en verano'); const m = G.money, c = S.retrazaCost(p, pts); if (m < c) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('pistes', p, () => S.checkPiste(pts)); G.money = m; return e || late(2, p) || undefined; };
-S.retraza = (p, pts) => { const c = S.retrazaCost(p, pts); pay(-c, 'obras'); Object.assign(p, { pts, ...S.pisteInfo(pts), ...snowFor(pts), cost: (p.cost || 0) + Math.round(c * .5), ob: libre() ? null : { k: 'retraza', w: 2, W: 2, t: 'Nuevo trazado' } }); delete G.best[p.id]; S.rebuild(); S.on('work'); }; // conserva nombre, cañones y ancho
+S.retraza = (p, pts) => { const c = S.retrazaCost(p, pts); pay(-c, 'obras'); Object.assign(p, { pts, ...S.pisteInfo(pts), ...snowFor(pts), spill: null, gunDemand: null, cost: (p.cost || 0) + Math.round(c * .5), ob: libre() ? null : { k: 'retraza', w: 2, W: 2, t: 'Nuevo trazado' } }); delete G.best[p.id]; S.rebuild(); S.on('work'); }; // conserva nombre, cañones y ancho
 S.mueveCost = b => b.her ? 0 : Math.round(BLDS[b.t].cost * .35 / 100) * 100;
-S.checkMueve = (b, x, z) => { if (b.t == 'taquilla' || b.t == 'acceso') return tx('Fuera de la estación'); if (!S.abierto(BLDS[b.t].inv)) return tx('Esta obra solo se puede hacer en verano'); const m = G.money; if (m < S.mueveCost(b)) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('blds', b, () => S.checkBld(b.t, x, z)); G.money = m; return e || !BLDS[b.t].inv && late(Math.ceil((BLDS[b.t].w || 0) / 2), { x, z }) || undefined; };
+S.checkMueve = (b, x, z, a = b.a || 0) => { if (b.t == 'taquilla' || b.t == 'acceso') return tx('Fuera de la estación'); if (!S.abierto(BLDS[b.t].inv)) return tx('Esta obra solo se puede hacer en verano'); const m = G.money; if (m < S.mueveCost(b)) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('blds', b, () => S.checkBld(b.t, x, z, a)); G.money = m; return e || !BLDS[b.t].inv && late(Math.ceil((BLDS[b.t].w || 0) / 2), { x, z }) || undefined; };
 S.mueve = (b, x, z, a) => { pay(-S.mueveCost(b), 'obras'); const w = Math.ceil((BLDS[b.t].w || 0) / 2); Object.assign(b, { x, z, a, ob: w && !libre() ? { k: 'mueve', w, W: w, t: 'Traslado', ...(BLDS[b.t].inv ? { inv: 1 } : {}) } : null }); S.rebuild(); S.on('work'); };
 
 /* ---------- Accesos por carretera ---------- */
 S.useful = b => !b.ob && G.lifts.some(l => !off(l) && dist(l.ax, l.az, b.x, b.z) < 46 * ESC && (R.lift[l.id]?.out.length || R.lift[l.id]?.links.length)); // solo viene gente si hay un remonte al lado
 S.booth = b => { const s = Math.sin(b.a || 0), k = Math.cos(b.a || 0); return [b.x + 3.1 * s, b.z + 3.1 * k]; };
 const ruta = b => { if (b.id && b._r && b._r[0] == b.road) return b._r[1]; let r = b.road; if (b.main) { let j = 0, m = 1e9; ROAD.forEach((q, i) => { const d = dist(q[0], q[1], r[0][0], r[0][1]); if (d < m) { m = d; j = i; } }); r = [...ROAD.slice(0, j), ...r]; } if (b.id) Object.defineProperty(b, '_r', { value: [b.road, r], enumerable: false, configurable: true, writable: true }); return r; };
+S.roadRoute = ruta;
 S.near = (x, z) => G.lifts.filter(l => dist(l.ax, l.az, x, z) < 46 * ESC).length; // remontes a los que se llega andando
 const ACC = { cerler: [[-66, -198], [-256, -398]], masella: [[-334, -20], [-296, -44]], grandvalira: [[-425, -262], [-139.94, -301.94], [144.1, 124.1]] }; // Ampriu y Castanesa; La Molina; Pas de la Casa, Grau Roig y El Tarter
 
@@ -725,7 +799,8 @@ S.ready = (map, name) => { // remontes reales más representativos y pistas apro
 /* ---------- Demanda ---------- */
 S.totalLen = () => G.pistes.reduce((a, p) => a + (openP(p) && S.linked(p) ? p.len / ESC : 0), 0);
 S.fair = () => Math.round(12 + 1.0 * Math.sqrt(S.totalLen()) + G.lifts.reduce((a, l) => a + (off(l) ? 0 : S.fairDe(l)), 0));
-S.capacity = () => 70 + G.blds.reduce((a, b) => a + (b.ob ? 0 : (b.road && !S.useful(b) ? 0 : BLDS[b.t]?.park || 0) + (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)) + (!b.ob && b.t == 'parking' ? ((b.lv || 1) - 1) * 40 : 0), 0);
+S.parkingAccess = b => b == LOT || (b.road ? !b.ob && S.useful(b) : !b.ob && !!CAM.entrada(b,3.85));
+S.capacity = () => 70 + G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.park && S.parkingAccess(b) ? S.plazasDe(b) : 0) + (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)), 0);
 S.demand = (w = G.fc[0]) => {
   const len = S.totalLen(); if (!len || !w) return 0;
   const kinds = new Set(G.pistes.filter(openP).map(p => p.diff)).size;
@@ -734,7 +809,7 @@ S.demand = (w = G.fc[0]) => {
   if (G.ad) d *= ADS[G.ad.k].f;
   return Math.round(d + G.boost);
 };
-S.lots = () => [LOT, ...G.blds.filter(b => (b.t == 'parking' || b.t == 'acceso') && !b.ob)];
+S.lots = () => [LOT, ...G.blds.filter(b => (b.t == 'parking' || b.t == 'acceso') && S.parkingAccess(b))];
 const cols = p => p == LOT ? 12 : p.t == 'acceso' ? 14 : 10; S.plazas = p => cols(p) * 2;
 S.slot = (p, i) => { // plaza i de un aparcamiento, en coordenadas del mapa
   const n = cols(p), c = i % n, r = Math.floor(i / n), lx = (c - (n - 1) / 2) * .63, lz = r ? 1.25 : -1.25, k = Math.cos(p.a || 0), s = Math.sin(p.a || 0);
@@ -802,7 +877,7 @@ function spawn(atHub, at, car, hotel) {
   const g = {
     id: gid++, name: pick(NAMES), skill, x: at ? at[0] : 0, z: at ? at[1] : 0, car, hotel, st: 'walk', sat: 56 + clamp((S.fair() - G.price) / S.fair(), -.8, .5) * 26,
     hun: Math.random() * 35, wc: Math.random() * 35, tir: Math.random() * 15, gear: atHub || Math.random() > .4, learn: skill == 0 && Math.random() < .5, col: Math.floor(Math.random() * 10), board: Math.random() < .3,
-    leaveH: 14.8 + Math.random() * 1.6, runs: 0, did: {}, brio: .88 + Math.random() * .24, baja: 0, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
+    leaveH: S.hasNight() && Math.random() < .32 ? 20.6 + Math.random() * .7 : 14.8 + Math.random() * 1.6, runs: 0, did: {}, brio: .88 + Math.random() * .24, baja: 0, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
   };
   if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
   else { g.b = car?.lot?.road ? car.lot : G.blds.find(b => b.t == 'taquilla'); if (hotel || !g.b || Math.random() > .35) { g.b = null; g.then = 'ticket'; g.tx = g.x; g.tz = g.z; } else goTo(g, ...COLA.meta(g.b), 'taq', g.b); } // unos pasan por la taquilla y otros ya traen el forfait
@@ -830,7 +905,7 @@ function findBld(g, r) {
 const atHub = g => dist(g.x, g.z, HUB.x, HUB.z) < 24 * ESC || G.blds.some(b => b.road && !b.ob && dist(g.x, g.z, b.x, b.z) < 14 * ESC);
 function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
   const hub = g.nuevo || atHub(g); g.nuevo = 0;
-  if (G.h > g.leaveH || g.sat < 14) return ronda(g) || goHome(g);
+  if (G.h > g.leaveH || g.sat < 14 || G.h >= CLOSE && (!G.noc?.ski || G.h >= NIGHT_END || !S.hasNight())) return ronda(g) || goHome(g);
   if (findBld(g, hub ? 90 : 50)) return;
   if (g.hun > 82 && !g.did.h) { g.did.h = 1; mood(g, -9, 'Tengo hambre y no hay dónde comer'); }
   if (g.wc > 82 && !g.did.w) { g.did.w = 1; mood(g, -9, 'No encuentro un baño'); }
@@ -838,7 +913,7 @@ function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
   const c = [];
   for (const l of G.lifts) {
     const r = R.lift[l.id], d = dist(l.ax, l.az, g.x, g.z);
-    if (off(l) || r.down > 6 || d > (hub ? 46 * ESC : REACH)) continue;
+    if (!skiLift(l) || G.h > ultima(l) || r.down > 6 || d > (hub ? 46 * ESC : REACH)) continue;
     const v = r.val[g.skill]; if (v <= 0) continue;
     const up = CAM.sube(g.x, g.z, l.ax, l.az); if (up > CAM.SUBE && r.llega) continue; // arriba se llega en remonte
     const T = LIFTS[l.t], wait = r.q.length / S.rateDe(l, r.L);
@@ -850,9 +925,10 @@ function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
     return goTo(g, ...COLA.final(l), 'queue', null), g.l = l;
   }
   if (!hub) {
-    const far = G.lifts.filter(l => !off(l) && R.lift[l.id].val[g.skill] > .1).map(l => [l, dist(l.ax, l.az, g.x, g.z)]).filter(o => o[1] < 60 * ESC).map(([l, d]) => [l, d, CAM.sube(g.x, g.z, l.ax, l.az)]).filter(o => o[2] <= CAM.DURO || !R.lift[o[0].id].llega).sort((a, b) => a[1] + a[2] * 12 - b[1] - b[2] * 12)[0];
+    const far = G.lifts.filter(l => skiLift(l) && G.h <= ultima(l) && R.lift[l.id].val[g.skill] > .1).map(l => [l, dist(l.ax, l.az, g.x, g.z)]).filter(o => o[1] < 60 * ESC).map(([l, d]) => [l, d, CAM.sube(g.x, g.z, l.ax, l.az)]).filter(o => o[2] <= CAM.DURO || !R.lift[o[0].id].llega).sort((a, b) => a[1] + a[2] * 12 - b[1] - b[2] * 12)[0];
     if (far) { g.tir += 8; if (far[1] > 42 * ESC || far[2] > CAM.SUBE) mood(g, -4, 'Hay que andar mucho entre pistas'); g.l = far[0]; return goTo(g, ...COLA.final(far[0]), 'queue'); }
     mood(g, -14, 'La pista acaba lejos de todo'); g.tir += 15; return goTo(g, HUB.x, HUB.z, 'think'); }
+  if(G.h>=CLOSE)return goHome(g);
   g.wait = (g.wait | 0) + 1;
   if (g.wait > 2) { mood(g, -20, 'No hay ningún remonte para mí'); return goHome(g); }
   goTo(g, HUB.x + Math.random() * 9 - 4.5, HUB.z + Math.random() * 5, 'think');
@@ -866,8 +942,8 @@ function atTop(g, l) {
   leaveTop(g, r, l);
 }
 function leaveTop(g, r, l) {
-  const c = r.out.filter(o => openP(o.p)).map(o => [o, (SUIT[g.skill][o.p.diff] + .004 + .35 * paso(g.skill, o.p, l)) * (.4 + o.p.q / 160) / (1 + .45 * (g.did['p' + o.p.id] | 0)) / (1 + R.pj[o.p.id].n * 12 * ESC / o.p.len)]);
-  for (const m of r.links) if (!off(m) && G.h < g.leaveH) { const v = R.lift[m.id].val[g.skill]; if (v > .1) c.push([{ m }, v * .7 / (1 + R.lift[m.id].q.length * .05)]); }
+  const c = r.out.filter(o => skiable(g,o.p)).map(o => [o, (SUIT[g.skill][o.p.diff] + .004 + .35 * paso(g.skill, o.p, l)) * (.4 + o.p.q / 160) / (1 + .45 * (g.did['p' + o.p.id] | 0)) / (1 + R.pj[o.p.id].n * 12 * ESC / o.p.len)]);
+  for (const m of r.links) if (skiLift(m) && G.h <= ultima(m) && G.h < g.leaveH) { const v = R.lift[m.id].val[g.skill]; if (v > .1) c.push([{ m }, v * .7 / (1 + R.lift[m.id].q.length * .05)]); }
   if (!c.length) { mood(g, -18, 'Subí y no había pista para bajar'); return goTo(g, HUB.x, HUB.z, 'think'); }
   const o = roll(c);
   if (o.m) { goTo(g, ...COLA.final(o.m), 'queue'); g.l = o.m; } else aPista(g, o);
@@ -886,7 +962,7 @@ function endRun(g) {
 function hurt(g) {
   g.st = 'hurt'; PER.herido(g); g.t *= .8;
 }
-const ultima = l => Math.min(16.4, CLOSE - (R.lift[l.id].L * 1.6 / (LIFTS[l.t].sp * S.vel(l)) - NOC.seg(20)) / (DAY / (CLOSE - OPEN))); // última subida: la que deja bajar antes de que se haga de noche
+const ultima = l => S.nightLift(l)&&S.hasNight() ? Math.min(21.3,NIGHT_END-R.lift[l.id].L*1.35/(LIFTS[l.t].sp*S.vel(l))/(DAY/(CLOSE-OPEN))) : Math.min(16.4, CLOSE - (R.lift[l.id].L * 1.6 / (LIFTS[l.t].sp * S.vel(l)) - NOC.seg(20)) / (DAY / (CLOSE - OPEN))); // última subida: la que deja bajar antes de que se haga de noche
 function stepGuest(g, dt) {
   g.hun += dt * 1.05; g.wc += dt * .78; g.tir += dt * .42;
   if (g.st == 'walk') {
@@ -900,8 +976,8 @@ function stepGuest(g, dt) {
         if (G.price > S.fair() * 1.25) mood(g, -4, 'El forfait es caro para lo que hay'); else if (G.price < S.fair() * .8) mood(g, 3, 'Buen precio');
         return decide(g);
       case 'enter': { const b = g.b, T = BLDS[b.t]; if (b.ob || (b.in | 0) >= capOf(b)) { g.b = null; return decide(g); } b.in = (b.in | 0) + 1; g.st = 'in'; g.t = (T.need == 'wc' || T.need == 'gear' ? 2.5 : 7) * lv(b).sp; return; }
-      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || off(l) || G.h > ultima(l)) { if (g.h2) return goHome(g); g.h2 = G.h > ultima(l); return G.h > 16.4 ? goHome(g) : decide(g); } g.st = 'queue'; COLA.entra(l, g); return; }
-      case 'run': { const o = g.rp; return G.pistes.includes(o.p) && openP(o.p) ? startRun(g, o.p, o.i) : decide(g); }
+      case 'queue': { const l = g.l, r = R.lift[l.id]; if (!r || !skiLift(l) || G.h > ultima(l)) { if (g.h2) return goHome(g); g.h2 = G.h > ultima(l); return G.h >= CLOSE || G.h > g.leaveH ? goHome(g) : decide(g); } g.st = 'queue'; COLA.entra(l, g); return; }
+      case 'run': { const o = g.rp; return G.pistes.includes(o.p) && skiable(g,o.p) ? startRun(g, o.p, o.i) : decide(g); }
       case 'home': if (g.car && g.car.st == 'park') { g.car.back++; return out(g); } if (g.hotel) return out(g); g.st = 'stop'; return;
       default: return decide(g);
     }
@@ -920,7 +996,7 @@ function stepGuest(g, dt) {
   } else if (g.st == 'queue') {
     g.t += dt; if (g.t > 11) { g.sat -= dt * .3; if (g.t > 20 && !g.fed) { g.fed = 1; mood(g, -5, 'Hay demasiada cola'); } }
     const l = g.l, r = R.lift[l.id], i = r.q.indexOf(g);
-    if (off(l) || r.down > 8 || g.t > 60 || G.h > CLOSE + .2) { r.q.splice(i, 1); mood(g, -4, 'He esperado para nada'); decide(g); }
+    if (!skiLift(l) || r.down > 8 || g.t > 60 || G.h > ultima(l)) { r.q.splice(i, 1); mood(g, -4, 'He esperado para nada'); decide(g); }
   } else if (g.st == 'ski') {
     const p = g.p, pts = p.pts, last = pts.length - 1, i = Math.min(last - 1, Math.floor(g.s / 2)), f = clamp(g.s / 2 - i, 0, 1), a = pts[i], b = pts[i + 1];
     const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = [11.2, 18.2, 23, 27][g.skill] * clamp(.55 + s * 1.3, .45, 1.45);
@@ -931,11 +1007,11 @@ function stepGuest(g, dt) {
     R.pj[p.id].n2 = (R.pj[p.id].n2 | 0) + 1;
     const risk = dt * 6e-4 * (1 + Math.max(0, p.diff - g.skill) * 5) * (p.q < 35 ? 2 : 1) * (1 + R.pj[p.id].n * (p.wide ? 2.5 : 5) * ESC / p.len);
     if (Math.random() < risk) return endRun(g), hurt(g);
-    for (const j of R.pj[p.id].br) if (i >= j.i && g.jb < j.i) { g.jb = i; if (openP(j.p) && Math.random() < .4 * (SUIT[g.skill][j.p.diff] + (g.did['p' + j.p.id] ? 0 : .2))) { endRun(g); return aPista(g, { p: j.p, i: 0 }); } }
+    for (const j of R.pj[p.id].br) if (i >= j.i && g.jb < j.i) { g.jb = i; if (skiable(g,j.p) && Math.random() < .4 * (SUIT[g.skill][j.p.diff] + (g.did['p' + j.p.id] ? 0 : .2))) { endRun(g); return aPista(g, { p: j.p, i: 0 }); } }
     if (g.s >= last * 2) {
       endRun(g); g.x = pts[last][0]; g.z = pts[last][1];
-      const m = R.pj[p.id].end.filter(o => openP(o.p) && o.up <= CAM.SUBE);
-      const lift = R.pj[p.id].lleva.some(l => !S.off(l));
+      const m = R.pj[p.id].end.filter(o => skiable(g,o.p) && o.up <= CAM.SUBE);
+      const lift = R.pj[p.id].lleva.some(skiLift);
       if (m.length && (!lift || G.h > g.leaveH || Math.random() < .4)) { const o = pick(m); return aPista(g, o); }
       decide(g);
     }
@@ -943,8 +1019,8 @@ function stepGuest(g, dt) {
 }
 
 /* ---------- Remontes ---------- */
-function board(l, r, c, i) { const T = LIFTS[l.t], sube = r.q.length ? COLA.sube(l, r, T.cap - c.length) : []; for (const g of sube) monta(l, r, c, i, g, T); }
-function monta(l, r, c, i, g, T) { r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); const co = S.mjn(l, 'com'); if (co > 1) { mood(g, CMX[co]); if (!g.did.com) { g.did.com = 1; mood(g, co + 1, 'Qué cómodo es este remonte'); } } else if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
+function board(l, r, c, i) { if(!skiLift(l)||G.h>ultima(l))return; const T = LIFTS[l.t], sube = r.q.length ? COLA.sube(l, r, T.cap - c.length) : []; for (const g of sube) monta(l, r, c, i, g, T); }
+function monta(l, r, c, i, g, T) { r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.nightSki = G.h>=CLOSE && S.nightLift(l); g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); const co = S.mjn(l, 'com'); if (co > 1) { mood(g, CMX[co]); if (!g.did.com) { g.did.com = 1; mood(g, co + 1, 'Qué cómodo es este remonte'); } } else if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
 function stepLift(l, dt) {
   const r = R.lift[l.id], T = LIFTS[l.t];
   if (r.down > 0) {
@@ -952,8 +1028,8 @@ function stepLift(l, dt) {
     for (const c of r.car) for (const g of c) g.sat -= dt * .35;
     if (r.down <= 0) say(tx`${nom(l)} vuelve a funcionar.`, 'ok'); return;
   }
-  const night = G.h > CLOSE + .2 || G.h < OPEN, busy = night && r.car.some(c => c.length);
-  if (night && !busy) { if (G.h > 18.8 && G.h < 23.5 && !off(l) && G.noc?.mec.includes(l.id)) r.ph = (r.ph + T.sp * .3 * dt) % (r.L * 2); return; } // de noche, los que están en revisión giran despacio y vacíos
+  const night = !skiLift(l) || G.h < OPEN, busy = night && r.car.some(c => c.length);
+  if (night && !busy) { if (G.h > (G.noc?.ski?NIGHT_CLEAR:18.8) && G.h < 28 && !off(l) && G.noc?.mec.includes(l.id)) r.ph = (r.ph + T.sp * .3 * dt) % (r.L * 2); return; } // de noche, los que están en revisión giran despacio y vacíos
   if (l.fail && G.h > l.fail) { l.fail = 0; r.down = S.para(l); for (const c of r.car) for (const g of c) mood(g, -5, 'Me quedé colgado en el remonte'); say(tx`Avería en ${nom(l)}.` + ' ' + (G.staff.mec ? tx('Los mecánicos van para allá.') : tx('Sin mecánicos tardará más.')), 'bad', [l.ax, l.az]); S.on('sfx', 'bad'); return; }
   if (l.ob) return; if (r.dwell > 0) { r.dwell -= dt; if (T.dwell && !off(l)) for (const c of r.car) if (c.at && c.length < T.cap) board(l, r, c, r.car.indexOf(c)); return; }
   const wind = G.fc[0]?.k == 'ventisca' ? T.wind : 1, step = T.sp * S.vel(l) * wind * dt, L2 = r.L * 2, sp = L2 / r.n;
@@ -971,6 +1047,7 @@ function stepLift(l, dt) {
 function closeDay() {
   const f = G.fin, cerrada = !G.today && !S.totalLen(), k0 = cerrada ? .4 : 1; // sin pistas abiertas la estación no abre: remontes parados y plantilla mínima
   if (!cerrada) for (const l of G.lifts) if (!off(l)) pay(-S.upDe(l), 'remontes');
+  if(G.noc?.ski) pay(-Math.round(G.pistes.filter(p=>S.nightEligible(p)).reduce((a,p)=>a+p.len*.7,0)+G.lifts.filter(S.nightLift).reduce((a,l)=>a+S.upDe(l)*.16,0)),'otros');
   pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed || p.ob ? 0 : p.len / ESC), 0) * .9), 'pistas');
   for (const k in STAFF) pay(-Math.round(STAFF[k].w * G.staff[k] * k0), 'personal');
   let beds = 0; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob) { pay(-Math.round(b.her ? 0 : T.up * (lv(b).up || 1)), 'edificios'); beds += (T.beds || 0) * (lv(b).cap || 1); } }
@@ -994,7 +1071,7 @@ function nightWork() {
   for (const l of [...G.lifts].sort((a, b) => a.cond - b.cond)) { l.cond = clamp(l.cond - (l.over ? .028 : .048) + (mec-- > 0 ? .085 : 0), .2, 1); l.fail = 0; }
 }
 function newDay() {
-  G.day++; G.h = OPEN; half = -1; R.fab = {}; G.today = 0; R.night = false; R.guests = []; R.cars = [];
+  G.day++; G.h = OPEN; G.noc = null; half = -1; R.fab = {}; G.today = 0; R.night = false; R.guests = []; R.cars = [];
   if (G.day >= S.largo()) return S.closeSeason();
   for (const id in R.lift) { const r = R.lift[id]; r.q = []; r.car.forEach(c => c.length = 0); r.last = r.today; r.today = 0; r.down = 0; }
   for (const b of G.blds) b.in = 0;
@@ -1030,9 +1107,15 @@ S.tick = dt => {
   snowClock();
   const day = G.h < CLOSE, h0 = G.h;
   G.h += dt * NOC.ritmo(G.h); G.t += dt; if (!day) NOC.tick(h0, G.h);
-  if (h0 < CLOSE && G.h >= CLOSE) { R.night = true; NOC.anochece(); for (const p of G.pistes) p.qc = p.q; nightWork(); G.noc.pis = (R.groom || []).map(p => p.id); S.on('noche', G.noc); }
+  if (h0 < CLOSE && G.h >= CLOSE) { R.night = true; NOC.anochece(); G.noc.ski = +S.hasNight(); S.on('noche', G.noc); }
   for (const h of [15.6, 16.7, 17.4, 18, 19.4, 21]) if (h0 < h && G.h >= h && R.guests.some(g => g.st == 'stop')) arrive({ bus: 1, n: 0 });
-  if (h0 < 20 && G.h >= 20) { for (const g of R.guests) if (g.st != 'out' && (g.st != 'walk' || !g.leave)) { if (g.car) g.car.back++; if (g.st == 'in' && g.b) g.b.in--; out(g); } for (const id in R.lift) { const q = R.lift[id]; q.q = []; q.car.forEach(c => c.length = 0); } } // con las pistas cerradas ya no queda nadie en la montaña
+  const final = G.noc?.ski ? NIGHT_CLEAR : 20;
+  if (h0 < final && G.h >= final) {
+    for (const g of R.guests) if (g.st != 'out' && (g.st != 'walk' || !g.leave)) { if(g.car)g.car.back++;if(g.st=='in'&&g.b)g.b.in--;out(g); }
+    for (const id in R.lift) { const q=R.lift[id];q.q=[];q.car.forEach(c=>c.length=0); }
+    // No se pisa ninguna pista mientras los últimos esquiadores siguen bajando.
+    if(G.noc && G.noc.groomStart==null){for(const p of G.pistes)p.qc=p.q;nightWork();G.noc.pis=(R.groom||[]).map(p=>p.id);G.noc.grooms=R.groomJobs||[];G.noc.groomStart=final;}
+  }
   for (const c of R.cars) stepCar(c, dt); R.cars = R.cars.filter(c => c.st != 'gone');
   if (G.h >= 24 + OPEN) { closeDay(); newDay(); }
   while (R.come.length && R.come[R.come.length - 1].t <= G.h && G.h < 14.5) arrive(R.come.pop());

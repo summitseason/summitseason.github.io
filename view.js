@@ -5,7 +5,7 @@ const S = window.SIM, V = window.VIEW = {}, T = THREE, { HALF, Z0, Z1, FAR, FZ, 
 const small = Math.min(innerWidth, innerHeight) < 560 || matchMedia('(pointer:coarse)').matches; // teléfonos y tabletas
 const AC = window.ACABADO, KB = .34, KP = .24, KC = .24; // edificios, personas, sillas
 const lin = c => new T.Color(c).convertSRGBToLinear();
-let snowT, uSnow, vilT, vctx, VS, nite = 0, ren, scene, cam, sun, hemi, sky, ground, far, maskT, mctx, dirT, dctx, treeT, noiseT, TS, clock = 0;
+let snowT, uSnow, vilT, vctx, VS, nite = 0, ren, scene, cam, sun, hemi, sky, ground, far, maskT, mctx, dirT, dctx, localT, localCtx, treeT, noiseT, TS, clock = 0;
 const M4 = new T.Matrix4(), Q = new T.Quaternion(), P3 = new T.Vector3(), S3 = new T.Vector3(1, 1, 1), E = new T.Euler(), Y = new T.Vector3(0, 1, 0);
 const rnd = i => { const s = Math.sin(i * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 
@@ -119,7 +119,7 @@ const B = {
   garaje: () => { // nave baja con tres portones y una máquina delante
     const p = [['box', STONE, [0, .6, 0], [11.6, 1.2, 7]], ['box', TIMBER2, [0, 2.7, 0], [11.5, 3.2, 6.9]], ['roof', SLATE, [0, 4.2, 0], [8.4, 2.6, 12.8], [0, Math.PI / 2, 0]], ['roof', SNOW, [0, 4.42, 0], [8.1, 2.5, 12.5], [0, Math.PI / 2, 0]], ['gable', TIMBER2, [0, 4.25, 0], [6.9, 2.2, 11.4], [0, Math.PI / 2, 0]]];
     for (const i of [-1, 0, 1]) { p.push(['box', '#2a2f35', [i * 3.7, 1.75, 3.5], [3.1, 3.3, .12]]); for (let k = 0; k < 4; k++) p.push(['box', i ? '#848b90' : '#1b1f24', [i * 3.7, .5 + k * .8, 3.58], [2.85, .76, .06]]); }
-    p.push(...maquina(0, 7.4), ...[-1.85, 1.85].flatMap(x => foco(x, 3.75, 3.6)));
+    p.push(...[-1.85, 1.85].flatMap(x => foco(x, 3.75, 3.6)));
     return [p, [[-5.75, 2.9, 0, 1.6, .8, 1], [5.75, 2.9, 0, 1.6, .8, 1]]]; },
   taller: () => add(house(8.4, 5.4, 3.4, { up: '#a8a79f', balcony: 0, side: 1, dorm: 0 }), [['box', '#2a2f35', [1.9, 1.55, 2.74], [3.2, 2.9, .14]], ['box', '#848b90!11', [1.9, 1.5, 2.83], [2.9, 2.6, .06]], ...sign(-1.9, 3, 2.8, '#7d5a20', 2.6, 'SKI SERVICE'), ['cyl', STEEL, [-3, .45, 3.7], [1.3, .3, 1.3]], ['cyl', DARK, [-3, .7, 3.7], [.5, .3, .5]], ['box', TIMBER, [-1.2, .4, 3.8], [1.2, .8, .9]]]),
   canon: () => [AC.canon(), []],
@@ -144,7 +144,7 @@ const estufa = (x, z) => [['cyl', STEEL, [x, 1.3, z], [.12, 2.2, .12]], ['cyl', 
 const cruz = (x, y, z, k = 1) => [['box', '#a3232b', [x, y, z], [.95 * k, .3 * k, .06]], ['box', '#a3232b', [x, y, z], [.3 * k, .95 * k, .06]]], maquina = (x, z) => AC.pisapistas().map(([g, c, t, s, r]) => [typeof g == 'string' ? g : g.clone().scale(.68, .68, .68), c, [t[0] * .68 + x, t[1] * .68, t[2] * .68 + z], typeof g == 'string' ? s.map(v => v * .68) : s, r || [0, 0, 0]]);
 const moto = (x, z) => AC.moto(x, z), nave = (w, d, h, n) => [['box', STONE, [0, .6, 0], [w, 1.2, d]], ['box', TIMBER2, [0, h / 2 + .6, 0], [w - .1, h - 1, d - .1]], ['box', DARK, [0, h + .2, 0], [w + .8, .3, d + .8]], ['box', SNOW, [0, h + .45, 0], [w + .6, .22, d + .6]], ...Array.from({ length: n }, (_, i) => { const x = (i + .5) / n * w - w / 2; return [['box', '#2a2f35', [x, 1.75, d / 2], [w / n - .7, 3.3, .12]], ['box', i % 2 ? '#7d858a!11' : '#3a4147!11', [x, 1.65, d / 2 + .08], [w / n - 1, 2.9, .06]], ...foco(x, 3.65, d / 2)]; }).flat(), ['cyl', '#5f6468', [0, h + .06, d / 2 + .46], [.18, w + .7, .18], [0, 0, Math.PI / 2]], ...[-1, 1].map(s => ['box', '#5f6468', [s * (w / 2 - .2), h / 2, d / 2 + .1], [.12, h, .12]]), ...[-.3, .28].map(k => ['box', '#8d949b', [k * w, h + .75, -d * .2], [.9, .7, .9]])];
 const nivelB = {
-  garaje: [() => [[...nave(12.6, 7.4, 4.4, 4), ...maquina(-2.6, 6.2), ...maquina(2.6, 6.2)], [[-6.3, 3, 0, 1.6, .8, 1], [6.3, 3, 0, 1.6, .8, 1]]], () => { const a = house(5, 6.4, 8, { up: TIMBER2, balcony: 0 }); return [[...nave(13.4, 7.8, 5, 5), ...maquina(-4.2, 6.6), ...maquina(0, 6.6), ...maquina(4.2, 6.6), ...a[0].map(p => [p[0], p[1], [p[2][0] + 4, p[2][1], p[2][2] - .4], ...p.slice(3)])], a[1].map(w => [w[0] + 4, w[1], w[2] - .4, ...w.slice(3)])]; }],
+  garaje: [() => [[...nave(12.6, 7.4, 4.4, 4)], [[-6.3, 3, 0, 1.6, .8, 1], [6.3, 3, 0, 1.6, .8, 1]]], () => { const a = house(5, 6.4, 8, { up: TIMBER2, balcony: 0 }); return [[...nave(13.4, 7.8, 5, 5), ...a[0].map(p => [p[0], p[1], [p[2][0] + 4, p[2][1], p[2][2] - .4], ...p.slice(3)])], a[1].map(w => [w[0] + 4, w[1], w[2] - .4, ...w.slice(3)])]; }],
   socorro: [() => add(house(6.6, 4.8, 3.4, { up: '#d5d1c7', balcony: 0 }), [...cruz(2, 2.7, 2.5), ...moto(-2.2, 4), ...moto(-1, 4)]), () => add(house(8.4, 5.4, 6, { up: '#d5d1c7', balcony: 0 }), [...cruz(2.6, 4.4, 2.8, 1.5), ['box', '#a3232b', [0, 2.75, 3.5], [4, .16, 1.7]], ...moto(-3.4, 4.2), ...moto(-2.2, 4.2), ...moto(3, 4.2), ['cyl', '#4b4d50', [0, .06, 7], [4.6, .12, 4.6]], ['box', '#e9e7e1', [-.6, .14, 7], [.25, .04, 1.8]], ['box', '#e9e7e1', [.6, .14, 7], [.25, .04, 1.8]], ['box', '#e9e7e1', [0, .14, 7], [1, .04, .25]]])],
   taller: [() => add(house(10, 6, 3.8, { up: '#a8a79f', balcony: 0, side: 1, dorm: 0 }), [...[.8, 3.6].flatMap(x => [['box', '#2a2f35', [x, 1.6, 3.04], [2.5, 3, .14]], ['box', '#848b90!11', [x, 1.55, 3.13], [2.2, 2.7, .06]]]), ...sign(-2.6, 3, 3.1, '#7d5a20', 2.8, 'SKI SERVICE'), ['cyl', STEEL, [-3.6, .45, 4.2], [1.5, .3, 1.5]], ['cyl', STEEL, [-1.9, .45, 4.2], [1.5, .3, 1.5]]]), () => [[...nave(12.6, 7.2, 5.6, 4), ...sign(0, 4.6, 3.75, '#7d5a20', 4, 'SKI SERVICE'), ['cyl', STEEL, [-5, .45, 5.4], [1.7, .3, 1.7]], ['cyl', STEEL, [-3, .45, 5.4], [1.7, .3, 1.7]], ['box', '#23415c', [4, 1.2, 5.8], [1.7, 1.3, 3.6]], ['box', DARK, [4, .4, 5.8], [1.9, .5, 3.2]]], [[-6.3, 4, 0, 1.8, .9, 1], [6.3, 4, 0, 1.8, .9, 1]]]],
   cafe: [() => add(house(8.6, 6, 5.4, { cart: 1 }), [...terrace(9.2, 4.9), ...estufa(-4, 5.9), ...estufa(4, 5.9), ...sign(0, 2.95, 3.15, '#3b3027', 2.6, 'CAFÉ')]), () => add(house(9.6, 6.2, 5.6, { up: TIMBER2, balcony: 0 }), [...mira(7.4, 3, 4.4), ...terrace(9.8, 5), ...terrace(9.8, 8), ...estufa(-4.6, 6.5), ...estufa(4.6, 6.5)])],
@@ -180,7 +180,11 @@ vec4 n1=texture2D(tNoise,p*.013),n2=texture2D(tNoise,p*.083),n3=texture2D(tNoise
 float near1=1.-smoothstep(60.,220.,dcam),near2=1.-smoothstep(6.,34.,dcam);vec2 suv=(p-uO)/uS;
 vec3 sat=pow(texture2D(tSat,suv).rgb,vec3(2.2)),su=texture2D(tVer,suv).rgb;float lum=dot(sat,vec3(.33));
 float steep=1.-wn.y+(n2.r-.5)*.12+(n3.r-.5)*.07*near1;
-vec4 sn=texture2D(tSnow,vec2((clamp((vW.y-uLH.x)/(uLH.y-uLH.x),0.,1.)*19.+.5)/20.,.5));float dep=sn.r*120.,snow0=smoothstep(0.,12.,dep);
+vec4 sn=texture2D(tSnow,vec2((clamp((vW.y-uLH.x)/(uLH.y-uLH.x),0.,1.)*19.+.5)/20.,.5));float dep=sn.r*120.;
+#ifdef NEAR
+vec4 localSnow=texture2D(tLocal,suv);dep=max(dep,localSnow.r*60.);
+#endif
+float snow0=smoothstep(0.,12.,dep);
 #ifdef NEAR
 float wood=texture2D(tTree,suv).r;
 #else
@@ -220,8 +224,8 @@ if(gr>.001){vec2 d=normalize(dd.rg*2.-1.+1e-4),q=vec2(-d.y,d.x);float c=dot(p,q)
  vec3 pw=vec3(.74,.785,.845)*(1.-.075*cor-.05*band*(1.-wornv));
  pw*=1.-cut*vec3(.13,.09,.05);
  pw=mix(pw,mix(vec3(.62,.72,.82),vec3(.76,.79,.83),smoothstep(.35,.65,n3.r)),wornv*.75);
- float bare=smoothstep(.38,.72,m.b*1.1+(n3.r*.55+n2.g*.45-.5)*.9*step(.02,m.b)*(1.-m.b*.6));
- pw=mix(pw,mix(vec3(.12,.135,.055),vec3(.2,.165,.1),smoothstep(.35,.7,n2.r*.6+n3.g*.4))*(.6+.8*n3.r)*.45+soil*.65,bare*(1.-snow));
+ float bare=smoothstep(.05,.95,m.b+(n3.r*.55+n2.g*.45-.5)*.65*step(.02,m.b)*step(m.b,.98));
+ pw=mix(pw,soil*(.72+.28*n3.r),bare);
  alb=mix(alb,pw,gr);g=mix(g,q*cor*.42*(1.-bare)+(n3.ba-.5)*max(wornv*.9,bare*.5),gr);rough=mix(rough,mix(.58,.95,bare),gr);}
 {float o=1.1/3840.*4.;vec2 gm=vec2(texture2D(tMask,suv+vec2(o,0.)).r-texture2D(tMask,suv-vec2(o,0.)).r,texture2D(tMask,suv+vec2(0.,o)).r-texture2D(tMask,suv-vec2(0.,o)).r);g+=gm*.55*snow*near1*(.6+.8*n3.r);}
 {vec4 n5=texture2D(tNoise,p*7.3);float near3=1.-smoothstep(1.5,9.,dcam);g+=(n5.ba-.5)*.22*near3*snow*(1.-gr*.45);}
@@ -238,33 +242,49 @@ if(uFlat>0.){float sl=length(wn.xz)/max(wn.y,.05);float okf=1.-smoothstep(uFlat*
 #endif
 diffuseColor.rgb=alb*mix(1.,max(vAO,.68*(1.-snow)),.95-.7*snow)*mix(1.,.93+.14*n1.g,snow);
 `;
-V.uRide = { value: 0 }; V.flat = { value: 0 }; // pendiente máxima de lo que se está colocando: tiñe de verde el terreno que sirve
+V.nightSki = { value: 0 }; V.uRide = { value: 0 }; V.flat = { value: 0 }; // pendiente máxima de lo que se está colocando: tiñe de verde el terreno que sirve
 function terrainMat(near, sat, ver, id) {
   const m = new T.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { tSat: { value: sat }, tVer: { value: ver }, uRoca: { value: new T.Vector3(...(ROCA[id] || [1.12, 1.04, .84])) }, tNoise: { value: noiseT }, uO: { value: near ? new T.Vector2(-HALF, Z0) : new T.Vector2(-FAR, FZ) }, uS: { value: near ? HALF * 2 : FAR * 2 } }, uSnow, near ? { tVil: { value: vilT }, tMask: { value: maskT }, tDir: { value: dirT }, tTree: { value: treeT }, uFlat: V.flat, uRide: V.uRide } : {});
+    Object.assign(s.uniforms, { tSat: { value: sat }, tVer: { value: ver }, uRoca: { value: new T.Vector3(...(ROCA[id] || [1.12, 1.04, .84])) }, tNoise: { value: noiseT }, uO: { value: near ? new T.Vector2(-HALF, Z0) : new T.Vector2(-FAR, FZ) }, uS: { value: near ? HALF * 2 : FAR * 2 } }, uSnow, near ? { tVil: { value: vilT }, tMask: { value: maskT }, tLocal: { value: localT }, uNightSki: V.nightSki, tDir: { value: dirT }, tTree: { value: treeT }, uFlat: V.flat, uRide: V.uRide } : {});
     s.vertexShader = (near ? '#define NEAR\nattribute vec2 pei;varying vec2 vPe;\n' : '') + 'attribute float ao;varying vec3 vW;varying vec3 vWN;varying float vAO;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normal;vAO=ao;\n#ifdef NEAR\nvPe=pei;\n#endif');
-    s.fragmentShader = (near ? '#define NEAR\nuniform sampler2D tMask,tDir,tTree,tVil;uniform float uFlat,uRide;varying vec2 vPe;\n' : '') + 'uniform sampler2D tSat,tVer,tNoise,tSnow;uniform vec3 uRoca;uniform vec2 uLH;uniform vec2 uO;uniform float uS;varying vec3 vW;varying vec3 vWN;varying float vAO;\n' + s.fragmentShader.replace('#include <map_fragment>', TERRAIN)
-      .replace('#include <tonemapping_fragment>', near ? '{vec2 gc=floor(p*170.);float gh=fract(sin(dot(gc,vec2(12.99,78.23)))*43758.54);float gv=fract(gh*7.+dot(normalize(vViewPosition),vec3(31.,17.,23.)));gl_FragColor.rgb+=vec3(1.,1.02,1.06)*smoothstep(.9965,1.,gh)*smoothstep(.55,1.,gv)*snow*(1.-smoothstep(1.,7.,dcam))*dot(gl_FragColor.rgb,vec3(.4));}\n#include <tonemapping_fragment>' : '#include <tonemapping_fragment>').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(normalize(wn-vec3(g.x,0.,g.y)),0.)).xyz);');
+    s.fragmentShader = (near ? '#define NEAR\nuniform sampler2D tMask,tDir,tTree,tVil,tLocal;uniform float uFlat,uRide,uNightSki;varying vec2 vPe;\n' : '') + 'uniform sampler2D tSat,tVer,tNoise,tSnow;uniform vec3 uRoca;uniform vec2 uLH;uniform vec2 uO;uniform float uS;varying vec3 vW;varying vec3 vWN;varying float vAO;\n' + s.fragmentShader.replace('#include <map_fragment>', TERRAIN)
+      .replace('#include <tonemapping_fragment>', near ? '{vec2 gc=floor(p*170.);float gh=fract(sin(dot(gc,vec2(12.99,78.23)))*43758.54);float gv=fract(gh*7.+dot(normalize(vViewPosition),vec3(31.,17.,23.)));gl_FragColor.rgb+=vec3(1.,1.02,1.06)*smoothstep(.9965,1.,gh)*smoothstep(.55,1.,gv)*snow*(1.-smoothstep(1.,7.,dcam))*dot(gl_FragColor.rgb,vec3(.4));}\n#include <tonemapping_fragment>' : '#include <tonemapping_fragment>').replace('#include <emissivemap_fragment>', near ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=alb*localSnow.g*uNightSki*.65;' : '#include <emissivemap_fragment>').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(normalize(wn-vec3(g.x,0.,g.y)),0.)).xyz);');
   };
   m.extensions = { derivatives: true }; m.customProgramCacheKey = () => near ? 'cerca' : 'lejos'; return m;
 }
 const px = v => (v + HALF) / (HALF * 2) * TS, pz = v => (v - Z0) / (HALF * 2) * TS;
-V.calva = d => Math.round(clamp((16 - d) / 13, 0, 1) * 6) / 6; // cuánta tierra asoma en una pista con d cm, en seis pasos
+V.calva = d => Math.round(clamp((28 - d) / 28, 0, 1) * 16) / 16; // cuánta tierra asoma en una pista con d cm, en seis pasos
 V.paint = nieve => { // máscaras (con «nieve», solo lo que cambia al nevar o fundirse: ni bordes ni cañones): pistas, carretera y aparcamientos
-  if (!mctx || !S.G) return; const u = TS / (HALF * 2), c = mctx, d = dctx; for (const x of nieve === true ? [c] : [c, d]) { x.globalCompositeOperation = 'source-over'; x.fillStyle = x == c ? '#000' : 'rgb(128,255,0)'; x.fillRect(0, 0, TS, TS); x.lineCap = x.lineJoin = 'round'; }
+  if (!mctx || !S.G) return; const u = TS / (HALF * 2), c = mctx, d = dctx; for (const x of [c, d]) { x.globalCompositeOperation = 'source-over'; x.fillStyle = x == c ? '#000' : 'rgb(128,255,0)'; x.fillRect(0, 0, TS, TS); x.lineCap = x.lineJoin = 'round'; }
   const path = (x, pts) => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(px(p[0]), pz(p[1])) : x.moveTo(px(p[0]), pz(p[1]))); };
   c.globalCompositeOperation = 'lighter'; c.filter = 'none';
   const G0 = S.G; for (const p of enteras()) {
-    if (p.closed && !G0.sum) continue; const w0 = p.wide ? 1.35 : 1, worn = Math.round(clamp((66 - p.q) / 60, 0, 1) * 255), ns = p.sec.length, nn = p.pts.length, trozos = [];
+    const w0 = p.wide ? 1.35 : 1, worn = Math.round(clamp((66 - p.q) / 60, 0, 1) * 255), ns = p.sec.length, nn = p.pts.length, trozos = [];
     for (let k = 0; k < ns; k++) { const q = p.sec.map(V.calva), v = q[k], i0 = q[k - 1] ?? v, i1 = q[k + 1] ?? v, m = i0 == v && i1 == v ? 1 : 4; for (let j = 0; j < m; j++) { const f = (j + .5) / m - .5, e = m == 1 ? v : v + (f < 0 ? i0 - v : i1 - v) * Math.abs(f); trozos.push([Math.floor((k + j / m) / ns * (nn - 1)), Math.ceil((k + (j + 1) / m) / ns * (nn - 1)), Math.round(e * 255)]); } } // el paso de nieve a tierra es gradual
     c.globalCompositeOperation = 'lighten'; for (const [w, v] of [[3.3, 70], [3, 130], [2.7, 200], [2.35, 255]]) for (const [a, b, bare] of trozos) { path(c, p.pts.slice(a, b + 1)); c.strokeStyle = `rgb(${v},0,${bare})`; c.lineWidth = w * w0 * u; c.stroke(); }
-    if (nieve === true) continue; d.lineCap = 'round'; d.lineWidth = 4 * w0 * u; for (let i = 0; i < p.pts.length - 1; i++) { const a = p.pts[Math.max(0, i - 1)], b = p.pts[Math.min(p.pts.length - 1, i + 2)], l = dist(a[0], a[1], b[0], b[1]) || 1; d.strokeStyle = `rgb(${Math.round(128 + (b[0] - a[0]) / l * 127)},${Math.round(128 + (b[1] - a[1]) / l * 127)},${worn})`; path(d, [p.pts[i], p.pts[i + 1]]); d.stroke(); }
+    d.lineCap = 'round'; d.lineWidth = 4 * w0 * u; for (let i = 0; i < p.pts.length - 1; i++) { const a = p.pts[Math.max(0, i - 1)], b = p.pts[Math.min(p.pts.length - 1, i + 2)], l = dist(a[0], a[1], b[0], b[1]) || 1; d.strokeStyle = `rgb(${Math.round(128 + (b[0] - a[0]) / l * 127)},${Math.round(128 + (b[1] - a[1]) / l * 127)},${worn})`; path(d, [p.pts[i], p.pts[i + 1]]); d.stroke(); }
   }
   c.globalCompositeOperation = 'lighter'; const via = (pts, w) => S.VIA.abierta(pts).forEach(q => road(q, w)), road = (pts, w) => { for (const [k, v] of [[1.25, 90], [1, 165]]) { path(c, pts); c.strokeStyle = `rgb(0,${v},0)`; c.lineWidth = w * k * u; c.stroke(); } };
   via(S.ROAD, 1.9); c.globalCompositeOperation = 'lighten';
   for (const p of S.lots()) if (!p.ob) { const l = S.lane(p.x, p.z, p); p.road ? via(p.road, 1.4) : road(l.slice(-6), 1.4); c.save(); c.translate(px(p.x), pz(p.z)); c.rotate(-(p.a || 0)); c.fillStyle = 'rgb(0,255,0)'; const w = p == S.LOT ? 9.2 : p.road ? 10.2 : 7.8; c.fillRect(-w / 2 * u, -2.1 * u, w * u, 4.2 * u); c.restore(); }
-  c.globalCompositeOperation = 'source-over'; maskT.needsUpdate = true; if (nieve === true) return; dirT.needsUpdate = true; edges(); guns(); bocas();
+  c.globalCompositeOperation = 'source-over'; maskT.needsUpdate = true; dirT.needsUpdate = true;
+  // Máscara local adicional: rojo = profundidad fabricada fuera de la pista / remonte; verde = alcance de focos.
+  // Se pinta con máximos y bordes suaves, sin sustituir el mapa de nieve natural por alturas.
+  const sp = localCtx, sc = sp.canvas.width / TS, lu = u * sc, lp = (x,z) => [px(x)*sc,pz(z)*sc];
+  sp.globalCompositeOperation = 'source-over'; sp.fillStyle='#000';sp.fillRect(0,0,sp.canvas.width,sp.canvas.height);
+  sp.globalCompositeOperation = 'lighten';sp.lineCap=sp.lineJoin='round';
+  const line = (pts,w,col) => {if(!pts.length)return;sp.beginPath();pts.forEach((q,i)=>i?sp.lineTo(...lp(...q)):sp.moveTo(...lp(...q)));sp.strokeStyle=col;sp.lineWidth=w*lu;sp.stroke();};
+  const shade = (depth, f=1) => Math.round(clamp(depth/60*f,0,1)*255);
+  const patch = (x,z,depth,rad) => {if(depth<=0)return;const [a,b]=lp(x,z),g=sp.createRadialGradient(a,b,0,a,b,rad*lu);g.addColorStop(0,'rgb('+shade(depth)+',0,0)');g.addColorStop(.4,'rgb('+shade(depth,.65)+',0,0)');g.addColorStop(1,'#000');sp.fillStyle=g;sp.fillRect(a-rad*lu,b-rad*lu,2*rad*lu,2*rad*lu);};
+  for(const p of enteras()){
+    if(p.spill) for(let k=0;k<p.spill.length;k++){const a=Math.floor(k/p.spill.length*(p.pts.length-1)),b=Math.ceil((k+1)/p.spill.length*(p.pts.length-1));if(!p.spill[k])continue; for(const [w,f] of [[10,.22],[7,.48],[4.5,.85]])line(p.pts.slice(a,b+1),w*(p.wide?1.2:1),'rgb('+shade(p.spill[k],f)+',0,0)');}
+    if(S.nightEligible?.(p)) for(const [w,v] of [[14,35],[10,115],[6,220]])line(p.pts,w,'rgb(0,'+v+',0)');
+  }
+  for(const b of G0.blds)if(b.t=='canon'&&!b.ob)patch(...S.gunPatch(b),b.snowMade||0,8);
+  for(const l of G0.lifts){const dep=S.towSnow(l);if(dep){const p=[[l.ax,l.az],[l.bx,l.bz]];line(p,3.8,'rgb('+shade(dep,.38)+',0,0)');line(p,2.1,'rgb('+shade(dep)+',0,0)');}}
+  sp.globalCompositeOperation='source-over';localT.needsUpdate=true;
+  if (nieve === true) return; edges(); guns(); nightLights(); bocas();
 };
 let bocaM; function bocas() { // bocas de los túneles de carretera
   const l = S.VIA.bocas.filter(b => !b.b || !b.b.ob); if (bocaM && bocaM.count != l.length) { scene.remove(bocaM); bocaM.geometry.dispose(); bocaM = null; } if (!l.length) return;
@@ -481,7 +501,7 @@ function drawPeople() {
   for (const g of MOV.gente) { const y = g.vy = height(g.x, g.z), st = g.pose || g.st, on = st == 'ski' || st == 'queue' || st == 'hurt', w = st == 'walk'; if (!w && !on) { put(st != 'espera' || !g.gear ? 'paseo' : tab(g) ? 'andaT' : 'andaS', g.x, y, g.z, g.dir, 0, 0, .5 + .12 * Math.sin(clock + g.id), g.id, g.col); continue; }
     if (w) put(!g.gear ? 'paseo' : tab(g) ? 'andaT' : 'andaS', g.x, y + Math.abs(Math.sin(clock * 5.5 + g.id)) * .008, g.z, g.dir, 0, 0, .5 + .5 * Math.sin(clock * 5.5 + g.id), g.id, g.col);
     else if (st == 'ski') { const c = Math.cos(g.w), sn = Math.sin(g.dir), cs = Math.cos(g.dir), sl = Math.atan((height(g.x - sn * .3, g.z - cs * .3) - height(g.x + sn * .3, g.z + cs * .3)) / .6); put(tab(g) ? 'tabla' : 'ski', g.x, y, g.z, g.dir, -Math.sin(g.w) * .0 + c * .2, sl, clamp(.5 - c * .62, 0, 1), g.id, g.col); }
-    else put(tab(g) && st != 'queue' ? 'tabla' : 'cola', g.x, y, g.z, g.dir, g.st == 'hurt' ? 1.35 : 0, 0, .5 + .5 * Math.sin(clock * .4 + g.id * 2), g.id, g.col); }
+    else put(st == 'queue' && S.snowAt(g.x,g.z)<5 ? (tab(g)?'andaT':'andaS') : tab(g) && st != 'queue' ? 'tabla' : 'cola', g.x, y, g.z, g.dir, g.st == 'hurt' ? 1.35 : 0, 0, .5 + .5 * Math.sin(clock * .4 + g.id * 2), g.id, g.col); }
   NOCHE.gente(put, clock); if (!V.ride) obras().gente(put, clock);
   for (const k in PM) for (const m of PM[k]) if (m.count) m.instanceMatrix.needsUpdate = m.geometry.attributes.look.needsUpdate = true;
   let c = 0, b = 0; nCar = 0; carB.count = 0; for (const t in carP) carP[t].count = 0; for (const q of MOV.coches) { if (S.VIA.dentro(q.x, q.z)) continue; const e = [Math.sin(q.dir), Math.cos(q.dir)], y = height(q.x, q.z), t = -Math.atan2(height(q.x + e[0] * .5, q.z + e[1] * .5) - height(q.x - e[0] * .5, q.z - e[1] * .5), 1); E.set(t, q.dir, 0, 'YXZ'); Q.setFromEuler(E); E.order = 'XYZ'; const side = q.st == 'park' || q.bus && q.st == 'stop' ? 0 : -q.lat, m = M4.compose(P3.set(q.x + e[1] * side, y + .05, q.z - e[0] * side), Q, S3.set(1, 1, 1)); SOMBRAS.vehiculo(m.elements[12], y, m.elements[14], q.dir, (q.bus ? 11 : 4.4) * KP, (q.bus ? 2.5 : 1.9) * KP, (q.bus ? 3 : 1.6) * KP); if (q.bus) { if (b < 8) buses.setMatrixAt(b++, m); } else if (c < MAXC) { c++; coche(m, q.col % 8, q.col, q.st == 'park'); } }
@@ -505,7 +525,7 @@ let ldt = 0; function light() {
   const ang = clamp((h - 8) / 10, 0, 1), az = -1.25 + ang * 2.5, el = (G.sum ? .75 : .34) + Math.sin(ang * Math.PI) * .4; SD.set(Math.sin(-az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el) * .45 + .18).normalize(); u.sd.value.copy(SD); u.si.value = day ? 1 - q * .85 : .1;
   const R = clamp(V.ride ? 20 : C.d * .95, 8, 300), tx = V.ride ? V.ride.x + Math.sin(V.ride.dir) * 9 : C.x, tz = V.ride ? V.ride.z + Math.cos(V.ride.dir) * 9 : C.z - (R > 120 ? 0 : C.d * .12);
   if (lastSun < -1 || !shR) { shR = 1; lastSun = ang; shadows(1); } SOMBRAS.sol(ldt, ang, R, tx, height(tx, tz), tz, SD, !!V.ride);
-  nite = 1 - smooth((si - .5) / 1.1); AR.u.uGlow.value = (1 - nite) * .22; glow.color.set('#1b2730').lerp(c2.set('#c98f45'), nite).convertSRGBToLinear(); glow.emissive.set('#e09a45').convertSRGBToLinear(); glow.emissiveIntensity = nite * NOCHE.ventanas(); pools.opacity = nite * .5; hemi.groundColor.copy(c2.set(G.sum ? '#6f7d58' : '#a3aabb')).convertSRGBToLinear(); const lh = uSnow.uLH.value, sn = V.sf ? 1 - clamp(V.sf[clamp(Math.round((height(C.x, C.z) - lh.x) / (lh.y - lh.x) * 19), 0, 19) * 4] * 7, 0, 1) : 0; V.osc = (V.osc ?? sn) + (sn - (V.osc ?? sn)) * Math.min(1, ldt * .6); // de noche y sin nieve que refleje, la vista se adapta
+  nite = 1 - smooth((si - .5) / 1.1); V.nightSki.value = !G.sum && G.noc?.ski && G.h >= S.CLOSE && G.h < S.nightEnd + 1 ? nite : 0; AR.u.uGlow.value = (1 - nite) * .22; glow.color.set('#1b2730').lerp(c2.set('#c98f45'), nite).convertSRGBToLinear(); glow.emissive.set('#e09a45').convertSRGBToLinear(); glow.emissiveIntensity = nite * NOCHE.ventanas(); pools.opacity = nite * .5; hemi.groundColor.copy(c2.set(G.sum ? '#6f7d58' : '#a3aabb')).convertSRGBToLinear(); const lh = uSnow.uLH.value, sn = V.sf ? 1 - clamp(V.sf[clamp(Math.round((height(C.x, C.z) - lh.x) / (lh.y - lh.x) * 19), 0, 19) * 4] * 7, 0, 1) : 0; V.osc = (V.osc ?? sn) + (sn - (V.osc ?? sn)) * Math.min(1, ldt * .6); // de noche y sin nieve que refleje, la vista se adapta
   ren.toneMappingExposure = (V.ride ? .56 : .72) + nite * (.5 + V.osc * .75);
 }
 
@@ -671,7 +691,7 @@ function village() {
 let signN, caraK = -1, cara = ''; function signs() { solares(); if (S.CAM.mira() != caraK) { caraK = S.CAM.mira(); cara = S.CAM.cara(); } if (decor && decor.vil != S.G.vil + S.pueblo + cara) { paintVillage(); scene.remove(decor); scene.remove(banks); decor.traverse(k => k.geometry && k.geometry.dispose()); village(); signN = null; solares(); } if (signN == S.G.name || !signTex) return; signN = S.G.name; const c = signTex.ctx; c.fillStyle = '#4a3726'; c.fillRect(0, 0, 1024, 208); for (let i = 0; i < 5; i++) { c.fillStyle = `rgba(0,0,0,${.08 + rnd(i) * .1})`; c.fillRect(0, i * 42, 1024, 38); } c.strokeStyle = '#d9c9a3'; c.lineWidth = 5; c.strokeRect(12, 12, 1000, 184); c.fillStyle = '#f0e4c6'; c.textAlign = 'center'; c.textBaseline = 'middle'; let z = 112; do { c.font = `600 ${z}px Archivo,Arial,sans-serif`; z -= 6; } while (c.measureText(signN).width > 930 && z > 30); c.fillText(signN, 512, 110); signTex.needsUpdate = true; }
 
 /* ---------- Humo, cañones y halos ---------- */
-let puffG, dotTex, gunL = [], gunMesh; const PN = 2600;
+let puffG, dotTex, gunL = [], gunMesh, skiLightMesh, skiLights = []; const PN = 2600;
 function quads(n) { // cuadrados que miran a la cámara: humo, halos, nieve fabricada y copos
   const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('pos', new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('dat', new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)); g.instanceCount = 0; return g;
 }
@@ -685,16 +705,24 @@ function puffInit() {
 }
 function guns() { // cañones a lo largo de las pistas que los tienen
   if (gunMesh) { scene.remove(gunMesh); gunMesh.geometry.dispose(); } gunMesh = null; gunL = []; const pr = [];
-  for (const p of enteras()) if (p.gun) for (let i = 3; i < p.pts.length - 2; i += 5) { const a = p.pts[i - 1], b = p.pts[i + 1], l = dist(...a, ...b) || 1, s = (i % 10 < 5 ? 1 : -1) * (p.wide ? 2.35 : 1.85), x = p.pts[i][0] - (b[1] - a[1]) / l * s, z = p.pts[i][1] + (b[0] - a[0]) / l * s, y = height(x, z), an = Math.atan2(p.pts[i][0] - x, p.pts[i][1] - z); gunL.push([x, y + .85, z, Math.sin(an), Math.cos(an), [p.id]]);
+  for (const p of enteras()) if (p.gun) for (let i = 3; i < p.pts.length - 2; i += 5) { const a = p.pts[i - 1], b = p.pts[i + 1], l = dist(...a, ...b) || 1, s = (i % 10 < 5 ? 1 : -1) * (p.wide ? 2.35 : 1.85), x = p.pts[i][0] - (b[1] - a[1]) / l * s, z = p.pts[i][1] + (b[0] - a[0]) / l * s, y = height(x, z), an = Math.atan2(p.pts[i][0] - x, p.pts[i][1] - z); gunL.push([x, y + .85, z, Math.sin(an), Math.cos(an), [p.id], S.secIndex(p,i)]);
     pr.push(['cyl', STEEL, [x, y + .38, z], [.05, .85, .05]], ['cyl', p.gun == 2 ? '#a5402a' : '#c2a53a', [x, y + .85, z], [.26, .36, .26], [1.25, an, 0]], ['box', '#2b2f33', [x, y + .55, z], [.14, .2, .1], [0, an, 0]], ['box', '#39434d', [x, y + .06, z], [.3, .14, .3], [0, an, 0]]); }
-  for (const b of S.G.blds) if (b.t == 'canon' && !b.ob) { const l = tramos().filter(p => p.pts.some(q => dist(...q, b.x, b.z) < S.BLDS.canon.range)).map(p => p.id); if (l.length) gunL.push([b.x, height(b.x, b.z) + .95, b.z, Math.sin(b.a || 0), Math.cos(b.a || 0), l]); }
+  for (const b of S.G.blds) if (b.t == 'canon' && !b.ob) gunL.push([b.x,height(b.x,b.z)+.95,b.z,Math.sin(b.a||0),Math.cos(b.a||0),['b'+b.id]]);
   if (pr.length) { E.order = 'YXZ'; gunMesh = mesh(pr, 1, metal); E.order = 'XYZ'; scene.add(gunMesh); }
+}
+function nightLights(){
+  if(skiLightMesh){scene.remove(skiLightMesh);skiLightMesh.geometry.dispose();skiLightMesh=null;}skiLights=[];const pr=[];
+  for(const p of enteras())if(p.lit)for(let i=2;i<p.pts.length-1;i+=7){const a=p.pts[i-1],b=p.pts[i+1],len=dist(...a,...b)||1,o=(i%2?1:-1)*(p.wide?2.8:2.25),x=p.pts[i][0]-(b[1]-a[1])/len*o,z=p.pts[i][1]+(b[0]-a[0])/len*o,y=height(x,z),an=Math.atan2(p.pts[i][0]-x,p.pts[i][1]-z);
+    pr.push(['cyl',STEEL,[x,y+1.35,z],[.09,2.7,.09]],['box','#dce6ea',[x,y+2.7,z],[.43,.2,.24],[.24,an,0]]);skiLights.push([x,y+2.7,z,p.id,p.pts[i]]);
+  }
+  if(pr.length){skiLightMesh=mesh(pr,1,metal);scene.add(skiLightMesh);}
 }
 function puffs(dt) {
   const a = puffG.attributes.pos, d = puffG.attributes.dat, G = S.G, br = Math.max(.12, 1 - nite * .86); let n = 0; const add = (x, y, z, s, al, w, c) => { if (n < PN) { a.setXYZ(n, x, y, z); d.setXYZW(n++, s, al, w, c); } };
   if (C.d < 170) for (let i = 0; i < smokes.length; i++) { const [x, y, z] = smokes[i]; if (!G.sum) for (let k = 0; k < 7; k++) { const f = (clock * .11 + k / 7 + rnd(i)) % 1; add(x + f * 1.5 + Math.sin(f * 7 + i) * .12, y + f * 2.1, z + f * .3, .18 + f * .75, .6 * (1 - f) * Math.min(1, f * 9), 0, .82 * br); } }
   if (nite > .05) for (const [x, y, z, k] of lamps) add(x, y, z, (k || 1) * 1.15, nite * .62, 1, 1); if (nite > .05 && !G.sum && G.season) for (let i = 0; i < 46; i++) { const f = i / 46, r = (1 - f) * .95, q = i * 2.4; add(-8.2 + Math.cos(q) * r, height(-8.2, 93) + .45 + f * 2.9, 93 + Math.sin(q) * r, .26, nite * (.6 + .3 * Math.sin(clock * 2 + i)), 1, 1); }
   if (nite > .05 && !G.sum) NOCHE.luces(add, nite, clock, C.d); NOCHE.canones(add, gunL, nite, clock, br, C, cam);
+  if(V.nightSki.value>.01)for(const [x,y,z,id,q] of skiLights)if(S.R.nightPistes?.has(id)){add(x,y,z,.85,.85*V.nightSki.value,0,1);add(q[0],height(...q)+.08,q[1],4.6,.24*V.nightSki.value,0,1);}
   if (!V.ride) obras().polvo(add, br); for (const f of V.extra) f(add, br);
   puffG.instanceCount = n; a.needsUpdate = d.needsUpdate = true;
 }
@@ -760,7 +788,8 @@ V.init = canvas => {
     fragmentShader: `uniform vec3 a,b,s,sd;uniform float si,cl,t;uniform sampler2D n;varying vec3 v;void main(){vec3 d=normalize(v);float h=max(d.y,0.);vec3 c=mix(b,a,pow(smoothstep(0.,.75,h),.55));float k=max(dot(d,normalize(sd)),0.);c+=s*(pow(k,900.)*2.5+pow(k,40.)*.22+pow(k,6.)*.1)*si;
       vec2 p=d.xz/(d.y+.16)*.11+vec2(t*.0006,0.);float f=texture2D(n,p).r*.55+texture2D(n,p*2.7+.3).r*.3+texture2D(n,p*7.1).r*.15;float m=smoothstep(.74-cl*.5,.98-cl*.38,f)*smoothstep(.0,.16,h);vec3 w=mix(b*1.05,vec3(1.),.35)*(.72+.28*texture2D(n,p*1.4+.02*sd.xz).r)*mix(1.,.8,cl);w=mix(w*.25,w,clamp(dot(b,vec3(.6)),0.,1.));gl_FragColor=vec4(mix(c,w,m*.85),1.);}` })); sky.frustumCulled = false; scene.add(sky);
   hemi = new T.HemisphereLight(lin('#a9c6ee'), lin('#a3aabb'), .7); sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096); scene.add(hemi, sun, sun.target); SOMBRAS.arranca(ren, sun, small); SOMBRAS.movil(scene, height);
-  TS = Math.min(small ? 2048 : 4096, ren.capabilities.maxTextureSize); const cvs = () => { const c = document.createElement('canvas'); c.width = c.height = TS; const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; return [t, c.getContext('2d')]; };[maskT, mctx] = cvs();[dirT, dctx] = cvs(); dirT.generateMipmaps = false; dirT.minFilter = T.LinearFilter;
+  TS = Math.min(small ? 2048 : 4096, ren.capabilities.maxTextureSize); const cvs = () => { const c = document.createElement('canvas'); c.width = c.height = TS; const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; return [t, c.getContext('2d')]; };[maskT, mctx] = cvs();[dirT, dctx] = cvs();
+  {const c=document.createElement('canvas');c.width=c.height=Math.min(2048,TS);localT=new T.CanvasTexture(c);localT.flipY=false;localT.anisotropy=4;localCtx=c.getContext('2d');} dirT.generateMipmaps = false; dirT.minFilter = T.LinearFilter;
   AR = ARBOL.make(ren, small, uSnow); people();
   const fp = new Float32Array(2600 * 3); for (let i = 0; i < fp.length; i++) fp[i] = Math.random() * 40 - 20; const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.BufferAttribute(fp, 3)); const dot = document.createElement('canvas'); dot.width = dot.height = 32; const dx = dot.getContext('2d'), gr = dx.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); dx.fillStyle = gr; dx.fillRect(0, 0, 32, 32);
   flakes = quadMesh(quads(3000)); { const a = flakes.geometry.attributes; for (let i = 0; i < 3000; i++) { a.pos.setXYZ(i, Math.random() * 40 - 20, Math.random() * 40 - 20, Math.random() * 40 - 20); a.dat.setXYZW(i, .07 + Math.random() * .08, .9, 0, 1); } } const rp = new Float32Array(5400); for (let i = 0; i < 900; i++) { rp[i * 6] = Math.random() * 30 - 15; rp[i * 6 + 1] = Math.random() * 32 - 16; rp[i * 6 + 2] = Math.random() * 30 - 15; rp[i * 6 + 3] = rp[i * 6]; rp[i * 6 + 5] = rp[i * 6 + 2]; } const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(rp, 3)); rain = new T.LineSegments(rg, new T.LineBasicMaterial({ color: 0x9fb0c0, transparent: true, opacity: .35, fog: false, depthWrite: false })); rain.frustumCulled = false; scene.add(rain); puffInit(); V.size();

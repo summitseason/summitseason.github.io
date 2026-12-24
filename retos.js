@@ -10,9 +10,11 @@ const aforo = () => G.lifts.reduce((a, l) => a + (l.ob ? 0 : S.rateDe(l, S.dist(
 
 /* ---------- Prestigio: una sola barra que nunca baja ---------- */
 // Cada paso deja elegir una de las dos siguientes novedades; la otra sigue disponible en el paso siguiente.
-T.COLA = ['alquiler', 'ancla', 'biplaza', 'canon', 'escuela', 'telesilla', 'acceso', 'cuatro', 'restaurante', 'terraza', 'rapido', 'hotel', 'cabina', 'burbuja', 'spa', 'telemix', 'teleferico', 'tricable'];
+T.COLA = ['canon', 'ancla', 'alquiler', 'biplaza', 'escuela', 'telesilla', 'acceso', 'cuatro', 'restaurante', 'terraza', 'rapido', 'hotel', 'cabina', 'burbuja', 'spa', 'telemix', 'teleferico', 'tricable'];
 T.INI = ['telecuerda', 'cinta', 'telesqui', 'cafe', 'aseos', 'parking', 'garaje', 'socorro', 'taller'];
-T.PASOS = [12, 24, 36, 50, 68, 90, 118, 152, 194, 246, 310, 386, 474, 574, 686, 810, 946, 1094];
+// Los primeros retos bastan para montar una base; las últimas novedades siguen siendo objetivos a largo plazo.
+const PASOS_ANT = [12, 24, 36, 50, 68, 90, 118, 152, 194, 246, 310, 386, 474, 574, 686, 810, 946, 1094];
+T.PASOS = [4, 9, 15, 23, 34, 48, 66, 90, 120, 158, 205, 263, 333, 418, 518, 638, 778, 938];
 T.ESTRELLA = { 3: 2, 7: 3, 12: 4, 17: 5 }; // al completar ese paso se gana la estrella
 S.libre = t => !!(G.sand || G.lib.includes(t));
 T.oferta = () => G.sand ? [] : T.COLA.filter(t => !G.lib.includes(t)).slice(0, 2);
@@ -107,8 +109,12 @@ T.cierre = r => { // al acabar el día
 };
 T.temporada = () => { G.ant = { v: G.vt | 0, net: G.nt | 0 }; const o = G.ret.s[1]; if (o) { const f = T.avance(o).f; if (f > .5) paga(eu(o.r * f * .7), o, 'parcial', Math.round(K[o.k].p * f * .5)); } G.ret.s[1] = null; if (G.ret.s[0] && !K[G.ret.s[0].k].tut) G.ret.s[0] = null; G.vt = 0; G.nt = 0; };
 T.start = g => { G = g; R = S.R; if (!g.lib) { const viejo = g.lifts.length || g.visitors || g.ready; // partidas anteriores: conserva todo lo que ya tenía desbloqueado
-    g.rit = 1; g.lib = viejo ? [...new Set([...T.INI, ...Object.keys(L).filter(t => L[t].star <= g.stars), ...Object.keys(B).filter(t => B[t].star <= g.stars)])] : [...T.INI]; g.paso = viejo ? T.COLA.filter(t => g.lib.includes(t)).length : 0; g.pres = T.PASOS[g.paso - 1] || 0; g.elige = 0; }
-  if (!g.rit) { g.rit = 1; const V = [0, 12, 30, 52, 80, 114, 152, 196, 246, 302, 366, 438, 518, 606, 702, 806, 918, 1038, 1166], a = T.PASOS[g.paso - 1] || 0, b = T.PASOS[g.paso]; if (b) g.pres = a + (b - a) * clamp((g.pres - V[g.paso]) / (V[g.paso + 1] - V[g.paso]), 0, .99); } // la misma novedad y la misma parte de la barra, con la escala nueva
+    g.rit = 2; g.lib = viejo ? [...new Set([...T.INI, ...Object.keys(L).filter(t => L[t].star <= g.stars), ...Object.keys(B).filter(t => B[t].star <= g.stars)])] : [...T.INI]; g.paso = viejo ? T.COLA.filter(t => g.lib.includes(t)).length : 0; g.pres = T.PASOS[g.paso - 1] || 0; g.elige = 0; }
+  if (!g.rit) { g.rit = 1; const V = [0, 12, 30, 52, 80, 114, 152, 196, 246, 302, 366, 438, 518, 606, 702, 806, 918, 1038, 1166], a = PASOS_ANT[g.paso - 1] || 0, b = PASOS_ANT[g.paso]; if (b) g.pres = a + (b - a) * clamp((g.pres - V[g.paso]) / (V[g.paso + 1] - V[g.paso]), 0, .99); } // la misma novedad y la misma parte de la barra, con la escala nueva
+  if (g.rit < 2) { // migra el porcentaje de la barra sin perder desbloqueos ni elecciones pendientes
+    const a = PASOS_ANT[g.paso - 1] || 0, b = PASOS_ANT[g.paso], c = T.PASOS[g.paso - 1] || 0, d = T.PASOS[g.paso];
+    g.pres = b ? c + (d - c) * clamp((g.pres - a) / (b - a), 0, .999) : Math.max(c, g.pres || 0); g.rit = 2;
+  }
   if (!g.sand && !g.lib.includes('garaje')) { if (g.lib.includes('socorro') && T.COLA.some(t => !g.lib.includes(t))) g.elige = (g.elige | 0) + 1; for (const t of T.INI) if (!g.lib.includes(t)) g.lib.push(t); } // el puesto de socorro ya no gasta una novedad: se devuelve
   if (!g.ret) g.ret = { s: [null, null, null], vis: [], hechos: g.visitors ? [...TUT] : [], n: 0, pausa: [0, 0, 0] }; g.alm = g.alm || []; for (const [a, b] of [['t3', 'tn'], ['t5', 'p1'], ['t5', 'p2'], ['t6', 'p1'], ['t6', 'p2'], ['t6', 't7']]) if (g.ret.hechos.includes(a) && !g.ret.hechos.includes(b)) g.ret.hechos.push(b); /* pasos añadidos después */ if (g.ret.s[0]?.k == 't6') g.ret.s[0].n = 1; };
 return T; };
