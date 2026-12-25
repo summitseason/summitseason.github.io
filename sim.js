@@ -586,7 +586,6 @@ S.checkPiste = (pts, widths, use) => {
     }
   }
   if(pts.some((q,i)=>RACE.blockPoint(...q,1.35*S.widthAt(track,i))))return tx('Choca con las instalaciones de competición');
-  if(G.pistes.some(q=>(RACE.is(q)||RACE.pending(q))&&RACE.intersects(q,track)))return tx('El tramo de competición no puede cruzar otra pista ni un remonte de superficie.');
   // Trineos y esquiadores no comparten carril. El cruce normal con telearrastres se conserva.
   for (const q of G.pistes) if (use==='sled'||q.use==='sled') {
     for(let k=0;k<pts.length;k++) for(let j=1;j<q.pts.length;j++)
@@ -620,7 +619,7 @@ S.checkLift = (t, i) => {
   if(E.some(e=>RACE.blockPoint(...e,2.4)))return tx('Choca con las instalaciones de competición');
   for (const e of E) if (S.roadD(...e) < 2.4) return tx('La estación taparía la carretera');
   if (suelo || T.cls == 'tren') for (let f = 1; f < i.len; f++) if (S.roadD(...en(f)) < 1.7) return tx('Este remonte va por el suelo y cortaría la carretera');
-  if ((suelo||T.cls==='tren')&&G.pistes.some(p=>(RACE.is(p)||RACE.pending(p))&&RACE.surfaceConflict(p,i)))return tx('El tramo de competición no puede cruzar otra pista ni un remonte de superficie.');
+  if ((suelo||T.cls==='tren')&&G.pistes.some(p=>(RACE.is(p)||RACE.pending(p))&&RACE.surfaceConflict(p,i)))return tx('El tramo de competición no puede cruzar un remonte de superficie.');
   if ((suelo||T.cls==='tren')&&G.pistes.some(p=>p.use==='sled'&&p.pts.some((q,k)=>segDist(...q,i.ax,i.az,i.bx,i.bz)<1.5*S.widthAt(p,k)+1.2)))return tx('Separa la zona de trineos de los remontes de superficie');
   if (T.cls == 'tren') for (let f = 5; f < i.len - 5; f++) { const [x, z] = en(f); for (const p of G.pistes) for (let k = 1; k < p.pts.length; k++) if (dist(x, z, p.pts[k][0], p.pts[k][1]) < 3 && cruza([i.ax, i.az], [i.bx, i.bz], p.pts[k - 1], p.pts[k])) return tx('Este remonte va por el suelo y cortaría una pista'); }
   const real = n => MAP.real.some(q => q[0] == n);
@@ -710,6 +709,7 @@ if (!root.CARRETERAS) require('./carreteras.js'); const VIA = S.VIA = root.CARRE
 if (!root.CAMINOS) require('./caminos.js'); const CAM = S.CAM = root.CAMINOS(S, { dist, height, LIFTS, BLDS, CALLE, ATRAS, ROAD, LOT });
 if (!root.COLAS) require('./colas.js'); const COLA = S.COLA = root.COLAS(S, { dist, clamp, height, LIFTS, CAM });
 S.rebuild = () => {
+  RACE.invalidate();
   HM.set(HM0); RD.set(RD0); for (const b of G.blds) if (b.t != 'canon') level(b.x, b.z, (BLDS[b.t]?.r || 1.6));
   VIA.explana(); // carreteras, con sus túneles bajo las pistas
   for (const l of G.lifts) { const r = { suelo: 1.3, vaiven: 2.6 }[LIFTS[l.t].cls] || 1.9; if (l.t != 'telecuerda' && l.t != 'cinta') { const L = dist(l.ax, l.az, l.bx, l.bz) || 1, y = height(l.ax, l.az), k = r + .3; level(l.ax - (l.bx - l.ax) / L * k, l.az - (l.bz - l.az) / L * k, r * .8, y); level(l.ax, l.az, r, y); level(l.bx, l.bz, r); const E = HUECO[l.t] || 0, y2 = height(l.bx, l.bz), ux = (l.bx - l.ax) / L, uz = (l.bz - l.az) / L; for (let s = 1; s < Math.min(E + .8, L * .3); s++) { level(l.ax + ux * s, l.az + uz * s, 1.5, y); level(l.bx - ux * s, l.bz - uz * s, 1.5, y2); } } }
@@ -748,7 +748,7 @@ S.rebuild = () => {
   R.graph++; refreshNight(); if (G.per) PER.cuenta();
   if (!G.sum && !R.planned && (S.totalLen()||DEP.demand()) && G.h < 13.5) { R.planned = 1; planArrivals(true); }
 };
-const need = p => p.wide ? 6 : 10, openP = p => !p.closed && !p.ob && p.sn >= need(p); S.need = need;
+const need = p => p.wide ? 6 : 10, openP = p => !p.closed && !p.ob && p.sn >= need(p) && !RACE.restricted(p); S.need = need;
 const off = l => l.closed || l.ob; S.off = off;
 S.openP = openP;
 // La apertura física (nieve, obras, cierre manual) es independiente de los horarios.
@@ -1122,6 +1122,9 @@ function stepGuest(g, dt) {
     const l = g.l, r = R.lift[l.id], i = r.q.indexOf(g);
     if (!skiLift(l) || r.down > 8 || g.t > 60 || G.h > ultima(l)) { r.q.splice(i, 1); mood(g, -4, 'He esperado para nada'); decide(g); }
   } else if (g.st == 'ski') {
+    // Si una prueba activa una restricción mientras un visitante está en pista,
+    // no continúa esquiando por el tramo reservado.
+    if(RACE.reserved(g.p)){if(g.family)clearFamily(g);return decide(g);}
     const p = g.p, pts = p.pts, last = pts.length - 1, i = Math.min(last - 1, Math.floor(g.s / 2)), f = clamp(g.s / 2 - i, 0, 1), a = pts[i], b = pts[i + 1];
     const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = (g.family===p ? (p.use==='sled'?8:6.5) : [11.2, 18.2, 23, 27][g.skill]) * clamp(.55 + s * 1.3, .45, 1.45);
     g.v += (want - g.v) * Math.min(1, dt * 1.5); g.s += g.v * dt; g.w += dt * (1.6 + g.v * .16);
@@ -1235,6 +1238,9 @@ S.tick = dt => {
   snowClock();
   const day = G.h < CLOSE, h0 = G.h;
   G.h += dt * NOC.ritmo(G.h); G.t += dt; DEP.snow(G.h-h0); if (!day) NOC.tick(h0, G.h);
+  if(h0<18&&G.h>=18&&G.events?.booked?.season===G.season&&G.events.booked.day===G.day&&G.events.booked.pisteId!=null){
+    S.rebuild();if(G.noc)G.noc.ski=+S.hasNight();S.on('work');
+  }
   if (h0 < CLOSE && G.h >= CLOSE) { R.night = true; NOC.anochece(); G.noc.ski = +S.hasNight(); S.on('noche', G.noc); }
   for (const h of [15.6, 16.7, 17.4, 18, 19.4, 21]) if (h0 < h && G.h >= h && R.guests.some(g => g.st == 'stop')) arrive({ bus: 1, n: 0 });
   const final = G.noc?.ski ? NIGHT_CLEAR : 20;

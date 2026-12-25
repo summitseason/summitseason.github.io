@@ -25,17 +25,21 @@ function label(parent,q,h,w,high,rot,title,subtitle,background=colors.navy){
  if(!material)material=mat(background);
  const mesh=new T.Mesh(new T.PlaneBufferGeometry(w,high),material);mesh.position.copy(v(q,h));mesh.rotation.y=rot;parent.add(mesh);
 }
-function net(parent, B,p,layout){
+function net(parent, B,p,layout,active,others){
  const vs=[],uv=[],ix=[],n=layout.n;
  for(const side of [-1,1]){
-  let length=0,last=null,k0=vs.length/3;
-  // El acceso y el espacio de frenado quedan abiertos; red fuera del ancho pisado.
-  for(let i=2;i<n;i++){
+  let length=0,last=null,prev=-1;
+  // Fuera de una prueba se abren las redes donde pasa otra pista.
+  // El acceso y el espacio de frenado quedan libres en ambos modos.
+  for(let i=2;i<=n-3;i++){
    const f=C.frame(p,i),q=f.at(side*(f.w+.28)),h=y(q)+.04;
+   if(!active&&C.netGap(p,i,side,others)){last=null;prev=-1;continue;}
+   if(last&&!active&&C.netGap(p,i-.5,side,others)){last=null;prev=-1;}
    if(last)length+=S.dist(...last,...q);
+   const j=vs.length/3;
    vs.push(q[0],h,q[1],q[0],h+.72,q[1]);uv.push(length/.56,0,length/.56,1);
-   if(last){const j=k0+2*(i-2);ix.push(j-2,j-1,j,j,j-1,j+1);}
-   B.pole(q,.84,colors.orange,.08);last=q;
+   if(prev>=0)ix.push(prev,prev+1,j,j,prev+1,j+1);
+   B.pole(q,.84,colors.orange,.08);last=q;prev=j;
   }
  }
  if(!ix.length)return;
@@ -76,15 +80,24 @@ function hut(parent,B,f,area){
  B.put(q,h+.065,1.63,.13,1.98,colors.metal,r);
  const f1=plus(q,area.t,.99);label(parent,f1,h+.9,.94,.18,r,'START','');
 }
-function gates(B,p,layout){
+function gates(B,p,layout,active,others){
  const n=layout.n;
  // Alternancia rojo/azul, parejas de postes y panel, nunca una barra rígida cruzando el carril.
  for(let i=3,k=0;i<n-4;i+=2,k++){
+   if(!active&&C.gateGap(p,i,others))continue;
    const f=C.frame(p,i),side=k%2?-1:1,c=k%2?colors.blue:colors.red,center=side*Math.min(f.w*.45,.95),half=Math.min(.36,f.w*.20),a=f.at(center-half),b=f.at(center+half),q=f.at(center),h=Math.max(y(a),y(b));
    B.pole(a,.72,c,.037);B.pole(b,.72,c,.037);
    B.put(q,h+.49,half*2,.24,.036,c,angle(f));
    B.put(q,h+.57,half*1.55,.032,.039,colors.white,angle(f));
  }
+}
+function crossingBarrier(parent,B,f){
+ const r=angle(f),w=f.w+.12,h=Math.max(y(f.at(-w)),y(f.at(0)),y(f.at(w)))+.5;
+ for(const side of [-1,1]){const q=f.at(w*side),base=y(q);B.put(q,(base+h+.18)/2,.095,h+.18-base,.1,colors.orange,r);}
+ const pieces=Math.max(6,Math.ceil(w*6));
+ for(let i=0;i<pieces;i++){const q=f.at(-w+(i+.5)*2*w/pieces);B.put(q,h,2*w/pieces+.015,.21,.08,i%2?colors.white:colors.red,r);}
+ label(parent,f.at(0,.06),h+.22,Math.min(w*1.6,2.4),.23,r,'CLOSED','RACE',colors.red);
+ label(parent,f.at(0,-.06),h+.22,Math.min(w*1.6,2.4),.23,r+Math.PI,'CLOSED','RACE',colors.red);
 }
 function stand(parent,B,f,area,active,capacity){
  if(!area)return;
@@ -124,8 +137,11 @@ function stand(parent,B,f,area,active,capacity){
 }
 function build(p,parent){
  const l=C.inspect(p).layout||C.layout(p),B=batch(parent),active=C.active(p);
- net(parent,B,p,l);gantry(parent,B,l.start,'START');gantry(parent,B,l.finish,'FINISH',true);
- hut(parent,B,l.start,l.hut);gates(B,p,l);stand(parent,B,l.finish,l.stand,active,C.capacity(p));B.out();
+ const others=S.G.pistes.filter(q=>q!==p);
+ net(parent,B,p,l,active,others);gantry(parent,B,l.start,'START');gantry(parent,B,l.finish,'FINISH',true);
+ hut(parent,B,l.start,l.hut);gates(B,p,l,active,others);stand(parent,B,l.finish,l.stand,active,C.capacity(p));
+ if(active)for(const q of C.crossings(p))for(const f of C.barriers(p,q))crossingBarrier(parent,B,f);
+ B.out();
  return parent;
 }
 function dispose(g){

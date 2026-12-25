@@ -17,8 +17,8 @@ root.COMPETICION = (S,{tx}) => {
   const dPath=(q,p,from=0,to=p.pts.length-1)=>{
     let m=Infinity;for(let i=Math.max(1,from+1);i<=to;i++)m=Math.min(m,S.segDist(...q,...p.pts[i-1],...p.pts[i]));return m;
   };
-  // No se cierran los enlaces normales de la montaña; sólo los tramos centrales
-  // de una pista destinada a carreras no pueden cruzar otro recorrido.
+  // El tramo protegido puede cruzar otras pistas: se regula su acceso durante
+  // la carrera. Los primeros y últimos metros conservan sus enlaces normales.
   C.intersects=(p,q)=>{
     const n=p.pts.length-1;
     for(let i=3;i<n-3;i++) {
@@ -31,6 +31,36 @@ root.COMPETICION = (S,{tx}) => {
     const n=p.pts.length-1;return p.pts.some((q,i)=>i>2&&i<n-2&&S.segDist(...q,l.ax,l.az,l.bx,l.bz)<1.55*S.widthAt(p,i)+1);
   };
   const G=()=>S.G;
+  // Actualizar sólo cuando cambia el trazado de la estación, no por cada visitante.
+  let crossingsCache=new WeakMap(), cache=new WeakMap();
+  C.invalidate=()=>{crossingsCache=new WeakMap();cache=new WeakMap();};
+  C.crossings=p=>{
+    const g=G(),graph=S.R?.graph,old=crossingsCache.get(p);
+    if(old&&old.g===g&&old.graph===graph&&old.pts===p.pts&&old.widths===p.widths&&old.wide===p.wide)return old.tracks;
+    const tracks=g.pistes.filter(q=>q!==p&&q.id!==p.id&&C.intersects(p,q));
+    crossingsCache.set(p,{g,graph,pts:p.pts,widths:p.widths,wide:p.wide,tracks});return tracks;
+  };
+  // Una abertura de red deja pasar a los usuarios de la pista transversal.
+  C.netGap=(p,i,side,tracks=G().pistes.filter(q=>q!==p))=>{
+    const f=C.frame(p,i),pt=f.at(side*(f.w+.28));
+    return tracks.some(q=>q.pts.some((a,j)=>j>0&&S.segDist(...pt,...q.pts[j-1],...a)<1.5*Math.max(S.widthAt(q,j-1),S.widthAt(q,j))+.6));
+  };
+  C.gateGap=(p,i,tracks=C.crossings(p))=>{
+    const f=C.frame(p,i);return tracks.some(q=>q.pts.some((a,j)=>j>0&&S.segDist(...f.q,...q.pts[j-1],...a)<f.w+1.5*Math.max(S.widthAt(q,j-1),S.widthAt(q,j))+.3));
+  };
+  // Barreras en los accesos al cruce, pero nunca en mitad de la carrera.
+  C.barriers=(p,q)=>{
+    const n=p.pts.length-1, inside=i=>{
+      const f=C.frame(q,i);
+      for(let j=4;j<n-2;j++)if(S.segDist(...f.q,...p.pts[j-1],...p.pts[j])<f.w+1.55*Math.max(S.widthAt(p,j-1),S.widthAt(p,j))+.55)return true;
+      return false;
+    },hits=q.pts.map((_,i)=>inside(i)),out=new Set();
+    for(let i=0;i<hits.length;i++)if(hits[i]){
+      if(i>0&&!hits[i-1])out.add(i-1);
+      if(i<hits.length-1&&!hits[i+1])out.add(i+1);
+    }
+    return [...out].map(i=>C.frame(q,i));
+  };
   // La caseta, el cronometraje y las gradas se colocan al lado del recorrido, no en él.
   const pad=(f,side,offset,along,w,l)=>({q:f.at(side*(f.w+offset),along),t:f.t,n:f.n,w,l,side});
   const clear=(b,p,maxGrade=.48)=>{
@@ -58,19 +88,18 @@ root.COMPETICION = (S,{tx}) => {
   const errors={
     short:'Necesita una pista azul, roja o negra con suficiente longitud y desnivel.',
     narrow:'La competición necesita anchura normal o ancha en todo el recorrido.',
-    cross:'El tramo de competición no puede cruzar otra pista ni un remonte de superficie.',
+    cross:'El tramo de competición no puede cruzar un remonte de superficie.',
     finish:'Busca una llegada más llana y con espacio lateral para las gradas.',
     start:'Deja espacio lateral libre junto a la salida para la caseta.',
     access:'Necesita un remonte de acceso y una conexión al final.'
   };
-  const cache=new WeakMap();
   C.inspect=(p)=>{
     if(!C.eligible(p))return {err:errors.short};
     if(S.widthRange(p)[0]<.95)return {err:errors.narrow};
     const graph=S.R?.graph,old=cache.get(p);if(old&&old.graph===graph&&old.g===G()&&old.pts===p.pts&&old.widths===p.widths&&old.wide===p.wide&&old.race===p.race)return old.result;
     let err='';
     const g=G(), n=p.pts.length-1;
-    if(g.pistes.some(q=>q.id!==p.id&&C.intersects(p,q))||g.lifts.some(l=>['suelo','tren'].includes(S.LIFTS[l.t]?.cls)&&C.surfaceConflict(p,l)))err=errors.cross;
+    if(g.lifts.some(l=>['suelo','tren'].includes(S.LIFTS[l.t]?.cls)&&C.surfaceConflict(p,l)))err=errors.cross;
     const layout=C.layout(p);
     const s=(S.height(...p.pts[n-3])-S.height(...p.pts[n]))/Math.max(1,D(p.pts[n-3],p.pts[n]));
     if(!err&&(s>.42||!layout.stand))err=errors.finish;
@@ -89,7 +118,12 @@ root.COMPETICION = (S,{tx}) => {
   C.ready=p=>C.access(p)&&S.openP(p)&&p.sn>=20&&p.q>=60;
   C.booked=()=>{const b=G()?.events?.booked;return b?.pisteId!=null?G().pistes.find(p=>p.id===b.pisteId):null;};
   C.active=p=>{const g=G(),b=g?.events?.booked;return !!(p?.race&&b?.pisteId===p.id&&!g.sum&&b.season===g.season&&b.day===g.day&&g.h<18&&!p.ob&&!p.closed);};
-  C.reserved=p=>C.active(p);
+  C.restricted=p=>{
+    const g=G(),b=g?.events?.booked;
+    if(!b||b.pisteId==null||p.id===b.pisteId||g.sum||g.day!==b.day||g.season!==b.season||g.h>=18)return false;
+    const course=C.booked();return C.active(course)&&C.crossings(course).some(q=>q.id===p.id);
+  };
+  C.reserved=p=>C.active(p)||C.restricted(p);
   C.capacity=p=>C.is(p)?120:0;
   C.blockPoint=(x,z,r=0,except)=>(G()?.pistes||[]).some(p=>{
     if(p===except||(!C.is(p)&&!C.pending(p)))return false;
