@@ -199,7 +199,7 @@ const SUIT = [[1, .35, .02, 0], [.4, 1, .6, .08], [.12, .6, 1, .7], [.04, .3, .8
 S.dentro = (x, z) => Math.min(HALF - Math.abs(x), z - Z0, Z1 - z); // cuánto falta hasta el borde del mapa
 Object.assign(S, { HALF, Z0, Z1, FAR, FZ, FC, REACH: 28 * ESC,  CELL, N, HM, HUB, ROAD, LOT, STOP, CALLE, ATRAS, IGLESIA, CASAS, SOLAR, mt, alti, MAPS, DECOR, DIFF, LIFTS, BLDS, STAFF, ADS, STARS, WX, NAMES, SKILL, height, grad, slope, metres, noise, fbm, clamp, smooth, dist });
 
-const OPEN = 8.5, CLOSE = 17.5, { DAY, NIGHT, SEASON, STEP } = (root.TEMPORADA || require('./temporada.js'))(S, {}), REACH = 28 * ESC; // cada día con su noche es una semana del calendario
+const OPEN = 8.5, CLOSE = 17.5, { DAY, NIGHT, SEASON, STEP } = (root.TEMPORADA || require('./temporada.js'))(S, {}), REACH = 28 * ESC; // cada día con su noche es un mes del calendario
 S.largo = () => SEASON; S.DAY = DAY; S.OPEN = OPEN; S.CLOSE = CLOSE; S.SEASON = SEASON;
 let G, R, T;
 S.on = () => { }; // avisos hacia la interfaz
@@ -216,7 +216,7 @@ S.fresh = (map, name) => ({
 S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
   S.setMap(g.map, g.desvio); if (!g.desvio) { const t = [...g.blds.filter(b => b.t != 'taquilla' && !b.road).map(b => [b.x, b.z, BLDS[b.t]?.r || 1.6]), ...g.lifts.flatMap(l => [[l.ax, l.az, 2], [l.bx, l.bz, 2]])]; if (t.some(q => S.roadD(q[0], q[1]) < q[2] + .8)) { g.desvio = t.map(q => [+q[0].toFixed(1), +q[1].toFixed(1), q[2] + 3.5]).filter(q => q[1] > 100); S.setMap(g.map, g.desvio); } else g.desvio = []; } // la carretera nueva rodea lo que ya estaba hecho
-  G = S.G = g; NOC.start(g, R); old(g); if (!g.sum && g.h>=CLOSE && g.noc && g.noc.ski==null) {g.noc.ski=0;g.noc.groomStart=19;} R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
+  G = S.G = g; if(g.sum && g.sum.w>=SUMMER)g.sum.w=SUMMER-1; NOC.start(g, R); old(g); if (!g.sum && g.h>=CLOSE && g.noc && g.noc.ski==null) {g.noc.ski=0;g.noc.groomStart=19;} R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
   S.rebuild(); PER.alta();
   S.crece(); VIA.arregla(); const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
@@ -233,8 +233,8 @@ function old(g) { // completa las partidas de versiones anteriores
   if (!g.snow) newSnow(); while (g.fc.length < 4) g.fc.push(weather(g.day + g.fc.length, g.fc[g.fc.length - 1])); for (const p of g.pistes) if (!p.sec) p.sec = secs(p).map(() => p.sn || 45); half = -1;
 }
 S.save = () => { G.present = R.guests.filter(g => g.st != 'out' && !g.leave).length; G.saved = Date.now(); return JSON.parse(JSON.stringify(G)); };
-const fecha = (d = G.day) => G.sum ? new Date(2026 + G.season - 1, 3, 1 + G.sum.w * 7) : new Date(2026 + G.season - 1, 11, 1 + d * STEP);
-S.date = d => { const t = fecha(d); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; }; // en el hemisferio sur la temporada va de junio a septiembre
+const fecha = (d = G.day) => G.sum ? new Date(2026 + G.season - 1, 4, 1 + G.sum.w * 7) : new Date(2026 + G.season - 1, 11 + d, 1);
+S.date = d => { const t = fecha(d); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; }; // en el hemisferio sur la temporada va de junio a octubre
 // En el modo sandbox nada cuesta dinero, todo está desbloqueado y se construye al momento en cualquier época.
 const pay = (n, k) => { if (G.sand) { if (n > 0 && k != 'obras') G.fin[k] += n; return; } G.money += n; G.fin[k] += n; };
 const libre = () => !!(R.quiet || G.sand && !G.real); // en el sandbox, con obras realistas, no cuesta dinero pero sí tiempo
@@ -245,7 +245,7 @@ const star = () => G.stars;
 
 /* ---------- Tiempo y nieve por alturas ---------- */
 // La montaña se divide en franjas de altura. En cada una: d nieve asentada (cm), f nieve recién caída, w humedad (0-1), i hielo (0-1).
-const B = 20, SUMMER = 35; S.SUMMER = SUMMER;
+const B = 20, SUMMER = 31; S.SUMMER = SUMMER;
 const bandY = b => S.lo + (S.hi - S.lo) * b / (B - 1), bandAt = y => clamp((y - S.lo) / (S.hi - S.lo) * (B - 1), 0, B - 1);
 S.at = y => { const k = bandAt(y), i = Math.min(B - 2, Math.floor(k)), u = k - i, q = G.snow, m = a => a[i] * (1 - u) + a[i + 1] * u; return { d: m(q.d), f: m(q.f), w: m(q.w), i: m(q.i) }; };
 S.depth = y => { const a = S.at(y); return a.d + a.f; };
@@ -253,8 +253,8 @@ const KIND = { polvo: ['Nieve polvo', 1.2], dura: ['Nieve compacta', 1], primave
 S.kind = (y, dep) => { const a = S.at(y); return KIND[(dep ?? a.d + a.f) < 3 ? 'nada' : a.f > 6 && a.w < .3 ? 'polvo' : a.i > .45 ? 'hielo' : a.w > .7 ? 'humeda' : a.w > .35 ? 'primavera' : 'dura']; };
 const seasonT = m => [-.8, -.2, 2.6, 5.5, 9.5, 13.5, 16.5, 16.5, 12, 7, 2, .2][m]; // media a 1.500 m
 const cotaOf = t => Math.round((MAP.h0 + t / .0065 - 250) / 50) * 50;
-const FUNDE = .095, CUNDE = STEP / 5; // la nieve sigue al calendario: si un día de juego vale más días, cunde más
-const mesDe = d => new Date(2026, 11, 1 + d * STEP).getMonth(), tDe = (y, mes) => seasonT(mes) - (metres(y) - 1500) * .0065 + MAP.t * .5; // temperatura media a esa altura
+const FUNDE = .095, CUNDE = 3.8; // la nieve sigue al calendario: si un día de juego vale más días, cunde más
+const mesDe = d => new Date(2026, 11+d, 1).getMonth(), tDe = (y, mes) => seasonT(mes) - (metres(y) - 1500) * .0065 + MAP.t * .5; // temperatura media a esa altura
 function weather(d, prev) {
   const base = seasonT(mesDe(Math.min(d, SEASON))) - (MAP.h0 - 1500) * .0065 + MAP.t * .5; let t = base + (Math.random() - .5) * 11; if (prev) t = (t * 1.4 + prev.t) / 2.4;
   const r = prev?.r | 0, q = r > 2 ? .62 + Math.random() * .38 : Math.random(), wet = q > .62, storm = q > .94, s = !wet ? 0 : storm ? 24 + Math.random() * 14 : 4 + Math.random() * 13, a = 7 + Math.random() * 6, c = cotaOf(t);
@@ -378,7 +378,7 @@ S.conGun = p => p.gun ? p.gun : [p.ob, p.prox].some(w => w && (w.k == 'gun' || w
 S.gunYa = p => p.gun ? p.gun : p.ob && !p.ob.plan && (p.ob.k == 'gun' || p.ob.g) ? 1 : 0; // los que estarán listos este invierno
 S.alDia = (p, g = S.gunYa(p)) => [0, 1, 2, 3].every(d => (c => secs(p).map(bandAt).every(k => { const j = Math.min(B - 2, Math.floor(k)), u = k - j; return c[j] * (1 - u) + c[j + 1] * u > (g ? .75 : .85); }))(clima()[g][d])); // ¿tendrá nieve casi seguro desde el primer día y en las semanas siguientes?
 S.gunPor = p => !G.guns ? 'Cañones apagados' : R.guns?.[p.id] ? 'Cañones fabricando nieve' : G.sum ? 'Con cañones' : p.closed ? 'Con cañones' : p.sec?.every(d => d >= RESTART && !p.gunDemand?.some(Boolean)) ? 'Cañones en espera: ya hay buena base' : G.water < 5 ? 'Cañones parados: la balsa está vacía' : 'Cañones parados: no hiela lo bastante'; // qué hacen ahora
-S.fechaDia = d => { const t = new Date(2026 + G.season - (G.sum && G.first != null ? 0 : 1), 11, 1 + Math.round(d * STEP)); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
+S.fechaDia = d => { const t = new Date(2026 + G.season - (G.sum && G.first != null ? 0 : 1), 11 + Math.round(d), 1); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
 S.lineaNieve = () => { for (let b = 0; b < 60; b++) { const y = H0 + (S.hi - H0) * b / 59; if (S.depth(y) >= 8) return b ? Math.round(metres(y) / 10) * 10 : 0; } return Infinity; }; // altura desde la que hay nieve; 0 si llega hasta abajo
 let half = -1; function snowClock() { const k = Math.floor(G.h * 2); if (k == half) return; const n = half < 0 || k < half ? 1 : Math.min(8, k - half); half = k; for (let i = 0; i < n; i++) snowStep(.5, G.fc[0], G.h % 24 + (G.h >= 24 ? 24 : 0)); refreshNight(); S.on('snow'); }
 
@@ -476,10 +476,10 @@ S.faseB = w => { const p = S.hecho(w); return tx(p < .1 ? 'Preparando el terreno
 S.prevision = (o, w) => { // en qué semana del verano empezará y acabará, con el tiempo normal de esa montaña
   const c = S.cotas(o), d = c.map(y => S.depth(y)), w0 = G.sum ? G.sum.w + (G.sum.f || 0) : 0; let q = w.w, ini = w.w < w.W ? 0 : null, s = Math.floor(w0);
   for (; s < 90 && q > .01; s++) { if (s >= SUMMER) { q -= 1; continue; } if (!frena(q, w.W, d, s, w)) { if (ini == null) ini = Math.max(w0, s); q -= 1; }
-    const m = new Date(2026, 3, 8 + s * 7).getMonth(); d.forEach((v, i) => { const t = seasonT(m) - (metres(c[i]) - 1500) * .0065 + MAP.t * .5; d[i] = Math.max(0, v - 48 * .16 * Math.max(0, t) * 1.1 - 2 + (t < 1 && m > 8 ? (m > 9 ? 11 : 6) : 0)); }); }
+    const m = new Date(2026, 4, 8 + s * 7).getMonth(); d.forEach((v, i) => { const t = seasonT(m) - (metres(c[i]) - 1500) * .0065 + MAP.t * .5; d[i] = Math.max(0, v - 48 * .16 * Math.max(0, t) * 1.1 - 2 + (t < 1 && m > 8 ? (m > 9 ? 11 : 6) : 0)); }); }
   return { ini: ini ?? s, fin: s + q, tarde: s + q > SUMMER };
 };
-S.fechaSem = w => { const t = new Date(2026 + G.season - 1, 3, 1 + Math.round(w * 7)); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
+S.fechaSem = w => { const t = new Date(2026 + G.season - 1, 4, 1 + Math.round(w * 7)); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
 S.realista = on => { G.real = on ? 1 : 0; if (on) return; for (const [, w] of S.pending()) { w.w = 0; delete w.plan; } for (const k of ['lifts', 'pistes', 'blds']) for (const o of [...G[k]]) if (o.prox) { const w = o.prox; o.prox = null; if (w.k == 'del') S.remove(k, o); else { w.w = 0; o.ob = w; } } workWeeks(0); S.on('work'); }; // sandbox: obras con sus semanas o al momento
 function workWeeks(n) {
   let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan || n && !avanza(o, w)) continue; if ((w.w -= n) > .01) continue; ch = 1; const name = o ? nom(o) : '';
@@ -1138,3 +1138,4 @@ const NOC = S.NOC = (root.TEMPORADA || require('./temporada.js'))(S, { pay, capO
 if (!root.RETOS) require('./retos.js'); T = S.RETOS = root.RETOS(S, { tx, openP, off, nom, loc: () => L.loc[L.id] });
 root.SIM = S; if (typeof module != 'undefined') module.exports = S;
 })(typeof window != 'undefined' ? window : globalThis);
+

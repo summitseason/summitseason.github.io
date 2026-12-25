@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+const src = f => fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8'), u = src('ui.js');
+const bar = { style: { setProperty: (k,v) => bar[k] = v }, setAttribute: (k,v) => bar[k] = v };
+const name = {}, dates = {}, e = { hidden: true, lastElementChild: bar, querySelector: k => k === 'b' ? name : dates };
+const G = { day: 0, season: 1, h: 8.5, sum: null }, V = { ride: null }, L10 = {id:'es',loc:{es:'es-ES',en:'en-GB',fr:'fr-FR'}};
+const S = { NOC: { parte: h => (h - 8.5)/24 }, date: d => new Date(2026, 11+d, 1), semana: () => ({n:'Navidad'}) };
+const f = vm.runInNewContext(u.slice(u.indexOf('function mesActual()'), u.indexOf('function hud()')) + '\nmesActual;', {G,S,V,L10,$:()=>e,tx:s=>s,clamp:(x,a,b)=>Math.max(a,Math.min(x,b)),document:{body:{classList:{toggle(){}}}}});
+f(); assert.equal(name.textContent,'Diciembre'); assert.match(dates.textContent,/1 dic.*31 dic/); assert.equal(bar['--f'],'0.0%'); assert.equal(e.hidden,false);
+G.day = 1; G.h=20.5; f(); assert.equal(name.textContent,'Enero'); assert.match(dates.textContent,/1 ene.*31 ene/); assert.equal(bar['--f'],'50.0%');
+L10.id='fr'; f(); assert.equal(name.textContent,'Janvier'); L10.id='en'; f(); assert.equal(name.textContent,'January');
+V.ride={}; f(); assert.equal(e.hidden,true);
+V.ride=null; G.day=4; f(); assert.equal(name.textContent,'April'); G.sum={}; f(); assert.equal(e.hidden,true);
+assert.match(src('index.html'),/id="clock"/); assert.match(src('index.html'),/role="progressbar"/);
+const style=src('style.css').split('/* Mes en curso:')[1]; assert.ok(style.includes('linear-gradient')); assert.ok(style.includes('#ffd58a 70%,#8ea2ff 70%')); assert.ok(!style.includes('100%/7'));
+console.log('PASS nombre y fechas localizados, progreso continuo día/noche, hora conservada y visibilidad del HUD');
