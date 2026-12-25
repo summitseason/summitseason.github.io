@@ -50,7 +50,7 @@ D.start = g => { G = g; g.areas ??= []; g.events ??= { booked: null, history: []
  D.visitorArea=g=>{if(G.h>=22||g.did.sport)return null;return G.areas.filter(a=>(G.h<S.CLOSE||a.lit&&S.dist(a.x,a.z,S.HUB.x,S.HUB.z)<47)&&D.open(a)&&!defs[a.t].dry&&S.dist(a.x,a.z,g.x,g.z)<35&&((g.skill===0&&['beginner','sled'].includes(a.t))||(g.skill>=1&&['park','cross','halfpipe','race','nordic'].includes(a.t)))&&(S.R.guests.filter(q=>q.sport===a&&q!==g).length<a.cap)).sort((a,b)=>S.dist(a.x,a.z,g.x,g.z)-S.dist(b.x,b.z,g.x,g.z))[0];};
  D.endpoints=a=>{const p=[[a.x,a.z0+1],[a.x,a.z1-1],[a.x0+1,a.z],[a.x1-1,a.z]].sort((p,q)=>S.height(...q)-S.height(...p));return [p[0],p[3]];};
  D.course=a=>{const [p,q]=D.endpoints(a),n=Math.max(9,Math.ceil(S.dist(...p,...q)/.55)),pts=Array.from({length:n+1},(_,i)=>[p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n]);return{id:'area-'+a.id,area:a.id,pts,name:tx(defs[a.t].n),diff:a.t==='beginner'?0:2,wide:1};};
- D.demand=()=>G.areas.filter(a=>D.open(a)&&!defs[a.t].dry).reduce((n,a)=>n+Math.min(30,a.cap)*.7,0)+(G.events.booked&&G.events.booked.season===G.season&&G.events.booked.day===G.day?D.events[G.events.booked.id].vis:0);
+ D.demand=()=>G.pistes.filter(p=>S.family(p)&&S.openP(p)&&S.familyAccess(p)).reduce((n,p)=>n+Math.min(30,S.familyCap(p))*(p.use==='sled'?.8:.45),0)+G.areas.filter(a=>D.open(a)&&!defs[a.t].dry).reduce((n,a)=>n+Math.min(30,a.cap)*.7,0)+(G.events.booked&&G.events.booked.season===G.season&&G.events.booked.day===G.day?D.events[G.events.booked.id].vis:0);
  D.operate=()=>{for(const a of G.areas)if(D.open(a)){S.pay(-Math.round(30+a.area*.12),'otros');}};
 
  /* ---------- Competiciones: candidaturas opcionales, con requisitos propios ---------- */
