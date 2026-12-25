@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+process.chdir(path.resolve(__dirname,'..'));
+vm.runInThisContext('(function(module){'+fs.readFileSync('maps.js','utf8')+'})(undefined)');
+vm.runInThisContext(fs.readFileSync('maps/masella.js','utf8'));
+const S=require(path.resolve('sim.js'));const G=S.sandbox('masella');S.start(G);
+const src=fs.readFileSync('ui.js','utf8'), controls=src.slice(src.indexOf('const widthNames='),src.indexOf('const T1 =')), edit=src.slice(src.indexOf('function resizeApply('),src.indexOf('function place('));
+const plan={_h:'',innerHTML:''}; const p=S.addPiste(S.makePts([[-73,17],[-59.69,24.63],[-47,33]]));S.openSeason();
+let calls=0;
+const env={S,G,pts:[],tool:{k:'piste',width:1,legs:[]},tx:String,esc:String,clamp:S.clamp,DIFF:S.DIFF,V:{ribbon(){calls++},rings(){}},$(){return plan},wk:w=>w+' semanas',coste:w=>w+' €',refresh(){},plan};
+vm.createContext(env);vm.runInContext(controls+'\n'+edit+'\nthis.chips=widthChips;this.addLegs=newLegs;this.profile=widthsFor;this.panel=resizePanel;this.apply=resizeApply;',env);
+assert.match(env.chips(),/Estrecha/);assert.match(env.chips(),/Normal/);assert.match(env.chips(),/Ancha/);assert.match(env.chips(),/aria-pressed="true"[^>]*><span[^>]*><\/span>Normal/);
+env.tool.width=0;env.addLegs(1);env.tool.width=2;env.addLegs(1);
+assert.deepEqual(Array.from(env.tool.legs),[.65,1.8]);assert.match(env.chips(),/aria-pressed="true"[^>]*><span[^>]*><\/span>Ancha/);
+env.pts=[[-73,17],[-59.69,24.63],[-47,33]];const q=env.profile(env.pts,p.pts);assert.equal(q[0],.65);assert.equal(q.at(-1),1.8);
+env.tool={k:'piste',resize:p,width:2,widths:p.pts.map(()=>1),edits:[],start:null};env.panel();
+assert.match(plan.innerHTML,/Marca el inicio|marca el inicio/);assert.match(plan.innerHTML,/Toda la pista/);assert.match(plan.innerHTML,/data-h="ok"[^>]*disabled/);
+env.apply(2,7);assert.equal(env.tool.widths[4],1.8);assert.ok(env.tool.widths.at(-1)<1.8);assert.equal(env.tool.edits.length,1);env.panel();assert.match(plan.innerHTML,/Encargar/);assert.ok(calls>0);
+console.log('PASS native width controls, per-leg selection, section renovation, disabled unchanged state and queued action');

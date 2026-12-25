@@ -4,9 +4,9 @@
 const HONDO = 1.05, RAMPA = 11, BOCA = 2.3, LARGO = 24, LIBRE = 7; // lo que baja la calzada, en cuánto baja, margen a cada lado de la pista, túnel más largo y lo que debe quedar al aire junto al aparcamiento
 root.CARRETERAS = (S, e) => {
   const { tx, dist, segDist, height, HM, RD, N, HALF, Z0, Z1, smooth, clamp, ROAD, LIFTS, BLDS, even, slope, grad, obras, HUB, CALLE, ATRAS } = e, C = { HONDO, BOCA };
-  const ancho = p => p.wide ? 2.5 : 1.9, largos = r => { const s = [0]; for (let i = 1; i < r.length; i++) s.push(s[i - 1] + dist(...r[i], ...r[i - 1])); return s; };
+  const ancho = (p,i) => 1.9*S.widthAt(p,i), obsP = p => p.pts.slice(1).map((b,i)=>({l:[p.pts[i],b],w:Math.max(ancho(p,i),ancho(p,i+1))})), largos = r => { const s = [0]; for (let i = 1; i < r.length; i++) s.push(s[i - 1] + dist(...r[i], ...r[i - 1])); return s; };
   const G = () => S.G, planeada = p => p.ob && p.ob.plan;
-  C.obstaculos = () => [...G().pistes.filter(p => !planeada(p)).map(p => ({ l: p.pts, w: ancho(p) })), ...G().lifts.filter(l => !planeada(l) && LIFTS[l.t].cls == 'suelo').map(l => ({ l: [[l.ax, l.az], [l.bx, l.bz]], w: 1.2 }))];
+  C.obstaculos = () => [...G().pistes.filter(p => !planeada(p)).flatMap(obsP), ...G().lifts.filter(l => !planeada(l) && LIFTS[l.t].cls == 'suelo').map(l => ({ l: [[l.ax, l.az], [l.bx, l.bz]], w: 1.2 }))];
   // rejilla con los tramos de pista, para no comparar todo con todo
   const Q = 8, clave = (i, j) => i * 4096 + j, rejilla = obs => { const m = new Map(); for (const o of obs) for (let k = 1; k < o.l.length; k++) { const a = o.l[k - 1], b = o.l[k], w = o.w + 1, t = [...a, ...b, o.w]; for (let i = Math.floor((Math.min(a[0], b[0]) - w + HALF) / Q); i <= Math.floor((Math.max(a[0], b[0]) + w + HALF) / Q); i++) for (let j = Math.floor((Math.min(a[1], b[1]) - w - Z0) / Q); j <= Math.floor((Math.max(a[1], b[1]) + w - Z0) / Q); j++) { const c = clave(i, j); m.has(c) ? m.get(c).push(t) : m.set(c, [t]); } } return m; };
   const pisa = (m, x, z) => { const l = m.get(clave(Math.floor((x + HALF) / Q), Math.floor((z - Z0) / Q))); if (l) for (const t of l) if (segDist(x, z, t[0], t[1], t[2], t[3]) < t[4]) return true; return false; };
@@ -99,8 +99,8 @@ root.CARRETERAS = (S, e) => {
     const t = cortes(r, rejilla(C.obstaculos())), s = largos(r), o = []; let d0 = 0; for (const [a, b] of [...t, [s[s.length - 1], 0]]) { if (a > d0 + .5) o.push([en(r, s, d0).slice(0, 2), ...r.filter((_, i) => s[i] > d0 + .1 && s[i] < a - .1), en(r, s, a).slice(0, 2)]); d0 = b; } return o;
   };
   const cerca = (pts, r) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of pts) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); } return r.some(q => q[0] > a - 4 && q[0] < b + 4 && q[1] > c - 4 && q[1] < d + 4); };
-  C.pista = pts => { // qué pasa si se dibuja esta pista: túneles nuevos, precio y, si no puede ser, por qué
-    const o = { n: 0, largo: 0, cost: 0, err: '' }, rs = todas().filter(r => cerca(pts, r)); if (!rs.length) return o; const m = rejilla([{ l: pts, w: 1.9 }]), todo = rejilla([...C.obstaculos(), { l: pts, w: 1.9 }]), vis = [];
+  C.pista = (pts,widths) => { // qué pasa si se dibuja esta pista: túneles nuevos, precio y, si no puede ser, por qué
+    const o = { n: 0, largo: 0, cost: 0, err: '' }, rs = todas().filter(r => cerca(pts, r)); if (!rs.length) return o; const obs=obsP({pts,widths}), m = rejilla(obs), todo = rejilla([...C.obstaculos(), ...obs]), vis = [];
     for (const r of rs) { const s = largos(r), L = s[s.length - 1], pueblo = r == ROAD ? r.findIndex(q => q[1] < 134) : -1;
       const juntos = cortes(r, todo); for (const [a, b] of cortes(r, m)) { const u = juntos.find(q => q[0] <= a + .1 && q[1] >= b - .1) || [a, b], c = en(r, s, (a + b) / 2), p = c.slice(0, 2); if (vis.some(q => dist(...q, ...p) < 4)) continue; vis.push(p);
         if (u[1] > L - LIBRE || pueblo >= 0 && b > s[pueblo]) o.err = o.err || tx('Una pista no puede cruzar la carretera'); else if (u[1] - u[0] > LARGO) o.err = o.err || tx('La pista va demasiado rato por encima de la carretera: crúzala de frente');

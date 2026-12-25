@@ -230,3 +230,5 @@ body.tuto #goal,body.tuto #event,body.tuto #burger,body.tuto #speed,body.tuto .t
 
 .cred{display:flex;flex-wrap:wrap;gap:0 18px}.cred a{color:#d3d9df;text-underline-offset:3px;display:inline-block;padding:6px 0}
 
+
+#plan .piste-width{margin:10px 0 0}#plan .piste-width p{font-size:13px;font-weight:600;margin:0;color:#cdd7df}#plan .piste-width .chips{margin-top:5px}#plan .piste-width button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px}#plan .width-sample{display:inline-block;width:17px;height:var(--width);background:currentColor;border-radius:4px;opacity:.85}#plan{max-height:calc(100dvh - 92px);overflow-y:auto;overscroll-behavior:contain}

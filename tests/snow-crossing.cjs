@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../view.js'), 'utf8');
 const painter = source.slice(source.indexOf('const px = v =>'), source.indexOf('let bocaM;'));
-const points = [[0,0],[5,0],[0,5],[0,1.3],[0,1.45],[0,1.6],[-5,0]];
+const points = [[0,0],[5,0],[0,5],[0,1.3],[0,1.45],[0,1.6],[-5,0],[-5,1.8],[5,1.8],[-5,1.1],[5,1.1]];
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 function context(sample=false) {
   let colors=points.map(()=>[0,0,0]),path=[];
@@ -34,7 +34,7 @@ const dry=piste([[0,-8],[0,0],[0,8]],0,true);
 function paint(pistes){
   const mctx=context(true), dctx=context(), localCtx=context();
   const env={mctx,dctx,localCtx,TS:64,HALF:32,Z0:-32,clamp,V:{},dist:(...a)=>Math.hypot(a[0]-a[2],a[1]-a[3]),
-    S:{G:{blds:[],lifts:[]},VIA:{abierta:()=>[]},ROAD:[],lots:()=>[]},
+    S:{widthAt:(p,i)=>{const a=p.widths;if(!a)return p.wide?1.35:1;const k=clamp(i,0,a.length-1),j=Math.floor(k);return a[j]+((a[j+1]??a[j])-a[j])*(k-j);},G:{blds:[],lifts:[]},VIA:{abierta:()=>[]},ROAD:[],lots:()=>[]},
     enteras:()=>pistes,maskT:{},dirT:{},localT:{}};
   vm.runInNewContext(painter+'\nV.paint(true);',env);
   return mctx.colors().map(([r,,b])=>r?b/r:0);
@@ -51,3 +51,7 @@ const bothDry=paint([piste([[-8,0],[8,0]],0),dry]);
 assert.equal(bothDry[0],0,'no artificial snow is created at a dry crossing');
 assert.match(source,/pisteSnow=clamp\(m\.b\/max\(m\.r,\.001\),0\.,1\.\)/);
 console.log('PASS snow crossing, joining runs, build order, graded edge, dry intersection');
+
+const mix=paint([{pts:[[-8,0],[-6,0],[-4,0],[-2,0],[0,0],[2,0],[4,0],[6,0],[8,0]],widths:[.65,.65,.65,.8,1,1.4,1.8,1.8,1.8],sec:[55],q:80}]);
+assert.equal(mix[7],0,'narrow edge stays outside piste');assert.equal(mix[8],1,'wide edge is snowy');assert.equal(mix[9],0,'narrow section ends before wide edge');assert.equal(mix[10],1);
+console.log('PASS variable piste snow mask');

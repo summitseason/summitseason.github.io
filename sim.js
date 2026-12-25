@@ -295,7 +295,7 @@ S.snowAt = (x, z) => {
   }
   for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [a,b,o,k] of snowGrid.get(cell(x+i*4,z+j*4)) || []) {
     const r = dist(x,z,a,b);
-    if (o.pts) { const s = secIndex(o,k); d = Math.max(d, r < (o.wide ? 2.2 : 1.65) ? o.sec[s] : r < 5 ? (o.spill?.[s] || 0) * (1-r/5) : 0); }
+    if (o.pts) { const s = secIndex(o,k); d = Math.max(d, r < 1.65*S.widthAt(o,k) ? o.sec[s] : r < 5*S.widthAt(o,k) ? (o.spill?.[s] || 0) * (1-r/(5*S.widthAt(o,k))) : 0); }
     else if (o.ax != null) { if (r < 1.2) d = Math.max(d,S.towSnow(o)); }
     else if (r < 8) d = Math.max(d,(o.snowMade || 0) * (1-r/8));
   }
@@ -334,7 +334,7 @@ function snowStep(dh, w, h) { // avanza dh horas la nieve de la montaña y la de
       let d = d0; p.spill[i] = Math.max(0,p.spill[i]-m(1)*1.15);
       // Histéresis: se empieza a fabricar al bajar de 32 cm y se para con 55 cm, no al máximo de acumulación.
       p.gunDemand[i] = enabled && cov && d < RESERVA && (d < RESTART || p.gunDemand[i]) ? 1 : 0;
-      if (p.gunDemand[i]) { const a = make(d,frio(p.gun,m(2)),cov,p.len/ys.length/100/ESC); if (a > 0) { d+=a; running[i]=1; fab+=a/ys.length; p.spill[i]=Math.min(45,p.spill[i]+a*.5); if (!p.gun) for (const b of nearby) made.set(b,Math.max(made.get(b)||0,a*.6)); } }
+      if (p.gunDemand[i]) { const a = make(d,frio(p.gun,m(2)),cov,p.len/ys.length/100/ESC*S.widthAt(p,(i+.5)/ys.length*(p.pts.length-1))); if (a > 0) { d+=a; running[i]=1; fab+=a/ys.length; p.spill[i]=Math.min(45,p.spill[i]+a*.5); if (!p.gun) for (const b of nearby) made.set(b,Math.max(made.get(b)||0,a*.6)); } }
       if (d >= RESERVA-.01) p.gunDemand[i]=0; p.sec[i]=d;
     });
     R.guns[p.id]=+running.some(Boolean); if (fab) R.fab[p.id]=(R.fab[p.id]||0)+fab; p.sn=Math.min(...p.sec);
@@ -354,9 +354,9 @@ function snowStep(dh, w, h) { // avanza dh horas la nieve de la montaña y la de
 const noviembre = (y, gun, s = G.oto) => gun == 2 ? TARGET : TARGET * (tDe(y, 11) + s < 3 ? clamp((2.6 - tDe(y, 11) - s) / 4, .75, 1) : 0); // hasta dónde pueden llenar los cañones antes de abrir, según el frío que haga a esa altura
 function prepara() { // las cuatro últimas semanas antes de abrir, los cañones van dejando base en sus pistas
   R.guns = {}; R.gunSecs = {}; if (!G.guns) return; const f = clamp((G.sum.w - SUMMER + 4) / 4, 0, 1); let cost = 0, agua = S.WATER[G.res], loose = looseGuns(); 
-  for (const p of G.pistes) { if (p.closed || p.ob) continue; const xy=secPts(p),ys=xy.map(q=>height(...q)),v=p.len/ys.length/100/ESC;
+  for (const p of G.pistes) { if (p.closed || p.ob) continue; const xy=secPts(p),ys=xy.map(q=>height(...q)),volume=p.len/ys.length/100/ESC;
     if(!p.spill||p.spill.length!=ys.length)p.spill=ys.map(()=>0);
-    ys.forEach((y,i)=>{const near=loose.filter(b=>dist(...xy[i],b.x,b.z)<BLDS.canon.range),cov=p.gun?1:Math.min(1,near.length*.42);if(!cov)return;const target=noviembre(y,p.gun)*cov, a=Math.min(Math.max(0,target*f-p.sec[i]),TARGET/2,agua/v);
+    ys.forEach((y,i)=>{const v=volume*S.widthAt(p,(i+.5)/ys.length*(p.pts.length-1)),near=loose.filter(b=>dist(...xy[i],b.x,b.z)<BLDS.canon.range),cov=p.gun?1:Math.min(1,near.length*.42);if(!cov)return;const target=noviembre(y,p.gun)*cov, a=Math.min(Math.max(0,target*f-p.sec[i]),TARGET/2,agua/v);
       if(a>0){p.sec[i]+=a;p.spill[i]=Math.min(45,(p.spill[i]||0)+a*.5);agua-=a*v;cost+=a*v*9;R.guns[p.id]=1;(R.gunSecs[p.id]||=ys.map(()=>0))[i]=1;if(!p.gun)for(const b of near){b.snowMade=Math.min(TARGET,(b.snowMade||0)+a*.2);R.guns['b'+b.id]=1;}}});p.sn=Math.min(...p.sec); }
   for (const b of looseGuns().filter(S.baseGun)) { const a = Math.max(0,Math.min(noviembre(height(b.x,b.z),1)*f-(b.snowMade||0),agua/.045)); if(a>0){b.snowMade=(b.snowMade||0)+a;agua-=a*.045;cost+=a*.045*9;R.guns['b'+b.id]=1;} }
   if (cost) pay(-cost, 'nieve');
@@ -442,7 +442,7 @@ S.jobs = o => { // obras posibles sobre un remonte, un edificio o una pista
   if (o.ob || o.prox) return []; const j = [];
   if (o.pts) {
     if (!o.lit) j.push({ k: 'light', t: 'Iluminación nocturna', d: 'Instala focos para abrir hasta las 22:00 con los remontes conectados.', c: Math.max(1800,Math.round(o.len*2)*10), w: 2 });
-    if (!o.wide) j.push({ k: 'wide', t: 'Ensanchar y nivelar', d: 'Abre con 6 cm de nieve, se estropea la mitad y cabe más gente.', c: Math.round(o.len * 3.5) * 10, w: 5 });
+    if (!o.wide) j.push({ k: 'wide', t: o.widths ? 'Nivelar la pista' : 'Ensanchar y nivelar', d: o.widths ? 'Abre con 6 cm de nieve y se estropea menos.' : 'Abre con 6 cm de nieve, se estropea la mitad y cabe más gente.', c: Math.round(o.len * 3.5) * 10, w: 5 });
     if (o.gun == 1) j.push({ k: 'gun2', t: 'Cañones para cualquier temperatura', d: 'Fabrican nieve hasta con 11 °C: la pista aguanta toda la temporada.', c: Math.round(o.len * 7) * 10, w: 4 });
   } /* los remontes van en S.mejoras */ else if (BLDS[o.t]) { const q = S.amplia(o); if (q) j.push(q); }
   return j;
@@ -451,7 +451,7 @@ S.order = (o, j) => { // encarga una obra
   const va = S.abierto(j.inv) && (S.cabe(j.w, o) || j.inv && G.sum); if (G.money < j.c) return tx('No te llega el dinero'); pay(-j.c, 'obras');
   const w = { k: j.k, w: j.w, W: j.w, to: j.to, t: j.t, c: j.c, m: j.m, ...(j.inv ? { inv: 1 } : {}) }; if (o && !va) { o.prox = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.on('work'); return; } if (!o && !va) w.plan = 1; if (o) { o.ob = w; o.cost = (o.cost || 0) + Math.round(j.c * .5); S.rebuild(); } else G.obg.push(w); if (libre()) { w.w = 0; workWeeks(0); } S.on('work');
 };
-S.gunCost = p => Math.round(p.len * 2.1) * 10; S.GUNW = 2;
+S.gunCost = p => Math.round(p.len * 2.1 * S.widthMean(p)) * 10; S.GUNW = 2;
 S.addGuns = p => { // cañones fijos a lo largo de toda la pista: se instalan en verano, y en invierno quedan encargados
   const c = S.gunCost(p), n = S.GUNW, w = p.ob; if (S.conGun(p) || p.prox?.k == 'del') return; if (G.money < c) return tx('No te llega el dinero'); pay(-c, 'obras');
   const mas = q => { q.g = 1; q.w += n; q.W = (q.W || q.w - n) + n; }, plan = w?.plan; p.cost = (p.cost || 0) + Math.round(c * (plan ? 1 : .5));
@@ -484,7 +484,7 @@ function workWeeks(n) {
   let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan || n && !avanza(o, w)) continue; if ((w.w -= n) > .01) continue; ch = 1; const name = o ? nom(o) : '';
     if (o) o.ob = null; else G.obg = G.obg.filter(q => q != w);
     if (w.k == 'mod') { const auto = L.ids.some(i => o.name.startsWith(i == 'es' ? LIFTS[o.t].n : L.dict[i]?.[LIFTS[o.t].n] || '\n')); o.t = w.to; o.cond = 1; o.over = 1; o.mj = null; if (auto) o.name = tx(LIFTS[o.t].n) + ' ' + o.id; delete R.lift[o.id]; }
-    if (w.k == 'mej') mejHecha(o, w.m); if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if (w.k == 'light') { o.lit = 1; o.nightOff = 0; } if (w.k == 'gun' || w.g) o.gun = o.gun || 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
+    if (w.k == 'mej') mejHecha(o, w.m); if (w.k == 'over') { o.cond = 1; o.over = 1; } if (w.k == 'lv') o.lv = (o.lv || 1) + 1; if (w.k == 'wide') o.wide = 1; if(w.k==='resize'){o.widths=w.m.widths.slice();o.q=Math.min(o.q,85);} if (w.k == 'light') { o.lit = 1; o.nightOff = 0; } if (w.k == 'gun' || w.g) o.gun = o.gun || 1; if (w.k == 'gun2') o.gun = 2; if (w.k == 'vil') G.vil++; if (w.k == 'res') G.res++;
     say(w.k == 'nueva' ? tx`Obra terminada: ${name}.` : o ? tx`Obra terminada en ${name}: ${S.obT(w)}.` : tx`Obra terminada: ${S.obT(w)}.`, 'ok', o ? o.pts ? o.pts[0] : [o.x ?? o.ax, o.z ?? o.az] : [0, 92]);
     S.on('done', { o, kind, w }); }
   if (ch) S.rebuild();
@@ -530,7 +530,27 @@ S.makePts = raw => { // suaviza un trazo a mano y lo reparte en puntos cada 2 un
   }
   return out.map(a => [+a[0].toFixed(2), +a[1].toFixed(2)]);
 };
-S.pisteInfo = (pts, via) => { // via: lo que dice VIA.pista de las carreteras que cruza
+// Anchuras relativas al trazado original. Las partidas antiguas conservan exactamente su huella.
+S.WIDTHS = [.65, 1, 1.8];
+S.widthAt = (p, i = 0) => {
+  const w = p.widths; if (!w?.length) return p.wide ? 1.35 : 1;
+  const k = clamp(i, 0, w.length - 1), a = Math.floor(k), b = Math.min(a + 1, w.length - 1);
+  return clamp(w[a] + (w[b] - w[a]) * (k - a), .65, 1.8);
+};
+const means = new WeakMap();
+S.widthMean = p => { if (!p.widths?.length) return p.wide ? 1.35 : 1; if (!means.has(p.widths)) means.set(p.widths, p.widths.reduce((a,b)=>a+b,0)/p.widths.length); return means.get(p.widths); };
+S.widthProfile = (raw, pts, legs, fallback = 1) => {
+  if (!legs?.length || raw.length < 2) return pts.map(()=>fallback);
+  const d=[0]; for(let i=1;i<raw.length;i++)d.push(d[i-1]+dist(...raw[i-1],...raw[i]));
+  const n=pts.length, total=d.at(-1)||1, cuts=d.slice(1,-1).map(v=>v/total*(n-1));
+  let j=0; return pts.map((_,i)=>{while(j<cuts.length && i>=cuts[j])j++; let w=legs[j]??fallback;
+    for(const k of [j-1,j]) if(k>=0&&k<cuts.length){const r=Math.max(.5,Math.min(3,(cuts[k]-(cuts[k-1]??0))/2,((cuts[k+1]??n-1)-cuts[k])/2)); if(Math.abs(i-cuts[k])<r){const t=clamp((i-cuts[k]+r)/(2*r),0,1),e=t*t*(3-2*t); w=(legs[k]??fallback)*(1-e)+(legs[k+1]??fallback)*e;break;}}
+    return +w.toFixed(3);
+  });
+};
+S.resampleWidths = (p, pts) => pts.map((_,i)=>+S.widthAt(p,i*(p.pts.length-1)/Math.max(1,pts.length-1)).toFixed(3));
+S.widthRange = p => {const a=p.widths||[S.widthAt(p)];return [Math.min(...a),Math.max(...a)];};
+S.pisteInfo = (pts, via, widths) => { // via: lo que dice VIA.pista de las carreteras que cruza
   const n = pts.length, h = pts.map(p => height(p[0], p[1])), g = [];
   let low = h[0], rise = 0;
   for (let i = 1; i < n; i++) { low = Math.min(low, h[i]); rise = Math.max(rise, h[i] - low); }
@@ -538,21 +558,21 @@ S.pisteInfo = (pts, via) => { // via: lo que dice VIA.pista de las carreteras qu
   g.sort((a, b) => a - b);
   const s = g.length ? g[Math.floor(g.length * .8)] : 0, max = g.length ? g[g.length - 1] : 0, len = (n - 1) * 2;
   const diff = s < .28 ? 0 : s < .43 ? 1 : s < .6 ? 2 : 3;
-  return { len, max, drop: h[0] - h[n - 1], rise, s, diff, cost: Math.round(len / ESC * 55 / 10) * 10 + (via ? via.cost : 0), tun: via ? via.n : 0 };
+  const w = S.widthMean({ widths }); return { len, max, drop: h[0] - h[n - 1], rise, s, diff, weeks: Math.max(1, Math.ceil(2 * w)), cost: Math.round(len / ESC * 55 * w / 10) * 10 + (via ? via.cost : 0), tun: via ? via.n : 0 };
 };
 const inside = (x, z) => S.dentro(x, z) > 14;
 S.left = () => G.sum ? SUMMER - Math.floor(G.sum.w) : 0;
 const late = (w, o) => w && !S.cabe(w, o) && tx`Son ${w} semanas de obra y no acabaría antes de la temporada`;
-S.checkPiste = pts => {
+S.checkPiste = (pts, widths) => {
   if (pts.length < 9) return tx('Sigue arrastrando cuesta abajo');
-  const v = VIA.pista(pts), i = S.pisteInfo(pts, v);
+  const v = VIA.pista(pts, widths), i = S.pisteInfo(pts, v, widths), track={pts,widths};
   if (pts.some(p => !inside(p[0], p[1]))) return tx('Se sale de la montaña');
   if (i.drop < 4) return tx('Empieza arriba y dibuja cuesta abajo');
   if (i.rise > 6) return tx('Hay un tramo que sube demasiado');
   if (i.max > .95) return tx('Hay un cortado: nadie podría bajar por ahí');
-  for (const [x, z, r] of obras()) if (pts.some(p => dist(p[0], p[1], x, z) < r + 1.4)) return tx('Choca con un edificio');
+  for (const [x, z, r] of obras()) if (pts.some((p,k) => dist(p[0], p[1], x, z) < r + 1.4*S.widthAt(track,k))) return tx('Choca con un edificio');
   if (v.err) return v.err; if (pts.some(p => [CALLE, ATRAS].some(c => p[0] > c.a && p[0] < c.b && Math.abs(p[1] - c.at(p[0])) < 2))) return tx('Una pista no puede cruzar la carretera');
-  for (const l of G.lifts) for (const [x, z] of [[l.ax, l.az], [l.bx, l.bz]]) if (pts.some((p, k) => k > 4 && k < pts.length - 5 && dist(p[0], p[1], x, z) < 2)) return tx('Pasa por encima de la estación de un remonte');
+  for (const l of G.lifts) for (const [x, z] of [[l.ax, l.az], [l.bx, l.bz]]) if (pts.some((p, k) => k > 4 && k < pts.length - 5 && dist(p[0], p[1], x, z) < 2*S.widthAt(track,k))) return tx('Pasa por encima de la estación de un remonte');
   if (G.money < i.cost) return tx('No te llega el dinero');
 };
 S.liftInfo = (t, ax, az, bx, bz) => {
@@ -594,7 +614,7 @@ S.checkBld = (t, x, z, a = 0) => {
     for (const [a, c] of [[l.ax, l.az], [l.bx, l.bz]]) if (dist(x, z, a, c) < T.r + 1.3) return tx('Choca con un remonte');
     if (t != 'canon' && segDist(x, z, l.ax, l.az, l.bx, l.bz) < T.r + .5) return tx('Está bajo un remonte');
   }
-  for (const p of G.pistes) if (p.pts.some(q => dist(x, z, q[0], q[1]) < T.r + (t == 'canon' ? 1.5 : 1.6))) return tx('Está encima de una pista');
+  for (const p of G.pistes) if (p.pts.some((q,i) => dist(x, z, q[0], q[1]) < T.r + (t == 'canon' ? 1.5 : 1.6)*S.widthAt(p,i))) return tx('Está encima de una pista');
   if (t == 'parking' && !CAM.entrada({ x,z,a },3.85,true)) return tx('Construye primero una carretera junto al aparcamiento');
   if (G.money < T.cost) return tx('No te llega el dinero');
 };
@@ -727,9 +747,9 @@ S.exits = p => { const e = p.pts[p.pts.length - 1]; return dist(e[0], e[1], HUB.
 /* ---------- Construir ---------- */
 const obra = (w, inv, o) => w && !libre() ? { k: 'nueva', w, W: w, ...(inv ? { inv } : {}), ...(inv || G.sum && S.cabe(w, o) ? {} : { plan: 1 }) } : null; // lo que no da tiempo a acabar antes del invierno, y lo grande si ya es invierno, queda encargado; lo pequeño se hace también con nieve
 function built(kind, o, cost) { G[kind].push(o); pay(-cost, 'obras'); o.cost = cost; o.day = G.day; if (!R.quiet || kind == 'blds') S.rebuild(); S.on('built', { kind, o }); return o; }
-S.addPiste = (pts) => {
-  const i = S.pisteInfo(pts, VIA.pista(pts)), used = G.pistes.map(p => p.name);
-  return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...i, ...snowFor(pts), q: 90, ob: obra(2, 0, { pts }) }, i.cost);
+S.addPiste = (pts, widths) => {
+  const i = S.pisteInfo(pts, VIA.pista(pts,widths),widths), used = G.pistes.map(p => p.name);
+  return built('pistes', { id: G.nid++, name: [...MAP.names, ...(L.names2?.[L.id] || PNAMES)].find(n => !used.includes(n)) || tx('Pista') + ' ' + (G.pistes.length + 1), pts, ...(widths ? {widths:widths.slice()} : {}), ...i, ...snowFor(pts), q: 90, ob: obra(i.weeks, 0, { pts }) }, i.cost);
 };
 S.addLift = (t, i) => { const alm = i.alm ? G.alm.splice(G.alm.findIndex(a => a.t == t), 1)[0] : null; return built('lifts', { id: G.nid++, t, ...(alm ? { alm } : {}), ...(alm?.mj ? { mj: { ...alm.mj } } : {}), ax: i.ax, az: i.az, bx: i.bx, bz: i.bz, cond: 1, ob: obra(LIFTS[t].w, LIFTS[t].inv, i), name: i.name || tx(LIFTS[t].n) + ' ' + (G.lifts.filter(l => l.t == t).length + 1) }, i.cost); };
 S.addBld = (t, x, z, a, via) => built('blds', { id: G.nid++, t, x, z, a, ...(S.SERV[t] ? { n: PER.sugiere(t, x, z) } : {}), use: 0, earn: 0, ob: obra(BLDS[t].w, BLDS[t].inv, { x, z }), ...(via ? { road: via.road, main: via.main } : {}) }, via ? via.cost : BLDS[t].cost);
@@ -742,10 +762,23 @@ S.remove = (kind, o, full) => {
 };
 
 S.vende = i => { const a = G.alm.splice(i, 1)[0]; if (a) pay(Math.round(a.v * .4), 'obras'); S.on('work'); }; // vender un remonte guardado
-const sin = (k, o, f) => { const l = G[k]; G[k] = l.filter(q => q != o); const e = f(); G[k] = l; return e; };
-S.retrazaCost = (p, pts) => { const n = S.pisteInfo(pts, VIA.pista(pts)), g = p.gun ? Math.max(0, n.len - p.len) * 21 : 0; return Math.round((Math.max(n.cost * .35, n.cost - S.pisteInfo(p.pts).cost * .65) + g) / 10) * 10; };
-S.checkRetraza = (p, pts) => { if (!S.abierto()) return tx('Esta obra solo se puede hacer en verano'); const m = G.money, c = S.retrazaCost(p, pts); if (m < c) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('pistes', p, () => S.checkPiste(pts)); G.money = m; return e || late(2, p) || undefined; };
-S.retraza = (p, pts) => { const c = S.retrazaCost(p, pts); pay(-c, 'obras'); Object.assign(p, { pts, ...S.pisteInfo(pts), ...snowFor(pts), spill: null, gunDemand: null, cost: (p.cost || 0) + Math.round(c * .5), ob: libre() ? null : { k: 'retraza', w: 2, W: 2, t: 'Nuevo trazado' } }); delete G.best[p.id]; S.rebuild(); S.on('work'); }; // conserva nombre, cañones y ancho
+const sin = (k, o, f) => { const l = G[k]; G[k] = l.filter(q => q != o); try{return f();}finally{G[k]=l;} };
+S.retrazaCost = (p, pts, widths=S.resampleWidths(p,pts)) => { const n = S.pisteInfo(pts, VIA.pista(pts,widths),widths), g = p.gun ? Math.max(0, n.len - p.len) * 21*S.widthMean(p) : 0; return Math.round((Math.max(n.cost * .35, n.cost - S.pisteInfo(p.pts,undefined,p.widths).cost * .65) + g) / 10) * 10; };
+S.checkRetraza = (p, pts, widths=S.resampleWidths(p,pts)) => { if (!S.abierto()) return tx('Esta obra solo se puede hacer en verano'); const m = G.money, c = S.retrazaCost(p, pts); if (m < c) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('pistes', p, () => S.checkPiste(pts,widths)); G.money = m; return e || late(S.pisteInfo(pts,undefined,widths).weeks, p) || undefined; };
+S.retraza = (p, pts, widths=S.resampleWidths(p,pts)) => { const c = S.retrazaCost(p, pts,widths), i=S.pisteInfo(pts,VIA.pista(pts,widths),widths); pay(-c, 'obras'); Object.assign(p, { pts, widths, ...i, ...snowFor(pts), spill: null, gunDemand: null, cost: (p.cost || 0) + Math.round(c * .5), ob: libre() ? null : { k: 'retraza', w: i.weeks, W: i.weeks, t: 'Nuevo trazado' } }); delete G.best[p.id]; S.rebuild(); S.on('work'); }; // conserva nombre, cañones y ancho
+// Una reforma de anchura se encarga como cualquier otra obra. No altera el itinerario ni la dificultad.
+S.resizeJob = (p,widths) => {
+  const change=widths.reduce((a,w,i)=>a+Math.abs(w-S.widthAt(p,i)),0)/widths.length;
+  const added=widths.reduce((a,w,i)=>a+Math.max(0,w-S.widthAt(p,i)),0)/widths.length;
+  const via=sin('pistes',p,()=>VIA.pista(p.pts,widths));
+  return {k:'resize',t:'Modificar anchura',m:{widths:widths.slice()},c:Math.round((p.len/ESC*(18*change+42*added)+via.cost)/10)*10,w:Math.max(1,Math.ceil(1+3*change)),change};
+};
+S.checkResize = (p,widths) => {
+  if(p.ob||p.prox)return tx('Obra no disponible');
+  const j=S.resizeJob(p,widths); if(j.change<.01)return tx('No hay cambios de anchura');
+  if(G.money<j.c)return tx('No te llega el dinero');
+  const m=G.money; try {G.money=1e9; return sin('pistes',p,()=>S.checkPiste(p.pts,widths));} finally {G.money=m;}
+};
 S.mueveCost = b => b.her ? 0 : Math.round(BLDS[b.t].cost * .35 / 100) * 100;
 S.checkMueve = (b, x, z, a = b.a || 0) => { if (b.t == 'taquilla' || b.t == 'acceso') return tx('Fuera de la estación'); if (!S.abierto(BLDS[b.t].inv)) return tx('Esta obra solo se puede hacer en verano'); const m = G.money; if (m < S.mueveCost(b)) return tx('No te llega el dinero'); G.money = 1e9; const e = sin('blds', b, () => S.checkBld(b.t, x, z, a)); G.money = m; return e || !BLDS[b.t].inv && late(Math.ceil((BLDS[b.t].w || 0) / 2), { x, z }) || undefined; };
 S.mueve = (b, x, z, a) => { pay(-S.mueveCost(b), 'obras'); const w = Math.ceil((BLDS[b.t].w || 0) / 2); Object.assign(b, { x, z, a, ob: w && !libre() ? { k: 'mueve', w, W: w, t: 'Traslado', ...(BLDS[b.t].inv ? { inv: 1 } : {}) } : null }); S.rebuild(); S.on('work'); };
@@ -801,7 +834,7 @@ S.fair = () => Math.round(12 + 1.0 * Math.sqrt(S.totalLen()) + G.lifts.reduce((a
 S.parkingAccess = b => b == LOT || (b.road ? !b.ob && S.useful(b) : !b.ob && !!CAM.entrada(b,3.85));
 S.capacity = () => 70 + G.blds.reduce((a, b) => a + (b.ob ? 0 : (BLDS[b.t]?.park && S.parkingAccess(b) ? S.plazasDe(b) : 0) + (BLDS[b.t]?.beds || 0) * (lv(b).cap || 1)), 0);
 S.demand = (w = G.fc[0]) => {
-  const len = S.totalLen(); if (!len || !w) return 0;
+  const len = G.pistes.reduce((a,p)=>a+(openP(p)&&S.linked(p)?p.len/ESC*S.widthMean(p):0),0); if (!len || !w) return 0;
   const kinds = new Set(G.pistes.filter(openP).map(p => p.diff)).size;
   let d = (20 + Math.pow(len, .74) * 1.15) * Math.pow(G.rep / 55, 1.3) * clamp(Math.pow(S.fair() / G.price, 1.7), .05, 1.7) * (.82 + .07 * kinds) * WX[w.k].f * (1 + (G.vil - 1) * .11) * (1 + VENTAJA.demanda * S.ambiente()) * clamp(.8 + S.depth(H0 + (S.hi - H0) * .5) / 300, .8, 1.15);
   d *= S.semana(G.sum ? 0 : G.day).f * 1.15;
@@ -941,7 +974,7 @@ function atTop(g, l) {
   leaveTop(g, r, l);
 }
 function leaveTop(g, r, l) {
-  const c = r.out.filter(o => skiable(g,o.p)).map(o => [o, (SUIT[g.skill][o.p.diff] + .004 + .35 * paso(g.skill, o.p, l)) * (.4 + o.p.q / 160) / (1 + .45 * (g.did['p' + o.p.id] | 0)) / (1 + R.pj[o.p.id].n * 12 * ESC / o.p.len)]);
+  const c = r.out.filter(o => skiable(g,o.p)).map(o => [o, (SUIT[g.skill][o.p.diff] + .004 + .35 * paso(g.skill, o.p, l)) * (.4 + o.p.q / 160) / (1 + .45 * (g.did['p' + o.p.id] | 0)) / (1 + R.pj[o.p.id].n * 12 * ESC / (o.p.len*S.widthMean(o.p)))]);
   for (const m of r.links) if (skiLift(m) && G.h <= ultima(m) && G.h < g.leaveH) { const v = R.lift[m.id].val[g.skill]; if (v > .1) c.push([{ m }, v * .7 / (1 + R.lift[m.id].q.length * .05)]); }
   if (!c.length) { mood(g, -18, 'Subí y no había pista para bajar'); return goTo(g, HUB.x, HUB.z, 'think'); }
   const o = roll(c);
@@ -951,7 +984,7 @@ function aPista(g, o) { const q = o.p.pts[o.i]; if (dist(g.x, g.z, q[0], q[1]) <
 function endRun(g) {
   const p = g.p, k = 'p' + p.id, frac = clamp((g.s - g.seg) / p.len, 0, 1);
   const suit = SUIT[g.skill][p.diff], ks = secs(p).map((y, i) => S.kind(y, p.sec[i])[1]), kq = ks.reduce((a, b) => a + b, 0) / ks.length, snow = clamp((p.q - 20) / 60, .1, 1.1) * clamp(p.sn / 25, .3, 1) * kq, nov = 1 / (1 + .3 * (g.did[k] | 0));
-  g.did[k] = (g.did[k] | 0) + 1; p.today = (p.today | 0) + 1; p.q = Math.max(0, p.q - (p.wide ? 8 : 16) * ESC / p.len);
+  g.did[k] = (g.did[k] | 0) + 1; p.today = (p.today | 0) + 1; p.q = Math.max(0, p.q - (p.wide ? 10.8 : 16) * ESC / (p.len*S.widthMean(p)));
   const len = clamp(p.len / 70 / ESC, .5, 1.6);
   if (suit < .1 && p.diff < g.skill && paso(g.skill, p) > .2) ; else if (suit < .1) mood(g, -10 * frac, g.skill < 2 ? 'Esa pista me daba miedo' : 'Demasiado fácil para mí');
   else mood(g, 12 * suit * snow * nov * len * frac, snow > .85 && suit > .7 ? kq > 1.1 ? '¡Nieve polvo, qué maravilla!' : '¡Qué bajada más buena!' : null); if (kq < .68 && Math.random() < .3) mood(g, -3, 'Había placas de hielo'); else if (kq < .8 && Math.random() < .2) mood(g, -2, 'La nieve estaba muy húmeda');
@@ -1000,11 +1033,11 @@ function stepGuest(g, dt) {
     const p = g.p, pts = p.pts, last = pts.length - 1, i = Math.min(last - 1, Math.floor(g.s / 2)), f = clamp(g.s / 2 - i, 0, 1), a = pts[i], b = pts[i + 1];
     const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = [11.2, 18.2, 23, 27][g.skill] * clamp(.55 + s * 1.3, .45, 1.45);
     g.v += (want - g.v) * Math.min(1, dt * 1.5); g.s += g.v * dt; g.w += dt * (1.6 + g.v * .16);
-    const tx = (b[0] - a[0]) / 2, tz = (b[1] - a[1]) / 2, off = g.lane + Math.sin(g.w) * (g.skill == 0 ? .6 : .45);
+    const tx = (b[0] - a[0]) / 2, tz = (b[1] - a[1]) / 2, off = (g.lane + Math.sin(g.w) * (g.skill == 0 ? .6 : .45))*S.widthAt(p,i+f);
     g.x = a[0] + (b[0] - a[0]) * f - tz * off; g.z = a[1] + (b[1] - a[1]) * f + tx * off;
     g.dir = Math.atan2(tx, tz) - Math.cos(g.w) * .55;
     R.pj[p.id].n2 = (R.pj[p.id].n2 | 0) + 1;
-    const risk = dt * 6e-4 * (1 + Math.max(0, p.diff - g.skill) * 5) * (p.q < 35 ? 2 : 1) * (1 + R.pj[p.id].n * (p.wide ? 2.5 : 5) * ESC / p.len);
+    const risk = dt * 6e-4 * (1 + Math.max(0, p.diff - g.skill) * 5) * (p.q < 35 ? 2 : 1) * (1 + R.pj[p.id].n * (p.wide ? 3.375 : 5) * ESC / (p.len*S.widthAt(p,i+f)));
     if (Math.random() < risk) return endRun(g), hurt(g);
     for (const j of R.pj[p.id].br) if (i >= j.i && g.jb < j.i) { g.jb = i; if (skiable(g,j.p) && Math.random() < .4 * (SUIT[g.skill][j.p.diff] + (g.did['p' + j.p.id] ? 0 : .2))) { endRun(g); return aPista(g, { p: j.p, i: 0 }); } }
     if (g.s >= last * 2) {
@@ -1047,7 +1080,7 @@ function closeDay() {
   const f = G.fin, cerrada = !G.today && !S.totalLen(), k0 = cerrada ? .4 : 1; // sin pistas abiertas la estación no abre: remontes parados y plantilla mínima
   if (!cerrada) for (const l of G.lifts) if (!off(l)) pay(-S.upDe(l), 'remontes');
   if(G.noc?.ski) pay(-Math.round(G.pistes.filter(p=>S.nightEligible(p)).reduce((a,p)=>a+p.len*.7,0)+G.lifts.filter(S.nightLift).reduce((a,l)=>a+S.upDe(l)*.16,0)),'otros');
-  pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed || p.ob ? 0 : p.len / ESC), 0) * .9), 'pistas');
+  pay(-Math.round(G.pistes.reduce((a, p) => a + (p.closed || p.ob ? 0 : p.len / ESC*S.widthMean(p)), 0) * .9), 'pistas');
   for (const k in STAFF) pay(-Math.round(STAFF[k].w * G.staff[k] * k0), 'personal');
   let beds = 0; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob) { pay(-Math.round(b.her ? 0 : T.up * (lv(b).up || 1)), 'edificios'); beds += (T.beds || 0) * (lv(b).cap || 1); } }
   if (G.loan) pay(-Math.round(G.loan * .006), 'otros');
@@ -1064,7 +1097,7 @@ function closeDay() {
 }
 function nightWork() {
   let can = G.staff.pisa * 150;
-  for (const p of G.pistes) { const tr = (p.today | 0) / p.len * ESC; p.q = clamp(p.q - 4, 0, 100); p.sec = p.sec.map(d => Math.max(0, d - tr * .8 - CUNDE)); p.sn = Math.min(...p.sec); p.last = p.today | 0; p.today = 0; }
+  for (const p of G.pistes) { const tr = (p.today | 0) / p.len * ESC; p.q = clamp(p.q - 4, 0, 100); p.sec = p.sec.map((d,i) => Math.max(0, d - tr * .8 / S.widthAt(p,(i+.5)/p.sec.length*(p.pts.length-1)) - CUNDE)); p.sn = Math.min(...p.sec); p.last = p.today | 0; p.today = 0; }
   PER.noche();
   let mec = G.staff.mec * 2;
   for (const l of [...G.lifts].sort((a, b) => a.cond - b.cond)) { l.cond = clamp(l.cond - (l.over ? .028 : .048) + (mec-- > 0 ? .085 : 0), .2, 1); l.fail = 0; }
