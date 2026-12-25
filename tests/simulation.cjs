@@ -4,7 +4,7 @@ vm.runInThisContext('(function(module){'+fs.readFileSync('maps.js','utf8')+'})(u
 vm.runInThisContext(fs.readFileSync('maps/masella.js','utf8'));
 const S=require(path.join(cwd,'sim.js'));
 const cold={k:'nubes',t:-8,s:0,c:1000,a:8,b:12,dc:0},warm={...cold,t:14},piste=(p)=>{p.sec=p.sec.map(()=>0);p.sn=0;p.q=80;return p;};
-const make=(sandbox=true)=>{let g=sandbox?S.sandbox('masella',0):S.fresh('masella');S.start(g);return g;};
+const make=(sandbox=true)=>{let g=sandbox?Object.assign(S.sandbox('masella'),{tuto:1,real:0}):S.fresh('masella');S.start(g);return g;};
 let g=make(false);
 assert.equal(g.paso,0);S.presti(4);assert.equal(g.elige,1);assert.ok(S.RETOS.oferta().includes('canon'));S.elige('canon');assert.ok(S.libre('canon'));S.presti(12);assert.equal(g.paso,3);assert.equal(g.stars,2);
 let old=S.save();old.rit=1;old.paso=2;old.pres=30;old.lib=['telecuerda','cinta','telesqui','alquiler','ancla'];old.elige=1;S.start(old);assert.equal(old.paso,2);assert.equal(old.pres,12);assert.ok(S.libre('alquiler'));assert.equal(old.elige,1);assert.equal(old.rit,2);

@@ -4,7 +4,7 @@ const S=require(path.resolve('sim.js'));
 let g=S.fresh('masella');S.start(g);assert.equal(S.largo(),5);
 const legacy=S.save();legacy.cal=17;legacy.sum=null;legacy.day=10;legacy.h=11;S.start(legacy);assert.equal(legacy.day,2);assert.equal(legacy.cal,5);assert.equal(S.date().getMonth(),1);
 for(const speed of [1,2,3]){
- const g=S.sandbox('masella',0);S.start(g);S.openSeason();
+ const g=S.sandbox('masella');S.start(g);S.openSeason();
  const start=g.season;let real=0;const dt=.1;
  while(!g.sum&&real<1300){let t=dt*S.NOC.vel()*S.NOC.mult(speed);while(t>1e-8){const step=Math.min(t,.06);S.tick(step);t-=step;}real+=dt;}
  const expected=1200/S.NOC.mult(speed);assert.ok(g.sum,'season closed');assert.ok(Math.abs(real-expected)<3,`speed ${speed}: ${real} vs ${expected}`);

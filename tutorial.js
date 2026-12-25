@@ -11,7 +11,7 @@ const nevar = (f, fresca = 2) => { const g = G(), q = g.snow, N = q.d.length; fo
 const TODO = () => 70, sitio = (t, x, z) => { for (let r = 0; r < 40; r++) for (let k = 0; k < (r ? 16 : 1); k++) { const u = x + Math.cos(k * .3927) * r, v = z + Math.sin(k * .3927) * r; if (!S.checkBld(t, u, v)) return [u, v]; } };
 const bajada = semilla => { const l = G().lifts[0], q = S.route(l.bx, l.bz, l.ax + 2, l.az + 2, semilla); if (q && !S.checkPiste(q)) S.addPiste(q); };
 const escena = (pistas, cambia) => { // una estación pequeña ya abierta, a mitad de invierno
-  const g = S.sandbox(MAPA, 0), on = S.on; Object.assign(g, { tuto: 1, per: 1, staff: { pisa: 0, soc: 0, mec: 0 }, evDay: 99 }); S.on = () => { };
+  const g = S.sandbox(MAPA), on = S.on; Object.assign(g, { tuto: 1, real: 0, sum: { w: 26 }, per: 1, staff: { pisa: 0, soc: 0, mec: 0 }, evDay: 99 }); S.on = () => { };
   try { S.start(g); if (pistas) { S.addLift(REMONTE, S.liftInfo(REMONTE, ...LINEA)); for (let i = 1; i <= pistas; i++) bajada(i * 3); S.openSeason(); g.day = 6; g.h = 9.5; g.price = S.fair(); nevar(TODO); cambia?.(g); g.present = g.pistes.some(p => S.openP(p)) ? 40 : 0; } } finally { S.on = on; } return g; };
 
 /* ---------- Atajos para los pasos ---------- */

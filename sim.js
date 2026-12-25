@@ -216,7 +216,7 @@ S.fresh = (map, name) => ({
 S.start = g => {
   for (const b of g.blds) if (b.t == 'taquilla') Object.assign(b, { x: 6, z: 90, a: 0 }); // partidas de la primera versión
   S.setMap(g.map, g.desvio); if (!g.desvio) { const t = [...g.blds.filter(b => b.t != 'taquilla' && !b.road).map(b => [b.x, b.z, BLDS[b.t]?.r || 1.6]), ...g.lifts.flatMap(l => [[l.ax, l.az, 2], [l.bx, l.bz, 2]])]; if (t.some(q => S.roadD(q[0], q[1]) < q[2] + .8)) { g.desvio = t.map(q => [+q[0].toFixed(1), +q[1].toFixed(1), q[2] + 3.5]).filter(q => q[1] > 100); S.setMap(g.map, g.desvio); } else g.desvio = []; } // la carretera nueva rodea lo que ya estaba hecho
-  G = S.G = g; if(g.sum && g.sum.w>=SUMMER)g.sum.w=SUMMER-1; NOC.start(g, R); old(g); if (!g.sum && g.h>=CLOSE && g.noc && g.noc.ski==null) {g.noc.ski=0;g.noc.groomStart=19;} R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
+  G = S.G = g; if (g.sand && !g.tuto) g.real = 1; if(g.sum && g.sum.w>=SUMMER)g.sum.w=SUMMER-1; NOC.start(g, R); old(g); if (!g.sum && g.h>=CLOSE && g.noc && g.noc.ski==null) {g.noc.ski=0;g.noc.groomStart=19;} R = S.R = { guests: [], cars: [], lift: {}, come: [], ops: {}, sats: [], graph: 0, seen: 0, night: G.h > CLOSE }; NOC.start(g, R); T.start(G); PER.start(G, R);
   S.rebuild(); PER.alta();
   S.crece(); VIA.arregla(); const back = G.present | 0; G.present = 0;
   if (G.h < 16) {
@@ -235,11 +235,11 @@ function old(g) { // completa las partidas de versiones anteriores
 S.save = () => { G.present = R.guests.filter(g => g.st != 'out' && !g.leave).length; G.saved = Date.now(); return JSON.parse(JSON.stringify(G)); };
 const fecha = (d = G.day) => G.sum ? new Date(2026 + G.season - 1, 4, 1 + G.sum.w * 7) : new Date(2026 + G.season - 1, 11 + d, 1);
 S.date = d => { const t = fecha(d); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; }; // en el hemisferio sur la temporada va de junio a octubre
-// En el modo sandbox nada cuesta dinero, todo está desbloqueado y se construye al momento en cualquier época.
+// En el modo sandbox nada cuesta dinero y todo está desbloqueado, pero las obras siguen el calendario normal.
 const pay = (n, k) => { if (G.sand) { if (n > 0 && k != 'obras') G.fin[k] += n; return; } G.money += n; G.fin[k] += n; };
-const libre = () => !!(R.quiet || G.sand && !G.real); // en el sandbox, con obras realistas, no cuesta dinero pero sí tiempo
+const libre = () => !!(R.quiet || G.tuto && G.sand && !G.real); // solo preparar estaciones y las lecciones rápidas de la montaña de prácticas
 S.abierto = inv => !!(G.sum || inv || libre()); S.cabe = (w, o, g) => !w || !G.sum || libre() || S.prevision(o, { w, W: w, g }).fin <= SUMMER; S.libreObra = libre;
-S.sandbox = (map, real = 1) => { const g = S.fresh(map); return Object.assign(g, { sand: 1, real, sum: { w: real ? 9 : 26 }, corta: 0, money: 1e9, stars: 5, rep: 60, res: 2, water: S.WATER[2], staff: { pisa: 3, soc: 2, mec: 3 } }); };
+S.sandbox = map => { const g = S.fresh(map); return Object.assign(g, { sand: 1, real: 1, sum: { w: 9 }, corta: 0, money: 1e9, stars: 5, rep: 60, res: 2, water: S.WATER[2], staff: { pisa: 3, soc: 2, mec: 3 } }); };
 S.pay = pay;
 const star = () => G.stars;
 
@@ -480,7 +480,6 @@ S.prevision = (o, w) => { // en qué semana del verano empezará y acabará, con
   return { ini: ini ?? s, fin: s + q, tarde: s + q > SUMMER };
 };
 S.fechaSem = w => { const t = new Date(2026 + G.season - 1, 4, 1 + Math.round(w * 7)); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; };
-S.realista = on => { G.real = on ? 1 : 0; if (on) return; for (const [, w] of S.pending()) { w.w = 0; delete w.plan; } for (const k of ['lifts', 'pistes', 'blds']) for (const o of [...G[k]]) if (o.prox) { const w = o.prox; o.prox = null; if (w.k == 'del') S.remove(k, o); else { w.w = 0; o.ob = w; } } workWeeks(0); S.on('work'); }; // sandbox: obras con sus semanas o al momento
 function workWeeks(n) {
   let ch = 0; for (const [o, w, kind] of S.pending()) { if (w.plan || n && !avanza(o, w)) continue; if ((w.w -= n) > .01) continue; ch = 1; const name = o ? nom(o) : '';
     if (o) o.ob = null; else G.obg = G.obg.filter(q => q != w);
