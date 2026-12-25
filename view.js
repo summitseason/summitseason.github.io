@@ -441,8 +441,8 @@ V.obras = (ya, pocas) => { // pocas: avance rápido, se repinta menos el terreno
   if (vivoObra && (ya || t - sombraT > 1500)) { sombraT = t; vivoObra = false; shadows(); }
 };
 let planM = null, verPlanos = true;
-// Las marcas de planificación no existen en la montaña: se ocultan en primera persona, incluso si se reconstruye la escena.
-const muestraPlanos = () => { if (planM) planM.visible = verPlanos && !(V.ride && BAJADA.first); };
+// Las marcas de planificación no existen en la montaña: se ocultan durante toda la bajada, incluso si se reconstruye la escena.
+const muestraPlanos = () => { if (planM) planM.visible = verPlanos && !V.ride; };
 V.planos = on => { verPlanos = on; muestraPlanos(); };
 const planMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .92, side: T.DoubleSide, depthTest: false, toneMapped: false });
 function planos() {

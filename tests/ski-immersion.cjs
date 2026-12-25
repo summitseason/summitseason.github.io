@@ -17,9 +17,10 @@ for (const hz of [30, 60, 120]) {
 }
 const overlay = vm.runInNewContext(v.slice(v.indexOf('let planM = null, verPlanos'), v.indexOf('const planMat =')) + '\n({set: m => {planM=m;muestraPlanos();}, refresh: muestraPlanos, V, BAJADA});', { V: { ride: null }, BAJADA: { first: false } });
 let m = {}; overlay.set(m); assert.equal(m.visible, true);
-overlay.V.ride = {}; overlay.BAJADA.first = true; overlay.refresh(); assert.equal(m.visible, false);
+overlay.V.ride = {}; overlay.BAJADA.first = false; overlay.refresh(); assert.equal(m.visible, false, 'oculta desde el inicio en tercera persona');
+overlay.BAJADA.first = true; overlay.refresh(); assert.equal(m.visible, false, 'oculta al cambiar a primera persona');
 m = {}; overlay.set(m); assert.equal(m.visible, false, 'sigue oculta al recrear las líneas');
-overlay.BAJADA.first = false; overlay.refresh(); assert.equal(m.visible, true, 'restaurada al cambiar a tercera persona');
+overlay.BAJADA.first = false; overlay.refresh(); assert.equal(m.visible, false, 'también oculta al cambiar a tercera persona');
 overlay.BAJADA.first = true; overlay.refresh(); overlay.V.ride = null; overlay.refresh(); assert.equal(m.visible, true, 'restaurada al terminar');
 overlay.V.planos(false); overlay.refresh(); assert.equal(m.visible, false, 'respeta ocultación de plano de pistas'); overlay.V.planos(true); assert.equal(m.visible, true);
 assert.ok(v.includes('muestraPlanos(); if (sticks)'));
