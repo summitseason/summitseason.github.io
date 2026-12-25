@@ -146,9 +146,15 @@ const raceInfo = o => {
    return '<h3>'+tx('Competición')+'</h3>'+kv('Instalación',tx('Pista de competición'))+kv('Gradas',num(S.RACE.capacity(o))+' '+tx('plazas'))+kv('Estado',tx(o.ob?'En obras':S.RACE.active(o)?'En competición':G.sum?'Fuera de temporada':!S.openP(o)?'Cerrada':S.RACE.ready(o)?'Preparada para competir':'Uso público'))+(err?'<p class="neg">'+tx(err)+'</p>':!S.linked(o)||!S.exits(o)?'<p class="note">'+tx('Necesita un remonte de acceso y una conexión al final.')+'</p>':!G.sum&&!S.RACE.ready(o)?'<p class="note">'+tx('Para celebrar una prueba necesita al menos 20 cm de nieve y un piso al 60 %.')+'</p>':'')+'<div class="row tight"><button data-a="events">'+tx('Competiciones')+'</button></div>';
  }
  if(o.ob||o.prox)return '';
- const err=S.RACE.inspect(o).err;return err?'<details class="mas"><summary>'+tx('Pista de competición')+'</summary><p>'+tx(err)+'</p></details>':'';
+ const err=S.RACE.inspect(o).err, j=err?null:S.RACE.job(o), tech=j&&RT.jobTech(j);
+ const reason=err?tx(err):!j?tx('Obra no disponible'):tech&&!S.libre(tech)?tx('Requiere investigación')+': '+tx(RT.name(tech)):G.money<j.c?tx('No te llega el dinero'):'';
+ return '<h3>'+tx('Pista de competición')+'</h3>'+
+   '<button class="card" data-a="race-convert"><b>'+tx('Convertir en pista de competición')+'</b>'+
+   (j?'<em>'+coste(j.c)+'</em>':'')+'<span>'+tx('Redes de seguridad, puertas, caseta de salida, cronometraje, meta y gradas.')+
+   (j&&!S.libreObra()?' '+wk(j.w)+'.':'')+'</span></button>'+
+   (reason?'<p class="neg">'+esc(reason)+'</p>':'');
 };
-const jobs = (kind, o) => { const j = S.jobs(o); return o.ob?.plan || o.prox ? encargo(o) : o.ob ? `<h3>En obras</h3><p>${S.obT(o.ob)}: ${o.ob.w > 0 ? tx`quedan ${wk(o.ob.w)}` : tx('a punto de acabar')}.</p>` + bar(S.hecho(o.ob) * 100, 1) + (kind == 'lifts' && S.fase(o.ob) ? kv('Ahora', S.fase(o.ob)) : '') + `<p>${cuando(o, o.ob)}</p>` : kind == 'blds' ? nivel(o) : j.map((q, i) => `<button class="card" data-a="${RT.jobTech(q)&&!S.libre(RT.jobTech(q))?'research':'job'}" data-t="${RT.jobTech(q)||''}" data-i="${i}" ${G.money < q.c ? 'disabled' : ''}><b>${q.t}</b><em>${coste(q.c)}</em><span>${tx(q.d)}${S.libreObra() ? '' : ` ${wk(q.w)}.${S.cabe(q.w, o) ? '' : ' ' + tx('No llega a este invierno.')}`}</span></button>`).join(''); };
+const jobs = (kind, o) => { const j = S.jobs(o); return o.ob?.plan || o.prox ? encargo(o) : o.ob ? `<h3>En obras</h3><p>${S.obT(o.ob)}: ${o.ob.w > 0 ? tx`quedan ${wk(o.ob.w)}` : tx('a punto de acabar')}.</p>` + bar(S.hecho(o.ob) * 100, 1) + (kind == 'lifts' && S.fase(o.ob) ? kv('Ahora', S.fase(o.ob)) : '') + `<p>${cuando(o, o.ob)}</p>` : kind == 'blds' ? nivel(o) : j.map((q, i) => q.k==='race'?'':`<button class="card" data-a="${RT.jobTech(q)&&!S.libre(RT.jobTech(q))?'research':'job'}" data-t="${RT.jobTech(q)||''}" data-i="${i}" ${G.money < q.c ? 'disabled' : ''}><b>${q.t}</b><em>${coste(q.c)}</em><span>${tx(q.d)}${S.libreObra() ? '' : ` ${wk(q.w)}.${S.cabe(q.w, o) ? '' : ' ' + tx('No llega a este invierno.')}`}</span></button>`).join(''); };
 // Una línea que se mejora por niveles, igual en remontes y edificios. m: { n nombre, lv, max, t, d, cambia: [[dato, antes, después, 1 si no es una ventaja]], c, w, enc ya encargada, abre se puede encargar }
 const mejora = (m, at) => `<div class="mej"><div class="mt"><b>${tx(m.n)}</b><span>${m.t ? tx`Nivel ${m.lv} de ${m.max}` : tx('Al máximo')}</span><i>${Array.from({ length: m.max }, (_, i) => `<s${i < m.lv ? ' class="on"' : ''}></s>`).join('')}</i></div>`
   + (!m.t ? '' : m.enc ? `<p>${tx(m.t)}: ${L10.low(tx('Encargada'))}.</p>` : m.abre === false ? '' : `<button class="card" ${at} ${G.money < m.c ? 'disabled' : ''}><b>${tx(m.t)}</b><em>${coste(m.c)}</em><span>${tx(m.d)}${S.libreObra() ? '' : ` ${wk(m.w)}.`}</span><dl>${m.cambia.map(([k, a, b, no]) => `<div><dt>${tx(k)}</dt><dd>${a} <u>→</u> <b${no ? ' class="no"' : ''}>${b}</b></dd></div>`).join('')}</dl></button>`) + '</div>';
@@ -361,6 +367,7 @@ $('sheet').addEventListener('pointerdown', () => down = true); addEventListener(
 $('sheet').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset, o = sel?.o; sfx('tap');
   if (a.a == 'close') return show(null);
+  if(a.a==='race-convert')return convertRaceCourse(sel?.kind==='pistes'?o:null);
   if(a.a==='research'){GU.nodo=a.t;GU.rama=RT.by[a.t]?.branch||'all';setTool(null);return show('research');}
   if(a.a==='research-tab'){GU.rama=a.k;if(a.k!=='all')GU.nodo=RT.nodes.find(n=>n.branch===a.k)?.id;return show('research');}
   if(a.a==='research-node'){GU.nodo=a.t;return show('research',true);}
@@ -480,7 +487,20 @@ const saves = () => [newest()].filter(Boolean); // hoy se guarda una sola partid
 const W = window.MUNDO, minia = k => W?.es(k) ? S.MAPS[k]?.img || W.guardada(k)?.mini || '' : `img/${k}-mapa.jpg`; // W: montañas de todo el mundo (solo en la web)
 const base = k => { if (W?.es(k) && !S.MAPS[k]) { const r = W.guardada(k)?.rec || { n: '' }; S.MAPS[k] = { n: r.n, where: r.w, km: r.km, p: r.p, d: '', mundo: 1 }; } return S.MAPS[k]; };
 function cont() { const s = saves()[0], b = $('cont'); b.hidden = !s; $('nueva').textContent = tx(s ? 'Empezar otra estación' : 'Crear mi estación'); if (s) b.innerHTML = `<i style="background-image:url(${minia(s.map)})"></i><b>${esc(s.name)}</b><small>${s.sum ? tx('Obras de verano') : tx`Temporada ${s.season}, semana ${s.day + 1}`}. ${s.sand ? 'Sandbox' : eur(s.money)}</small><svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M10 6l8 8-8 8"/></svg>`; }
-const ask = (t, p, no, si, f, g) => { $('askt').textContent = tx(t); $('askp').textContent = tx(p); $('askn').textContent = tx(no); $('asky').textContent = tx(si); $('ask').hidden = false; $('askn').onclick = () => { $('ask').hidden = true; g?.(); }; $('asky').onclick = () => { $('ask').hidden = true; f(); }; $('asky').focus(); };
+const ask = (t, p, no, si, f, g) => { $('askt').textContent = tx(t); $('askp').textContent = tx(p); $('askn').hidden = !no; $('askn').textContent = no?tx(no):''; $('asky').textContent = tx(si); $('ask').hidden = false; $('askn').onclick = () => { $('ask').hidden = true; g?.(); }; $('asky').onclick = () => { $('ask').hidden = true; f(); }; $('asky').focus(); };
+const raceNotice = t => { sfx('bad'); ask('Pista de competición', t, '', 'Cerrar', () => {}); };
+function convertRaceCourse(p) {
+  if(!p)return raceNotice('Selecciona una pista existente para convertirla en pista de competición.');
+  const err=S.RACE.inspect(p).err;
+  if(err)return raceNotice(err);
+  const j=S.RACE.job(p);
+  if(!j)return raceNotice('Obra no disponible');
+  const tech=RT.jobTech(j);
+  if(tech&&!S.libre(tech)){GU.nodo=tech;GU.rama=RT.by[tech]?.branch||'all';setTool(null);return show('research');}
+  const e=S.order(p,j);
+  if(e)return raceNotice(S.RACE.inspect(p).err||e);
+  sfx('ok');return show(panel,true);
+}
 const SON = on => `<svg class="i" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 11v6h4l6 5V6l-6 5zM${on ? '19 10.500c2 2 2 5 0 7M22 7.500c4 4 4 9 0 13' : '19 11l6 6M25 11l-6 6'}"/></svg>`;
 function sonido(v = !mute) { mute = v; musica(); try { localStorage.setItem('estacion-sonido', mute ? '0' : '1'); } catch { } $('son').innerHTML = SON(!mute); $('son').classList.toggle('off', mute); $('son').setAttribute('aria-label', tx(mute ? 'Activar sonido' : 'Silenciar')); } sonido(mute); $('son').onclick = () => sonido();
 addEventListener('visibilitychange', () => { if (document.hidden) { store(true); ac?.suspend?.(); } else ac?.resume?.(); }); addEventListener('pagehide', () => store());
