@@ -72,11 +72,19 @@ function finish(done) { if (m.done) return; m.done = done ? 1 : 2; const r = don
 let postes = [], postesT = 0; // las torres casi no cambian: se leen al empezar y cada pocos segundos
 function solid(x, z) { for (const t of V.treesNear(x, z)) if (dist(t.x, t.z, x, z) < .15) return [t.x, t.z]; for (const q of postes) if (Math.abs(q[0] - x) < .16 && Math.abs(q[2] - z) < .16) return [q[0], q[2]]; for (const b of S.G.blds) { const r = (S.BLDS[b.t]?.r || 1) * .7; if (dist(b.x, b.z, x, z) < r) return [b.x, b.z]; } return null; }
 const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)); // igual a 30, 60 o 120 imágenes por segundo
+// El schuss debe ser una elección de trazado sostenida, no la reacción a dejar de girar medio segundo.
+const SCHUSS = 3;
+function postura(q, steer, dt) {
+  const recto = Math.abs(steer) < .12 && !q.brake && !q.off && q.air <= 0 && q.fall <= 0 && !q.done && q.v > 2.6;
+  q.recto = recto ? Math.min(SCHUSS + 1, q.recto + dt) : 0;
+  const agachado = q.recto >= SCHUSS;
+  q.tuck = ease(q.tuck, agachado ? 1 : 0, agachado ? 1.8 : 6, dt);
+}
 function step(dt) {
   if (!m) return; const q = m; let steer = pad ? pad.s : (keys.r ? 1 : 0) - (keys.l ? 1 : 0); if (q.done) steer = 0; const fr = q.done || keys.b ? 1 : pad ? pad.b : 0; q.brake = fr > .1; if (--postesT < 0) { postesT = 180; postes = V.posts(); }
   if (q.wait > 0) { q.wait -= dt; q.v = 1.2; } if (!q.done) q.t += dt;
   if (q.fall > 0) { q.fall -= dt; q.v *= 1 - 3 * dt; q.lean = ease(q.lean, 1.25, 7, dt); if (q.fall <= 0) q.v = 1; } else q.lean = ease(q.lean, q.edge * clamp(.3 + q.v * .13, 0, 1), 9, dt);
-  q.edge = ease(q.edge, q.fall > 0 ? 0 : steer, pad ? 12 : 6, dt); q.recto = Math.abs(steer) < .12 && !q.brake && q.v > 2.6 && !q.off ? q.recto + dt : 0; q.tuck = ease(q.tuck, q.recto > .45 ? 1 : 0, 4, dt); q.skid = ease(q.skid, q.air > 0 ? 0 : fr * clamp(q.v * .6, 0, 1), 9, dt); q.lado = q.skid < .05 ? (q.edge > 0 ? -1 : 1) : q.lado || 1; q.yaw = q.skid * q.lado * (pref.tabla ? .5 : 1.05) - q.edge * .1; const pts = q.p.pts;
+  q.edge = ease(q.edge, q.fall > 0 ? 0 : steer, pad ? 12 : 6, dt); postura(q, steer, dt); q.skid = ease(q.skid, q.air > 0 ? 0 : fr * clamp(q.v * .6, 0, 1), 9, dt); q.lado = q.skid < .05 ? (q.edge > 0 ? -1 : 1) : q.lado || 1; q.yaw = q.skid * q.lado * (pref.tabla ? .5 : 1.05) - q.edge * .1; const pts = q.p.pts;
   // giro: a más velocidad, curva más abierta
   if (q.air <= 0) q.dir -= q.edge * dt * 3.0 / (1 + q.v * .075) * Math.min(1, .35 + q.v * .5); q.look = ease(q.look, q.dir, pref.detras ? 3.6 : 9, dt);
   const sn = Math.sin(q.dir), cs = Math.cos(q.dir), e = .55, sl = (V.ground(q.x - sn * e, q.z - cs * e) - V.ground(q.x + sn * e, q.z + cs * e)) / (2 * e); q.pit = ease(q.pit, Math.atan(sl), 8, dt); const cx = Math.cos(q.dir + q.yaw), cz = -Math.sin(q.dir + q.yaw), tr0 = (V.ground(q.x + cx * .3, q.z + cz * .3) - V.ground(q.x - cx * .3, q.z - cz * .3)) / .6; q.roll = ease(q.roll, q.fall > 0 ? 1.25 : Math.atan(tr0) * .9 - (pref.tabla ? q.lean * .3 : q.lean * .08), 10, dt);

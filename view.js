@@ -439,7 +439,12 @@ V.obras = (ya, pocas) => { // pocas: avance rápido, se repinta menos el terreno
   if (ya) vivoObra = obras().anda(0, liftV, bldV, pocas, 1) || vivoObra;
   const sg = G.pistes.map(p => p.ob?.plan ? 'p' : quinto(p)).join() + '|' + G.lifts.map(l => +!!l.ob?.plan).join(); if (sg != obrasSig && (ya || t - obrasT > (pocas ? 2600 : 900))) { const n = obrasSig; obrasSig = sg; obrasT = t; if (!ya || n) { clearTrees(); planos(); vivoObra = true; } }
   if (vivoObra && (ya || t - sombraT > 1500)) { sombraT = t; vivoObra = false; shadows(); }
-}; let planM = null; V.planos = on => { if (planM) planM.visible = on; }; const planMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .92, side: T.DoubleSide, depthTest: false, toneMapped: false });
+};
+let planM = null, verPlanos = true;
+// Las marcas de planificación no existen en la montaña: se ocultan en primera persona, incluso si se reconstruye la escena.
+const muestraPlanos = () => { if (planM) planM.visible = verPlanos && !(V.ride && BAJADA.first); };
+V.planos = on => { verPlanos = on; muestraPlanos(); };
+const planMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .92, side: T.DoubleSide, depthTest: false, toneMapped: false });
 function planos() {
   if (planM) { scene.remove(planM); planM.geometry.dispose(); planM = null; } const G = S.G, v = [], ix = [], c = [];
   const raya = (pts, w, col) => { // rayas de 3 y huecos de 2, siguiendo el terreno
@@ -448,7 +453,7 @@ function planos() {
   for (const p of G.pistes) if (p.ob?.plan || quinto(p) < TRZ - 1) raya(p.ob.plan ? p.pts : p.pts.slice(0, Math.max(2, Math.round((1 - quinto(p) / TRZ) * (p.pts.length - 1)))), .55, ['#2fae66', '#3f86ea', '#e0444e', '#20242a'][p.diff]);
   for (const l of G.lifts) if (l.ob?.plan) raya([[l.ax, l.az], [l.bx, l.bz]], .3, '#ffffff');
   for (const b of G.blds) if (b.ob?.plan) { const r = (S.BLDS[b.t]?.r || 1.6) * 1.1; raya(Array.from({ length: 33 }, (_, i) => [b.x + Math.cos(i / 16 * Math.PI) * r, b.z + Math.sin(i / 16 * Math.PI) * r]), .16, '#ffffff'); }
-  if (v.length) { planM = ribbonMesh(v, ix, planMat); planM.geometry.setAttribute('color', new T.Float32BufferAttribute(c, 3)); planM.renderOrder = 7; }
+  if (v.length) { planM = ribbonMesh(v, ix, planMat); planM.geometry.setAttribute('color', new T.Float32BufferAttribute(c, 3)); planM.renderOrder = 7; muestraPlanos(); }
 }
 V.sync = () => { // pone en escena lo que dice el estado
   const G = S.G; V.setMap(); reshape();
@@ -832,7 +837,7 @@ V.frame = dt => {
   const o = clamp((C.d - 35) / 90, .12, .85); for (const e of edgeMat) e.opacity = m ? 0 : o; const ls = cam.aspect < .8 ? .034 : .026; for (const id in poles) { poles[id].scale.set(ls, ls, 1); if (m || C.d <= 26 || V.limpio) poles[id].visible = false; }
   if (!m && !V.limpio && C.d > 26 && tagT++ % 8 == 0) { const taken = [], gap = innerHeight * ls * .62; for (const p of S.G.pistes) { const q = poles[p.id]; if (!q) continue; const c = V.screen(q.position.x, q.position.y, q.position.z); q.visible = !!c && !taken.some(t => Math.abs(t[0] - c[0]) < gap && Math.abs(t[1] - c[1]) < gap); if (q.visible) taken.push(c); } } // los números que se taparían entre sí se esconden hasta acercarse
   if (RM.cableMat) { const u = RM.cableMat.uniforms; u.px.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (innerHeight * V.pr); u.fd.value = scene.fog.density; u.lum.value = 1 - nite * .6; }
-  if (sticks) sticks.visible = C.d < 110 || !!m; ren.render(scene, cam);
+  muestraPlanos(); if (sticks) sticks.visible = C.d < 110 || !!m; ren.render(scene, cam);
   if (!window.HOLD && dt > 0) ritmo(dt);
 };
 })();

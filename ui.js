@@ -499,13 +499,17 @@ $('nueva').onclick = () => { sfx('tap'); $('home').hidden = true; $('pick').hidd
 $('go').onclick = () => { const f = () => arranca(pickd, () => mode == 'cero' ? S.fresh(pickd) : mode == 'libre' ? S.sandbox(pickd, real) : S.ready(pickd)); saves().length ? ask('¿Empezar otra estación?', 'De momento solo cabe una partida: la que tienes guardada se borrará.', 'Cancelar', 'Empezar', f) : f(); };
 $('cont').onclick = () => { const g = newest(); arranca(g.map, () => g); };
 const failed = () => { $('warn').hidden = false; $('warn').textContent = tx('No se ha podido cargar la montaña. Comprueba la conexión y vuelve a intentarlo.'); };
-function semana() { // un día de juego es una semana: el número, sus fechas y los siete días que van pasando
+function mesActual() { // un día de juego representa un mes; la barra avanza de la apertura al final de la noche
   const e = $('sem'), ver = !G.sum && !V.ride; if (e.hidden == ver) { e.hidden = !ver; document.body.classList.toggle('sem', ver); } if (!ver) return;
-  const f = clamp(S.NOC.parte(G.h), 0, .999) * 7, k = G.season + '/' + G.day + L10.id; e.lastElementChild.style.setProperty('--f', (f / 7 * 100).toFixed(1) + '%');
-  if (e._k != k) { e._k = k; const a = S.date(G.day), b = new Date(a); b.setMonth(b.getMonth()+1,0); const q = new Intl.DateTimeFormat(L10.loc[L10.id], { day: 'numeric', month: 'short' }), w = S.semana(); e.querySelector('b').textContent = tx`Mes ${G.day + 1} de ${S.largo()}`; e.querySelector('span').textContent = q.format(a) + ' – ' + q.format(b); e.title = w.n ? tx(w.n) : ''; }
+  const f = clamp(S.NOC.parte(G.h), 0, 1) * 100, barra = e.lastElementChild, k = G.season + '/' + G.day + L10.id;
+  barra.style.setProperty('--f', f.toFixed(1) + '%'); barra.setAttribute('aria-valuenow', Math.round(f));
+  if (e._k != k) {
+    e._k = k; const loc = L10.loc[L10.id], a = S.date(G.day), nombre = new Intl.DateTimeFormat(loc, { month: 'long' }).format(a), mes = nombre.charAt(0).toLocaleUpperCase(loc) + nombre.slice(1), w = S.semana();
+    e.querySelector('b').textContent = mes; barra.setAttribute('aria-label', mes); e.title = w.n ? tx(w.n) : mes;
+  }
 }
 function hud() {
-  semana();
+  mesActual();
   const w = G.sum ? { k: 'sol', t: Math.round(S.temp(S.H0)) } : G.fc[0], n = G.sum ? null : G.fc[1], h = Math.floor(G.h % 24), mi = Math.floor(G.h % 1 * 6) * 10; $('rname').textContent = G.name; if ($('stars')._n != G.stars) { $('stars')._n = G.stars; $('stars').innerHTML = [1, 2, 3, 4, 5].map(i => STAR(i <= G.stars)).join(''); $('stars').setAttribute('aria-label', tx`${G.stars} de 5 estrellas`); }
   $('money').textContent = G.sand ? '∞' : eur(G.money); $('money').className = G.money < 0 ? 'neg' : ''; $('ppl').textContent = G.sum ? tx('Cerrada') : num(G.today | 0) + (innerWidth > 480 ? ' ' + tx(G.today == 1 ? 'visitante' : 'visitantes') : ''); $('rep').textContent = Math.round(G.rep); $('wxn').textContent = tx(G.sum ? 'Verano' : w.k == 'sol' && (G.h > 18.5 && G.h < 31) ? 'Despejado' : w.k == 'nieve' && !S.falling() ? 'Nublado' : S.WX[w.k].n); $('wxt').textContent = w.t + ' °C'; $('wx').title = n ? `${tx('El mes que viene')}: ${low(tx(S.WX[n.k].n))}, ${n.t} °C` : '';
   $('clock').textContent = G.sum ? innerWidth < 560 ? wk(S.left()) : tx`Quedan ${S.left()} sem.` : `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`; $('date').textContent = S.date().toLocaleDateString(L10.loc[L10.id], G.sum ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short' });  if (!G.sum) $('date').textContent = ''; if (estrecha()) { $('date').textContent = ''; if (G.sum) $('clock').textContent = ''; } $('hoy').textContent = !G.sum ? tx('Este mes') : estrecha() ? wk(S.left()) : tx('Hoy');
