@@ -68,14 +68,24 @@ const PLAZO = ['Pronto', 'Esta temporada', 'Proyecto'];
 function goal() { // los tres retos; plegado en el móvil solo se ve el que está más cerca
   const el = $('goal'), l = G.sand ? [] : G.ret.s.map((o, i) => o && { o, i, a: RT.avance(o) }).filter(Boolean), nov = !G.sand && RT.oferta().length > 0; el.hidden = !l.length && !nov || !!V.ride; if (el.hidden) return;
   const guia = l.find(q => RT.K[q.o.k].tut), top = guia || l.reduce((m, q) => !m || q.a.f > m.a.f + .001 ? q : m, null), hoy = G.season * 100 + (G.sum ? 99 : G.day);
-  const h = (nov ? `<button class="go nov" data-r="nuevo">${tx('Investigar')} · ${RT.points()} PI</button>` : '') + l.map(q => { const { o, i, a } = q, m = v => RT.dinero(o) ? eur(v) : num(v), T = RT.K[o.k].tut;
-    return `<div class="reto ${q == top ? 'cerca' : ''}"><small>${tx(T ? 'Primeros pasos' : PLAZO[i])}</small><em>+${eur(o.r - (o.ant || 0))} · ${Math.max(1,Math.round(RT.K[o.k].p*.65))} PI</em><h2>${esc(RT.titulo(o))}</h2>${a.n > 1 || a.enc ? `<div class="bar g"><i style="width:${Math.round(a.f * 100)}%"></i></div>` : ''}<p>${esc(RT.texto(o))}</p><footer>${a.enc ? tx('En obras') : a.n > 1 ? tx`${m(Math.floor(a.v))} de ${m(a.n)}` : ''}<span></span>${!T && !a.enc && G.ret.cam != hoy ? `<button data-r="cambia" data-i="${i}">${tx('Cambiar de reto')}</button>` : ''}${RT.go(o) ? `<button data-r="ir" data-i="${i}" ${T ? 'class="go"' : ''}>${tx(enObra(RT.go(o)) ? 'Construir' : 'Ver')}</button>` : ''}</footer></div>`; }).join('');
+  const h = (nov ? `<button class="go nov" data-r="nuevo">${tx('Investigar')} · ${RT.points()} PI</button>` : '') + l.map(q => { const { o, i, a } = q, m = v => RT.dinero(o) ? eur(v) : num(v), T = RT.K[o.k].tut, destino = RT.go(o);
+    return `<div class="reto ${q == top ? 'cerca' : ''}"><small>${tx(T ? 'Primeros pasos' : PLAZO[i])}</small><em>+${eur(o.r - (o.ant || 0))} · ${Math.max(1,Math.round(RT.K[o.k].p*.65))} PI</em><h2>${esc(RT.titulo(o))}</h2>${a.n > 1 || a.enc ? `<div class="bar g"><i style="width:${Math.round(a.f * 100)}%"></i></div>` : ''}<p>${esc(RT.texto(o))}</p><footer>${a.enc ? tx('En obras') : a.n > 1 ? tx`${m(Math.floor(a.v))} de ${m(a.n)}` : ''}<span></span>${!T && !a.enc && G.ret.cam != hoy ? `<button data-r="cambia" data-i="${i}">${tx('Cambiar de reto')}</button>` : ''}${destino ? `<button data-r="ir" data-i="${i}" ${T || destino == 'pistaReto' ? 'class="go"' : ''}>${tx(destino == 'pistaReto' ? 'Ir a la pista' : enObra(destino) ? 'Construir' : 'Ver')}</button>` : ''}</footer></div>`; }).join('');
   el.classList.toggle('guia', !!guia); if (el._h != h) { el.innerHTML = h; el._h = h; }
 }
 
 $('goal').onclick = e => {
   const b = e.target.closest('[data-r]'); sfx('tap'); if (!b) { $('goal').classList.toggle('abre'); return hud(); } const i = b.dataset.i;
-  if (b.dataset.r == 'nuevo') { setTool(null); return show('nuevo'); } if (b.dataset.r == 'cambia') { S.cambiaReto(+i); goal(); } if (b.dataset.r == 'ir') { const o = G.ret.s[i]; if (o && RT.go(o)) { setTool(null); const p = o.k == 'tn' && (G.pistes.find(p => S.linked(p) && S.alDia(p, 1)) || G.pistes.find(p => S.linked(p))); if (p) select({ kind: 'pistes', o: p }); else show(RT.go(o)); } }
+  if (b.dataset.r == 'nuevo') { setTool(null); return show('nuevo'); } if (b.dataset.r == 'cambia') { S.cambiaReto(+i); goal(); } if (b.dataset.r == 'ir') {
+    const o = G.ret.s[i], destino = o && RT.go(o); if (!destino) return;
+    setTool(null);
+    if (destino == 'pistaReto') {
+      const p = RT.pistaDeReto(o); if (!p) return;
+      const [x, z] = p.pts[p.pts.length >> 1]; V.fly(x, z, clamp(p.len * 1.3, 40, 300));
+      $('goal').classList.remove('abre'); return select({ kind: 'pistes', o: p });
+    }
+    const p = o.k == 'tn' && (G.pistes.find(p => S.linked(p) && S.alDia(p, 1)) || G.pistes.find(p => S.linked(p)));
+    if (p) select({ kind: 'pistes', o: p }); else show(destino);
+  }
 };
 
 /* ---------- Idioma ---------- */
