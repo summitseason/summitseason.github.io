@@ -11,7 +11,7 @@ N.ventanas = () => G && !G.sum ? G.h > 25 && G.h < 30 ? .7 : 1.25 : 1.25; // de 
 
 /* ---------- El plan de esta noche: se hace una vez ---------- */
 function largo(p) { const a = [0]; for (let i = 1; i < p.length; i++) a.push(a[i - 1] + dist(...p[i], ...p[i - 1])); return a; }
-function lado(pts, o) { return pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = dist(...a, ...b) || 1; return [p[0] - (b[1] - a[1]) / l * o, p[1] + (b[0] - a[0]) / l * o]; }); }
+function lado(pts, o) { return pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = dist(...a, ...b) || 1, w=typeof o==='function'?o(i):o; return [p[0] - (b[1] - a[1]) / l*w, p[1] + (b[0] - a[0]) / l*w]; }); }
 function prepara() {
   const k = [G.map, G.season, G.day, G.noc.groomStart, JSON.stringify(G.noc.grooms||G.noc.pis), G.pistes.length, G.lifts.length, G.blds.length].join(); if (k == clave) return; clave = k; plan = { maq: [], ops: [], ant: null, sit: [] };
   // Cada trabajo guarda el garaje que lo ha atendido. Las partidas antiguas eligen el garaje disponible más cercano.
@@ -25,13 +25,13 @@ function prepara() {
     teams.forEach((team,i)=>{
       const s=Math.sin(b.a||0),c=Math.cos(b.a||0),dx=(i%3-1)*1.1,door=[b.x+dx*c+s*1.05,b.z-dx*s+c*1.05],front=[b.x+dx*c+s*2.35,b.z-dx*s+c*2.35];let r=[door,front];
       const route=(to)=>{const a=r[r.length-1],p=S.CAM.ruta(...a,...to,.65);if(p)r.push(...p,to);else r.push(to);};
-      for(const p of team.jobs){const w=p.wide?1.15:.7,sub=[...lado(p.pts,w)].reverse(),baj=lado(p.pts,-w);route(sub[0]);r.push(...sub,...baj);}
+      for(const p of team.jobs){const w=i=>.7*S.widthAt(p,i),sub=[...lado(p.pts,w)].reverse(),baj=lado(p.pts,i=>-w(i));route(sub[0]);r.push(...sub,...baj);}
       route(front);r.push(door);r=r.filter((q,i)=>!i||dist(...q,...r[i-1])>.015);const a=largo(r);if(a[a.length-1]>1)plan.maq.push({r,a,d:i*.45});
     });
   }
   // operarios: dos en cada remonte en revisión, uno recorriendo cada pista con cañones y tres quitando nieve en la plaza
   for (const id of G.noc.mec) { const l = G.lifts.find(l => l.id == id); if (!l) continue; const L = dist(l.ax, l.az, l.bx, l.bz) || 1, x = (l.bx - l.ax) / L, z = (l.bz - l.az) / L; plan.ops.push({ x: l.ax + z * 1.1 - x * .4, z: l.az - x * 1.1 - z * .4, a: Math.atan2(-z, x) }, { x: l.ax - z * 1 + x * 1.6, z: l.az + x * 1 + z * 1.6, a: Math.atan2(z, -x) }, { x: l.bx + z * 1.1, z: l.bz - x * 1.1, a: Math.atan2(-z, x), foco: 1 }); plan.ops[plan.ops.length - 3].foco = 1; }
-  for (const p of G.pistes.filter(p => p.gun && !p.ob && !p.closed).slice(0, 6)) plan.ops.push({ p, r: lado(p.pts, p.wide ? 2.7 : 2.2) });
+  for (const p of G.pistes.filter(p => p.gun && !p.ob && !p.closed).slice(0, 6)) plan.ops.push({ p, r: lado(p.pts,i=>2.2*S.widthAt(p,i)) });
   for (let i = 0; i < 3; i++) plan.ops.push({ x: -5 + i * 4.6, z: 90.6 + i % 2 * 1.4, a: 1.4 - i, pala: 1 });
   if (S.semana().ant) plan.ant = G.pistes.filter(p => !S.nightEligible?.(p) && S.openP(p) && S.linked(p) && p.diff < 3).map(p => [p, Math.min(p.len, 260) - dist(...p.pts[p.pts.length - 1], S.HUB.x, S.HUB.z) * 1.6]).sort((a, b) => b[1] - a[1])[0]?.[0];
   // sitios con ambiente: los locales abiertos, repartidos según la gente que tiene cada uno, y la plaza

@@ -22,10 +22,10 @@ P.sin = t => P.abiertas().filter(p => P.cubre(p, t) < .5).sort((a, b) => P.cubre
 P.cuenta = () => { memo.clear(); G.staff = { pisa: 0, soc: 0, mec: 0 }; for (const b of G.blds) if (SERV[b.t]) { b.n = clamp(b.n | 0, 0, S.plazasDe(b)); if (sirve(b)) G.staff[SERV[b.t].k] += b.n; } };
 S.contrata = (b, d) => { b.n = clamp((b.n | 0) + d, 0, S.plazasDe(b)); P.cuenta(); };
 // Cuánta gente vendría bien en total con la estación de hoy
-P.pide = k => k == 'pisa' ? Math.ceil(P.abiertas().reduce((a, p) => a + p.len, 0) / NOCHE) : k == 'mec' ? Math.ceil(G.lifts.length / 2) : Math.ceil(Math.max(0, ...G.hist.slice(-4).map(r => r.v)) / 160);
+P.pide = k => k == 'pisa' ? Math.ceil(P.abiertas().reduce((a, p) => a + p.len*S.widthMean(p), 0) / NOCHE) : k == 'mec' ? Math.ceil(G.lifts.length / 2) : Math.ceil(Math.max(0, ...G.hist.slice(-4).map(r => r.v)) / 160);
 P.sugiere = (t, x, z, r) => { // plantilla con la que abre un edificio nuevo
   const k = SERV[t].k, max = SERV[t].n[0]; if (k == 'mec') return clamp(P.pide(k) - G.staff.mec, 1, max); if (k == 'soc') return 1;
-  let l = 0; const otros = P.activos(t); for (const p of P.abiertas()) for (const [c, v] of P.tramos(p, t, [...otros, { t, x, z, lv: 1 }])) if (c.length == 1 && !c[0].id) l += v; return clamp(Math.ceil(l / NOCHE), 1, max); };
+  let l = 0; const otros = P.activos(t); for (const p of P.abiertas()) for (const [c, v] of P.tramos(p, t, [...otros, { t, x, z, lv: 1 }])) if (c.length == 1 && !c[0].id) l += v*S.widthMean(p); return clamp(Math.ceil(l / NOCHE), 1, max); };
 S.checkServ = (t, x, z) => { if (t != 'taller') return; const H = S.HUB; if (dist(x, z, H.x, H.z) < 70 || G.blds.some(b => b.road && dist(x, z, b.x, b.z) < 60) || G.lifts.some(l => dist(x, z, l.ax, l.az) < 50)) return; return tx('El taller tiene que estar cerca de la base de un remonte'); };
 
 S.baseDe = (k, x, z) => { let m = null, u = 1e9; for (const b of P.activos(DE[k])) { const d = dist(b.x, b.z, x, z), r = S.alcance(b); if (d < u && (!r || d < r)) { u = d; m = [b.x, b.z]; } } return m; }; // edificio con personal que cubre ese punto, o null
@@ -34,8 +34,8 @@ S.baseDe = (k, x, z) => { let m = null, u = 1e9; for (const b of P.activos(DE[k]
 P.noche = () => { // cada máquina alisa solo lo que tiene a mano; las peores pistas, primero
   const can = new Map(P.activos('garaje').map(b => [b, b.n * NOCHE])); R.groom = []; R.groomJobs = [];
   for (const p of [...G.pistes].sort((a, b) => a.q - b.q)) { if (p.q > 92 || p.closed || p.ob) continue; let f = 0;
-    for (const [l, v] of P.tramos(p, 'garaje')) { let q = v; for (const b of [...l].sort((a, c) => can.get(c) - can.get(a))) { const u = Math.min(q, can.get(b)); if (u <= 0) break; can.set(b, can.get(b) - u); q -= u; f += u; const job=R.groomJobs.find(j=>j.b==b.id&&j.p==p.id);if(job)job.len+=u;else R.groomJobs.push({b:b.id,p:p.id,len:u}); } }
-    if (f > 0) { p.q = clamp(p.q + 62 * f / p.len, 0, 97); R.groom.push(p); } } };
+    for (const [l, v] of P.tramos(p, 'garaje')) { let q = v*S.widthMean(p); for (const b of [...l].sort((a, c) => can.get(c) - can.get(a))) { const u = Math.min(q, can.get(b)); if (u <= 0) break; can.set(b, can.get(b) - u); q -= u; f += u; const job=R.groomJobs.find(j=>j.b==b.id&&j.p==p.id);if(job)job.len+=u;else R.groomJobs.push({b:b.id,p:p.id,len:u}); } }
+    if (f > 0) { p.q = clamp(p.q + 62 * f / (p.len*S.widthMean(p)), 0, 97); R.groom.push(p); } } };
 P.herido = g => { // va el puesto que antes llegue
   const l = P.activos('socorro'); let t = 1e9, m; for (const b of l) { const d = dist(b.x, b.z, g.x, g.z); if (d > S.alcance(b) && !g.p?.her?.includes('socorro')) continue; const k = R.guests.filter(o => o.st == 'hurt' && o.puesto == b).length, u = (6 + Math.min(d, 160) * .045) / Math.sqrt(b.n) * (1 + Math.floor(k / b.n)); if (u < t) { t = u; m = b; } }
   g.puesto = m; if (m) { g.t = t; return mood(g, -10, 'Me caí, pero me atendieron'); }
@@ -67,7 +67,7 @@ root.PERSONALUI = ({ S, V, tx, num, eur, esc, kv, bar, head }) => {
   const FALTA = { pisa: 'Sin pisapistas', soc: 'Lejos del socorro' };
   const paso = b => `<div class="step"><div><b>${tx(STAFF[SERV[b.t].k].n)}</b><small>${tx`${b.n} de ${S.plazasDe(b)} plazas`}${G().sand ? '' : `. ${tx`${STAFF[SERV[b.t].k].w} € por semana`}`}</small></div><div><button data-a="contrata" data-id="${b.id}" data-n="-1" aria-label="${tx('Despedir')}" ${b.n ? '' : 'disabled'}>−</button><output>${b.n}</output><button data-a="contrata" data-id="${b.id}" data-n="1" aria-label="${tx('Contratar')}" ${b.n < S.plazasDe(b) ? '' : 'disabled'}>+</button></div></div>`;
   const lejos = k => { const l = P.sin(P.DE[k]); return l.length ? `<h3>${tx(FALTA[k])}</h3>` + l.slice(0, 6).map(p => `<button class="line" data-a="go" data-k="pistes" data-id="${p.id}"><span><span class="dot" style="background:${S.DIFF[p.diff].color}"></span>${esc(p.name)}</span><small>${tx`${pc(P.cubre(p, P.DE[k]))} con servicio`}</small></button>`).join('') + (l.length > 6 ? `<p>${tx`Y ${l.length - 6} pistas más.`}</p>` : '') : ''; };
-  const carga = k => { const n = G().staff[k], q = P.pide(k); return `<p class="${n < q ? 'neg' : ''}">` + (k == 'pisa' ? tx`Cada noche alisan hasta ${km(n * 300)} km. Tus pistas suman ${km(q ? P.abiertas().reduce((a, p) => a + p.len, 0) : 0)} km.` : k == 'mec' ? tx`Mantienen al día ${num(n * 2)} remontes. Tienes ${num(G().lifts.length)}.` : tx`Recomendados para la gente que viene: ${num(Math.max(1, q))}.`) + '</p>'; };
+  const carga = k => { const n = G().staff[k], q = P.pide(k); return `<p class="${n < q ? 'neg' : ''}">` + (k == 'pisa' ? tx`Cada noche alisan hasta ${km(n * 300)} km. Tus pistas suman ${km(q ? P.abiertas().reduce((a, p) => a + p.len*S.widthMean(p), 0) : 0)} km.` : k == 'mec' ? tx`Mantienen al día ${num(n * 2)} remontes. Tienes ${num(G().lifts.length)}.` : tx`Recomendados para la gente que viene: ${num(Math.max(1, q))}.`) + '</p>'; };
   U.panel = () => { const k = U.k, t = P.DE[k], l = P.casas(t), c = P.total(t);
     return head('Personal') + `<div class="tabs">${Object.entries(STAFF).map(([q, o]) => `<button data-a="puesto" data-k="${q}" class="${q == k ? 'on' : ''}">${tx(o.n)}</button>`).join('')}</div><p>${tx(STAFF[k].d)}</p>` + (l.length ? carga(k) : '')
       + (k != 'mec' && P.abiertas().length ? kv('Pistas con servicio', pc(c)) + bar(c * 100, 1) + `<div class="row tight"><button data-a="zona">${tx('Ver las zonas en el mapa')}</button></div>` : '')

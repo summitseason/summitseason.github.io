@@ -2,7 +2,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
 const cwd = path.resolve(__dirname, '..'); process.chdir(cwd);
 vm.runInThisContext('(function(module){' + fs.readFileSync('maps.js', 'utf8') + '})(undefined)');
 vm.runInThisContext(fs.readFileSync('maps/masella.js', 'utf8'));
-const S = require(path.join(cwd, 'sim.js')), RT = S.RETOS, G = S.sandbox('masella', 0); S.start(G);
+const S = require(path.join(cwd, 'sim.js')), RT = S.RETOS, G = Object.assign(S.sandbox('masella'),{tuto:1,real:0,sum:{w:26}}); S.start(G);
 S.addLift('telesqui', S.liftInfo('telesqui', 0, 84, 0, 45));
 S.addPiste(S.makePts([[0,45],[8,58],[4,73],[0,84]]));
 S.addPiste(S.makePts([[0,45],[-8,60],[-4,70],[0,84]]));
