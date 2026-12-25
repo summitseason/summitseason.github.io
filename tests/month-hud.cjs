@@ -9,7 +9,7 @@ f(); assert.equal(name.textContent,'Diciembre'); assert.match(dates.textContent,
 G.day = 1; G.h=20.5; f(); assert.equal(name.textContent,'Enero'); assert.match(dates.textContent,/1 ene.*31 ene/); assert.equal(bar['--f'],'50.0%');
 L10.id='fr'; f(); assert.equal(name.textContent,'Janvier'); L10.id='en'; f(); assert.equal(name.textContent,'January');
 V.ride={}; f(); assert.equal(e.hidden,true);
-V.ride=null; G.day=4; f(); assert.equal(name.textContent,'April'); G.sum={}; f(); assert.equal(e.hidden,true);
+V.ride=null; G.day=4; f(); assert.equal(name.textContent,'April'); G.sum={}; S.date=()=>new Date(2027,6,16); f(); assert.equal(e.hidden,false);assert.equal(name.textContent,'July');assert.equal(bar['--f'],'50.0%');
 assert.match(src('index.html'),/id="clock"/); assert.match(src('index.html'),/role="progressbar"/);
 const style=src('style.css').split('/* Mes en curso:')[1]; assert.ok(style.includes('linear-gradient')); assert.ok(style.includes('#ffd58a 70%,#8ea2ff 70%')); assert.ok(!style.includes('100%/7'));
 console.log('PASS nombre y fechas localizados, progreso continuo día/noche, hora conservada y visibilidad del HUD');

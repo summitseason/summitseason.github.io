@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),path=require('node:path');
+require('../competicion.js');
+const S={G:{pistes:[],lifts:[],blds:[]},R:{graph:1},BLDS:{},LIFTS:{},DECOR:[],dist:(a,b,c,d)=>Math.hypot(a-c,b-d),clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),widthAt:()=>1,widthRange:()=>[1,1],widthMean:()=>1, family:()=>false,dentro:()=>100,height:(x,z)=>15-.3*z,roadD:(x,z)=>Math.abs(x)>=2&&Math.abs(x)<=3.4?10:0,segDist:(x,z,a,b,c,d)=>{const u=Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2||1)));return Math.hypot(x-a-u*(c-a),z-b-u*(d-b))}};
+const C=S.RACE=global.COMPETICION(S,{tx:s=>s});
+const p={id:1,pts:Array.from({length:26},(_,i)=>[0,i*2]),len:50,drop:15,diff:1};S.G.pistes=[p];
+const layout=C.inspect(p).layout;assert.equal(C.inspect(p).err,'');assert.equal(layout.stand.variant,'terrace');assert.equal(layout.stand.capacity,20);
+const job=C.job(p);assert.ok(job);C.apply(p,job.m);assert.equal(C.capacity(p),20);assert.equal(C.inspect(p).layout.stand.variant,'terrace');
+global.THREE=require('../lib/three.min.js');global.SIM=S;global.VIEW={scene:new THREE.Scene()};require('../competicion-vista.js');const model=VIEW.raceBuild(p);
+model.traverse(o=>{if(o.isMesh){assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));if(o.isInstancedMesh)assert.ok(o.instanceMatrix.array.every(Number.isFinite));}});
+S.roadD=()=>0;S.R.graph++;C.invalidate();assert.match(C.inspect({...p,race:null}).err,/gradas/);
+console.log('PASS compact supported stands fit constrained terrain, persist and render; no conversion without a grandstand');

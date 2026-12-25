@@ -1,0 +1,10 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const src=fs.readFileSync(path.resolve(__dirname,'../ui.js'),'utf8'),nodes={};
+const $=id=>nodes[id]??={hidden:false,textContent:'',focus(){}};
+let err='Los últimos metros tienen demasiada pendiente para frenar al llegar.',ordered=0,rendered=0;
+const S={RACE:{inspect:()=>({err}),job:()=>({c:100})},order:()=>{ordered++}};
+const run=vm.runInNewContext(src.slice(src.indexOf('const ask ='),src.indexOf('const SON ='))+'\nconvertRaceCourse;',{$,S,tx:x=>x,sfx(){},show(){rendered++},panel:'sel'});
+run({id:1});assert.equal($('ask').hidden,false);assert.equal($('askp').textContent,err);assert.equal($('askn').hidden,true);assert.equal($('asky').textContent,'Cerrar');$('asky').onclick();assert.equal($('ask').hidden,true);assert.equal(ordered,0);
+err='';run({id:1});assert.equal(ordered,1);assert.equal(rendered,1);
+assert.ok(src.includes("data-a=\"race-session\""));assert.ok(src.includes("data-t=\"beginner\""));assert.ok(src.includes("data-t=\"sled\""));assert.ok(!src.includes("RT.jobTech("));assert.ok(!src.includes("data-a=\"research\""));
+console.log('PASS permitted race conversion, persistent validation, distinct family controls and no research UI');
