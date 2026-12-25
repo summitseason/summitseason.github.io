@@ -574,7 +574,7 @@ S.checkLift = (t, i) => {
   for (const [x, z, r] of obras()) { for (const e of E) if (dist(...e, x, z) < r + 1.3) return tx('La estación choca con un edificio'); if (segDist(x, z, i.ax, i.az, i.bx, i.bz) < r + .7) return tx('El remonte pasa por encima de un edificio'); }
   for (const e of E) if (S.roadD(...e) < 2.4) return tx('La estación taparía la carretera');
   if (suelo || T.cls == 'tren') for (let f = 1; f < i.len; f++) if (S.roadD(...en(f)) < 1.7) return tx('Este remonte va por el suelo y cortaría la carretera');
-  if (suelo) for (let f = 5; f < i.len - 5; f++) { const [x, z] = en(f); for (const p of G.pistes) for (let k = 1; k < p.pts.length; k++) if (dist(x, z, p.pts[k][0], p.pts[k][1]) < 3 && cruza([i.ax, i.az], [i.bx, i.bz], p.pts[k - 1], p.pts[k])) return tx('Este remonte va por el suelo y cortaría una pista'); }
+  if (T.cls == 'tren') for (let f = 5; f < i.len - 5; f++) { const [x, z] = en(f); for (const p of G.pistes) for (let k = 1; k < p.pts.length; k++) if (dist(x, z, p.pts[k][0], p.pts[k][1]) < 3 && cruza([i.ax, i.az], [i.bx, i.bz], p.pts[k - 1], p.pts[k])) return tx('Este remonte va por el suelo y cortaría una pista'); }
   const real = n => MAP.real.some(q => q[0] == n);
   if (!R.quiet) for (const l of G.lifts) if (!(i.name && real(l.name))) { if (cruza([i.ax, i.az], [i.bx, i.bz], [l.ax, l.az], [l.bx, l.bz])) return tx('Se cruza con otro remonte'); for (let f = 0; f <= i.len; f += 2) if (segDist(...en(f), l.ax, l.az, l.bx, l.bz) < 1.7) return tx('Va pegado a otro remonte'); }
   for (const l of G.lifts) for (const [x, z] of [[l.ax, l.az], [l.bx, l.bz]]) if (dist(x, z, i.ax, i.az) < 2.4 || dist(x, z, i.bx, i.bz) < 2.4) return tx('Demasiado cerca de otro remonte');
