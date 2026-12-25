@@ -52,7 +52,7 @@ const migraInvestigacion = g => {
  const thresholds=[0,0,45,165,420,950];
  T.falta=()=>G.stars>=5?null:[Math.max(0,Math.min(thresholds[G.stars+1]-thresholds[G.stars],G.pres-thresholds[G.stars])),thresholds[G.stars+1]-thresholds[G.stars]];
  S.presti=n=>{if(!G||G.sand)return;G.pres=(G.pres||0)+Math.max(0,n||0);while(G.stars<5&&G.pres>=thresholds[G.stars+1]){G.stars++;S.crece();S.pay(T.BONO[G.stars],'premios');T.earn(G.stars+2);S.on('star',G.stars);} };
- T.jobTech=j=>j?.k==='res'?(G.res?'res2':'res1'):j?.k==='vil'?(G.vil>1?'vil2':'vil1'):['light','wide','gun2'].includes(j?.k)?j.k:null;
+ T.jobTech=j=>j?.k==='res'?(G.res?'res2':'res1'):j?.k==='vil'?(G.vil>1?'vil2':'vil1'):['light','wide','gun2','race'].includes(j?.k)?j.k:null;
 
 T.BONO = [0, 0, 8000, 18000, 35000, 70000];
 // Qué cambiaría en la estación con lo que se acaba de desbloquear: señala un sitio concreto

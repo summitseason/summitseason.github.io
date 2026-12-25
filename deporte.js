@@ -22,6 +22,7 @@ D.start = g => { G = g; g.areas ??= []; g.events ??= { booked: null, history: []
  D.info=(id,p,q)=>{
   const d=defs[id],x0=Math.min(p[0],q[0]),x1=Math.max(p[0],q[0]),z0=Math.min(p[1],q[1]),z1=Math.max(p[1],q[1]),w=x1-x0,l=z1-z0,x=(x0+x1)/2,z=(z0+z1)/2,area=w*l;
   if(!d)return {err:tx('Instalación desconocida')};
+  if(id==='race')return {err:tx('Selecciona una pista existente para convertirla en pista de competición.')};
   const a={t:id,x0,x1,z0,z1,x,z,area,w,l,cost:Math.round(d.cost+d.m2*area),cap:Math.max(4,Math.round(area/d.cap)),grade:0};
   const corners=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];a.corners=[...corners,corners[0]];
   let err='';
@@ -63,12 +64,13 @@ D.start = g => { G = g; g.areas ??= []; g.events ??= { booked: null, history: []
   world:{n:'Copa del Mundo',stars:4,req:['race','stadium','nordic'],lifts:4,beds:120,parking:240,fee:35000,award:82000,vis:280,pi:35},
   olympic:{n:'Juegos de Invierno',stars:5,req:['race','cross','halfpipe','jump','nordic','ice','stadium','village'],lifts:6,beds:220,parking:350,fee:100000,award:220000,vis:550,pi:60}
  };
- D.require=id=>{const e=events[id],beds=G.blds.filter(b=>!b.ob).reduce((n,b)=>n+(S.BLDS[b.t]?.beds||0)*(S.LV[b.lv||1]?.cap||1),0),parking=S.capacity()-beds;
-  return [{n:tx('Prestigio'),ok:G.stars>=e.stars,v:G.stars,need:e.stars},{n:tx('Remontes'),ok:G.lifts.filter(l=>!l.ob&&!l.closed).length>=e.lifts,v:G.lifts.filter(l=>!l.ob&&!l.closed).length,need:e.lifts},{n:tx('Camas hoteleras'),ok:beds>=e.beds,v:Math.floor(beds),need:e.beds},{n:tx('Capacidad de acceso'),ok:parking>=e.parking,v:Math.floor(parking),need:e.parking},...e.req.map(k=>({n:tx(defs[k].n),ok:G.areas.some(a=>a.t===k&&D.access(a)),v:null,need:null}))];};
+ D.require=(id,pisteId)=>{const e=events[id],beds=G.blds.filter(b=>!b.ob).reduce((n,b)=>n+(S.BLDS[b.t]?.beds||0)*(S.LV[b.lv||1]?.cap||1),0),parking=S.capacity()-beds;
+  return [{n:tx('Prestigio'),ok:G.stars>=e.stars,v:G.stars,need:e.stars},{n:tx('Remontes'),ok:G.lifts.filter(l=>!l.ob&&!l.closed).length>=e.lifts,v:G.lifts.filter(l=>!l.ob&&!l.closed).length,need:e.lifts},{n:tx('Camas hoteleras'),ok:beds>=e.beds,v:Math.floor(beds),need:e.beds},{n:tx('Capacidad de acceso'),ok:parking>=e.parking,v:Math.floor(parking),need:e.parking},...e.req.map(k=>({n:tx(defs[k].n),ok:k==='race'?(pisteId!=null?S.RACE.candidates().some(p=>p.id===pisteId):(S.RACE.candidates().length>0||G.events.booked?.id===id&&G.events.booked.pisteId==null&&G.areas.some(a=>a.t==='race'&&D.access(a)))):G.areas.some(a=>a.t===k&&D.access(a)),v:null,need:null}))];};
  D.book=id=>{const e=events[id];if(!e||G.events.booked||!D.require(id).every(r=>r.ok)||(!G.sand&&G.money<e.fee))return false;
    let day=G.sum?0:G.day+1,season=G.season;if(G.sum||day>=S.SEASON){if(!G.sum||G.first!=null)season+=1;day=0;}
-   S.pay(-e.fee,'otros');G.events.booked={id,season,day};S.on('area');return true;};
- D.finish=()=>{const b=G.events.booked;if(!b||b.season!==G.season||b.day!==G.day)return;const e=events[b.id],ok=D.require(b.id).every(r=>r.ok)&&e.req.every(k=>G.areas.some(a=>a.t===k&&D.open(a)));
+   const course=e.req.includes('race')?S.RACE.candidates()[0]:null;
+   S.pay(-e.fee,'otros');G.events.booked={id,season,day,...(course?{pisteId:course.id}: {})};S.on('area');return true;};
+ D.finish=()=>{const b=G.events.booked;if(!b||b.season!==G.season||b.day!==G.day)return;const e=events[b.id],course=S.RACE.booked(),ok=D.require(b.id,b.pisteId).every(r=>r.ok)&&e.req.every(k=>k==='race'?(course?S.RACE.ready(course):b.pisteId==null&&G.areas.some(a=>a.t==='race'&&D.open(a))):G.areas.some(a=>a.t===k&&D.open(a)));
   if(ok){S.pay(e.award,'premios');S.presti(e.pi*2);S.RETOS.earn(e.pi);G.rep=Math.min(100,G.rep+3);}else{G.rep=Math.max(5,G.rep-2);}
   G.events.history.unshift({...b,ok});G.events.history=G.events.history.slice(0,20);G.events.booked=null;S.on('sportEvent',{name:e.n,ok,award:e.award});
  };
