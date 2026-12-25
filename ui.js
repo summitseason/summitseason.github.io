@@ -505,7 +505,9 @@ function mesActual() { // un día de juego representa un mes; la barra avanza de
   barra.style.setProperty('--f', f.toFixed(1) + '%'); barra.setAttribute('aria-valuenow', Math.round(f));
   if (e._k != k) {
     e._k = k; const loc = L10.loc[L10.id], a = S.date(G.day), nombre = new Intl.DateTimeFormat(loc, { month: 'long' }).format(a), mes = nombre.charAt(0).toLocaleUpperCase(loc) + nombre.slice(1), w = S.semana();
-    e.querySelector('b').textContent = mes; barra.setAttribute('aria-label', mes); e.title = w.n ? tx(w.n) : mes;
+    const fin = new Date(a); fin.setMonth(fin.getMonth() + 1, 0); const fechas = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short' });
+    e.querySelector('b').textContent = mes; e.querySelector('span').textContent = fechas.format(a) + ' – ' + fechas.format(fin);
+    barra.setAttribute('aria-label', mes); e.title = w.n ? tx(w.n) : mes;
   }
 }
 function hud() {
