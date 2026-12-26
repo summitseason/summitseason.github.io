@@ -89,11 +89,15 @@ for(const name of [...raceOnly,'finish-line']){
 assert.ok(netIndices(activeModel)>netIndices(publicModel),'net openings close during the race');
 assert.ok(activeModel.children.filter(o=>o.geometry?.type==='PlaneGeometry'||o.geometry?.type==='PlaneBufferGeometry').length>publicModel.children.filter(o=>o.geometry?.type==='PlaneGeometry'||o.geometry?.type==='PlaneBufferGeometry').length,'temporary signs');
 saved.h=10;C.toggle(q);assert.equal(saved.raceSession,null);assert.ok(!C.active(q));assert.ok(!C.restricted(savedCross));assert.ok(S.openP(savedCross),'crossing reopens after completion');
-assert.ok(C.ready(q));assert.equal(C.toggle(q,'training'),undefined);assert.equal(C.mode(q),'training');const training=VIEW.raceBuild(q);
+assert.ok(C.ready(q));assert.ok(C.toggle(q,'training'));assert.equal(C.mode(q),'public');
+const A=S.CAMPS;A.tick();const offer=saved.camps.offer;
+assert.equal(offer.fee,2500);assert.equal(A.answer(offer.id,true),undefined);
+assert.equal(C.mode(q),'public');assert.ok(C.toggle(q),'cannot overlap a booking');
+saved.wxIndex=offer.start;A.tick();assert.equal(C.mode(q),'training');const training=VIEW.raceBuild(q);
 assert.ok(training.getObjectByName('race-slalom-gates'));
 for(const name of raceOnly)assert.ok(!training.getObjectByName(name),name);
 assert.ok(C.restricted(savedCross));
-C.toggle(q,'training');assert.equal(C.mode(q),'public');assert.ok(!VIEW.raceBuild(q).getObjectByName('race-slalom-gates'));assert.ok(!C.restricted(savedCross));
+saved.wxIndex++;A.tick();assert.equal(saved.fin.rent,2500);assert.equal(C.mode(q),'public');assert.ok(!VIEW.raceBuild(q).getObjectByName('race-slalom-gates'));assert.ok(!C.restricted(savedCross));
 console.log('PASS race construction, cancellation, width and crossing checks, actual access, local race session, snow/piste quality, save migration and race completion');
 // Three geometry is generated from the real game objects, no browser or GL needed.
 
@@ -101,3 +105,66 @@ let meshes=0,instances=0,vertices=0;
 VIEW.raceSync(true);VIEW.scene.traverse(o=>{if(o.isMesh){meshes++;vertices+=o.geometry.attributes.position.count;assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));if(o.isInstancedMesh){instances+=o.count;assert.ok(o.instanceMatrix.array.every(Number.isFinite));}}});
 assert.ok(meshes>=8&&instances>=60&&vertices>100);const before=VIEW.scene.children[0];VIEW.raceSync();assert.equal(VIEW.scene.children[0],before);VIEW.raceSync(true);assert.equal(VIEW.scene.children.length,1);
 console.log('PASS race model geometry',meshes,'meshes,',instances,'instances,',vertices,'vertices');
+
+// Contratos sobre la misma pista de Masella. Se usa el reloj real del simulador
+// y se carga de nuevo la partida antes, durante y después del alquiler.
+const fixture=structuredClone(saved);
+fixture.h=S.OPEN;fixture.day=0;fixture.t=0;fixture.sand=0;fixture.ev=null;
+fixture.raceSession=null;delete fixture.camps;delete fixture.fin.rent;
+const setup=()=>{
+ const g=structuredClone(fixture);S.start(g);const lane=g.pistes.find(t=>t.id===p.id);
+ lane.sn=100;lane.sec.fill(100);lane.q=100;
+ return g;
+};
+function waitFor(done){
+ for(let i=0;i<6000;i++){if(done())return;S.tick(.06);}
+ assert.fail('Deadline missed '+JSON.stringify(S.G.camps));
+}
+const draw=()=>{const out=[];VIEW.raceRiders((...args)=>{assert.ok(args.slice(1).every(Number.isFinite));out.push(args)});return out;};
+let old=structuredClone(fixture);
+old.raceSession={day:old.day,pisteId:p.id,season:old.season,mode:'training'};
+S.start(old);assert.equal(old.raceSession,null);assert.equal(old.fin.rent,0);
+old.raceSession={day:old.day,pisteId:p.id,season:old.season,mode:'race'};
+S.start(old);assert.ok(C.active(A.course(old.raceSession)));
+let live=setup();S.tick(.06);let r=live.camps.offer;
+assert.equal(r.start,1);assert.equal(r.weeks,1);assert.equal(r.fee,2500);
+assert.ok(A.answer(r.id+1,true));A.answer(r.id,false);assert.ok(A.answer(r.id,true));
+assert.equal(live.camps.last.result,'declined');assert.equal(live.fin.rent,0);assert.equal(live.camps.booking,null);
+live=setup();S.tick(.06);r=live.camps.offer;waitFor(()=>!live.camps.offer);
+assert.equal(live.camps.last.result,'expired');assert.equal(live.fin.rent,0);
+live=setup();S.tick(.06);r=live.camps.offer;A.answer(r.id,true);
+A.course(r).closed=true;S.tick(.06);assert.equal(live.camps.last.result,'cancelled');assert.equal(live.fin.rent,0);
+for(const [points,visits,tier,weeks,fee] of [[0,0,0,1,2500],[1,1,1,1,6000],[3,4,2,2,18000],[6,5,3,2,35000],[3,3,4,1,12000],[7,6,5,1,26000]]){
+ live=setup();Object.assign(live.camps,{prestige:points,visits});
+ S.tick(.06);r=live.camps.offer;
+ assert.equal(r.tier,tier);assert.equal(r.weeks,weeks);assert.equal(r.fee,fee);
+ assert.equal(A.answer(r.id,true),undefined);assert.ok(A.answer(r.id,true));assert.equal(live.fin.rent,0);
+ S.start(S.save());waitFor(()=>S.G.camps.booking?.started);
+ S.start(S.save());live=S.G;
+ assert.equal(C.mode(A.course(r)),r.mode);assert.ok(C.restricted(live.pistes.find(t=>t.id===intersecting.id)));
+ VIEW.raceSync(true);const people=draw();assert.equal(people.filter(v=>v[0]==='paseo').length,r.coaches);
+ const first=people.find(v=>v[0]==='ski');assert.ok(first);S.tick(.06);assert.notDeepEqual(draw().find(v=>v[0]==='ski').slice(1,4),first.slice(1,4));
+ if(weeks===2){waitFor(()=>S.G.camps.booking?.done===1);assert.equal(live.fin.rent,0);S.start(S.save());}
+ waitFor(()=>!S.G.camps.booking);live=S.G;
+ assert.equal(live.camps.last.result,'completed');assert.equal(live.fin.rent,fee);assert.equal(live.camps.prestige,points+(tier>3?2:1));
+ assert.equal(live.raceSession,null);assert.equal(draw().length,0);
+ S.start(S.save());S.tick(.06);assert.equal(S.G.fin.rent,fee);
+}
+live=setup();A.tick();r=live.camps.offer;A.answer(r.id,true);live.wxIndex=1;A.tick();
+const cash=live.money,condition=A.course(r).q,snow=A.course(r).sn;
+live.blds.push({id:900,t:'hotel',lv:1},{id:901,t:'restaurante',lv:1});
+live.wxIndex=2;A.tick();const last=live.camps.last;
+assert.ok(last.hotel>0&&last.food>0);
+assert.equal(live.money-cash,r.fee+last.food+last.hotel);
+assert.ok(A.course(r).q<condition&&A.course(r).sn<snow);
+console.log('PASS timed contracts, offers, declines, expiry, cancellation, all four training tiers, both cups, ski motion, coaches, migration, wear, lodging, catering and payment once');
+live=setup();live.h=16;S.start(live);A.tick();r=live.camps.offer;
+assert.equal(r.start,4);assert.equal(A.answer(r.id,true),undefined);assert.equal(C.mode(A.course(r)),'public');
+waitFor(()=>!!live.camps.booking?.started);
+assert.equal(live.day,1);assert.equal(C.mode(A.course(r)),'training');
+S.start(S.save());live=S.G;A.cancel(r.id);assert.equal(live.raceSession,null);assert.equal(live.fin.rent,0);
+assert.equal(C.mode(A.course(r)),'public');assert.ok(S.openP(live.pistes.find(t=>t.id===intersecting.id)));
+live=setup();A.tick();r=live.camps.offer;A.answer(r.id,true);S.closeSeason();
+assert.ok(!live.camps.booking&&!live.camps.offer&&!live.raceSession);assert.equal(live.fin.rent,0);
+live=setup();live.day=4;live.h=17;S.start(live);A.tick();assert.ok(!live.camps.offer);
+console.log('PASS next-month booking, mid-session cancellation, summer reset, no end-of-winter overrun');

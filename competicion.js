@@ -154,7 +154,7 @@ root.COMPETICION = (S,{tx}) => {
   C.ready=p=>C.access(p)&&S.openP(p)&&p.sn>=20&&p.q>=60;
   const current=b=>{const g=G();return !!(b&&g&&!g.sum&&b.season===g.season&&b.day===g.day&&g.h<18);};
   const booking=()=>G()?.raceSession||G()?.events?.booked;
-  C.local=p=>current(G()?.raceSession)&&G().raceSession.pisteId===p?.id;
+  C.local=p=>!G()?.raceSession?.contract&&current(G()?.raceSession)&&G().raceSession.pisteId===p?.id;
   C.mode=p=>{const b=booking();return p?.race&&current(b)&&b.pisteId===p.id&&!p.ob&&!p.closed?(b.mode==='training'?'training':'race'):'public';};
   C.booked=()=>{const b=booking();return b?.pisteId!=null?G().pistes.find(p=>p.id===b.pisteId):null;};
   C.active=p=>C.mode(p)!=='public';
@@ -167,10 +167,13 @@ root.COMPETICION = (S,{tx}) => {
   C.capacity=p=>C.is(p)?C.inspect(p).layout?.stand?.capacity||0:0;
   // Competición local desde la propia ficha, sin activar el sistema de eventos.
   C.toggle=(p,mode='race')=>{
-    const g=G();if(C.local(p)){g.raceSession=null;S.rebuild();S.on('work');return;}
+    const g=G();
+    if(mode!=='race')return tx('Los entrenamientos requieren una reserva.');
+    if(C.local(p)){g.raceSession=null;S.rebuild();S.on('work');return;}
+    if(S.CAMPS?.conflict())return tx('Hay una reserva para estas fechas.');
     if(g.sum||g.h>=18||!C.ready(p))return tx('La pista debe estar preparada para competir.');
     if(C.active(C.booked()))return tx('Ya hay una competición en marcha.');
-    g.raceSession={pisteId:p.id,season:g.season,day:g.day,mode:mode==='training'?'training':'race'};S.rebuild();S.on('work');
+    g.raceSession={pisteId:p.id,season:g.season,day:g.day,mode:'race'};S.rebuild();S.on('work');
   };
   C.blockPoint=(x,z,r=0,except)=>(G()?.pistes||[]).some(p=>{
     if(p===except||(!C.is(p)&&!C.pending(p)))return false;

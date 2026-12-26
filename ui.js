@@ -31,6 +31,13 @@ addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContex
 function toast(html, cls = '', ms = 5200, btn) { const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = H(`<span>${html}</span>`); if (btn) { const b = document.createElement('button'); b.textContent = tx(btn[0]); b.onclick = () => { btn[1](); d.remove(); }; d.append(b); } $('toasts').append(d); while ($('toasts').children.length > (innerWidth < 560 ? 2 : 3)) $('toasts').firstChild.remove(); setTimeout(() => d.remove(), ms); }
 S.on = (k, d) => {
   if (!playing || TU.calla(k)) return;
+  if(k==='camp'){
+    const {kind,r}=d;
+    const label=kind==='completed'?' · +'+eur(r.fee):'';
+    toast('<b>'+tx(campTitle[kind])+label+'</b>'+camps.name(r)+' · '+esc(r.piste),kind==='cancelled'?'bad':'big',kind==='offer'?16000:6500,['Ver',()=>{setTool(null);show('camps');}]);
+    if(kind==='completed')sfx('coin');
+    store(true);
+  }
   if (k == 'msg') { if (corre && d.kind != 'bad') return; toast(esc(d.t), d.kind == 'bad' ? 'bad' : '', 6500, d.at && ['Ver', () => V.fly(d.at[0], d.at[1], 26)]); if (d.kind == 'bad') sfx('bad'); }
   if (k == 'built') { V.recien(d.kind, d.o); V.sync(); undo = d; sfx('ok'); toast(esc(d.o.ob ? tx`Obra encargada: ${S.nom(d.o)}, ${coste(d.cost??d.o.cost)}.` + ' ' + (d.o.ob.plan ? tx('Empieza al acabar la temporada.') : cuando(d.o, d.o.ob)) : G.sand ? tx`Construido: ${S.nom(d.o)}.` : tx`Construido: ${S.nom(d.o)}, ${eur(d.cost??d.o.cost)}`), '', 9000, ['Deshacer', () => { if (undo == d && G[d.kind].includes(d.o)) { S.remove(d.kind, d.o, true); sel = null; show(null); } }]); }
   if (k == 'removed') { V.sync(); if (sel?.o == d.o) { sel = null; show(null); } }
@@ -139,17 +146,59 @@ const raceCrossNote = o => {
  const q=S.RACE.crossings(o);
  return q.length?'<p class="note">'+tx('Pistas con cierre temporal durante entrenamientos y competiciones')+': '+q.map(p=>esc(p.name)).join(', ')+'.</p>':'';
 };
+const camps=S.CAMPS;
+const campTitle={offer:'Solicitud de alquiler',booked:'Reserva confirmada',active:'Reserva en curso',declined:'Solicitud rechazada',expired:'Solicitud caducada',cancelled:'Reserva cancelada',completed:'Reserva completada'};
+const campDates=r=>{
+ const fmt=new Intl.DateTimeFormat(L10.loc[L10.id],{day:'numeric',month:'short'});
+ return fmt.format(S.weatherDates(r.start)[0])+' – '+fmt.format(S.weatherDates(r.start+r.weeks-1)[1]);
+};
+const campLink=(o=null)=>{
+ const a=G.camps,r=a.offer||a.booking;
+ if(G.sum||(!r&&!G.pistes.some(p=>p.race))||(o&&r&&r.pisteId!==o.id))return '';
+ const name=r?tx(campTitle[camps.status(r)]):tx('Alquiler de pistas');
+ return '<button class="card" data-a="camps"><b>'+name+'</b><em>'+(r?eur(r.fee):'›')+'</em><span>'+
+ (r?esc(r.piste)+' · '+camps.name(r)+' · '+campDates(r):tx('Prestigio deportivo')+' · '+a.prestige)+'</span></button>';
+};
+function campPanel(){
+ const a=G.camps,r=a.offer||a.booking,last=a.last;
+ let h=head('Alquiler de pistas');
+ if(r){
+  const p=camps.course(r),offer=!!a.offer;
+  h+='<p class="note">'+tx(campTitle[camps.status(r)])+' · '+tx(r.mode==='race'?'Competición':'Entrenamiento')+'</p>'+
+   '<h3>'+camps.name(r)+'</h3>'+kv('Pista',esc(r.piste))+kv('Fechas',campDates(r))+kv('Duración',wk(r.weeks))+
+   kv('Esquiadores',num(r.athletes))+kv('Entrenadores',num(r.coaches))+kv('Al completar',sgn(r.fee))+
+   '<p>'+tx('La pista se reserva para el equipo. El uso desgasta la nieve. Los hoteles y restaurantes con plazas libres pueden ingresar más.')+'</p>'+
+   (p?raceCrossNote(p):'');
+  if(offer){
+   h+='<p>'+tx('Responde antes del inicio. Se necesitan 20 cm de nieve y un piso al 60 %.')+'</p>'+
+    '<div class="row tight"><button data-a="camp-no" data-id="'+r.id+'">'+tx('Rechazar')+'</button><button class="go" data-a="camp-yes" data-id="'+r.id+'" '+(camps.possible(r)?'':'disabled')+'>'+tx('Aceptar')+'</button></div>';
+   if(!camps.possible(r))h+='<p class="neg">'+tx('La pista debe estar preparada para competir.')+'</p>';
+  }else{
+   if(r.started)h+=bar(100*r.done/r.weeks,true);
+   h+='<div class="row tight"><button data-a="camp-cancel" data-id="'+r.id+'">'+tx('Cancelar reserva')+'</button></div>';
+  }
+  if(p)h+='<div class="row tight"><button data-a="go" data-k="pistes" data-id="'+p.id+'">'+tx('Ir a la pista')+'</button></div>';
+ }else h+='<p class="note">'+tx('Los equipos enviarán solicitudes cuando haya una pista de competición preparada.')+'</p>';
+ h+=kv('Prestigio deportivo',String(a.prestige))+'<p>'+tx('Cada entreno completado suma 1 punto. Los clubes profesionales llegan con 1, las federaciones con 3 y las selecciones con 6. Las copas suman 2.')+'</p>';
+ if(last){
+  h+='<h3>'+tx(campTitle[last.result])+'</h3><p>'+camps.name(last)+' · '+esc(last.piste)+'</p>';
+  if(last.result==='completed')h+=kv('Alquiler de pistas',sgn(last.fee));
+  if(last.hotel)h+=kv('Hotel',sgn(last.hotel));
+  if(last.food)h+=kv('Restauración y servicios',sgn(last.food));
+ }
+ return h;
+}
 const raceSessions=o=>{
- const race=S.RACE,mode=race.mode(o);if(G.sum||G.h>=18)return '';
- if(race.local(o))return '<div class="row tight"><button data-a="race-session" data-mode="'+mode+'">'+tx(mode==='training'?'Finalizar entrenamiento':'Finalizar competición')+'</button></div>';
- if(mode!=='public'||!race.ready(o)||race.active(race.booked()))return '';
- return '<div class="row tight"><button data-a="race-session" data-mode="training">'+tx('Iniciar entrenamiento')+'</button><button data-a="race-session" data-mode="race">'+tx('Iniciar competición')+'</button></div>';
+ const race=S.RACE;if(G.sum||G.h>=18)return '';
+ if(race.local(o))return '<div class="row tight"><button data-a="race-session">'+tx('Finalizar competición')+'</button></div>';
+ if(camps.conflict()||!race.ready(o)||race.active(race.booked()))return '';
+ return '<div class="row tight"><button data-a="race-session">'+tx('Iniciar competición')+'</button></div>';
 };
 const raceInfo = o => {
  if(S.family(o)||S.RACE.pending(o))return '';
  if(S.RACE.is(o)){
    const err=S.RACE.inspect(o).err;
-   return '<h3>'+tx('Competición')+'</h3>'+kv('Instalación',tx('Pista de competición'))+kv('Gradas',S.RACE.capacity(o)?num(S.RACE.capacity(o))+' '+tx('plazas'):tx('Sin espacio para gradas'))+kv('Estado',tx(o.ob?'En obras':S.RACE.mode(o)==='training'?'En entrenamiento':S.RACE.active(o)?'En competición':G.sum?'Fuera de temporada':!S.openP(o)?'Cerrada':S.RACE.ready(o)?'Preparada para competir':'Uso público'))+(err?'<p class="neg">'+tx(err)+'</p>':!S.linked(o)||!S.exits(o)?'<p class="note">'+tx('Necesita un remonte de acceso y una conexión al final.')+'</p>':!G.sum&&!S.RACE.ready(o)?'<p class="note">'+tx('Para celebrar una prueba necesita al menos 20 cm de nieve y un piso al 60 %.')+'</p>':'')+raceCrossNote(o)+raceSessions(o);
+   return '<h3>'+tx('Competición')+'</h3>'+kv('Instalación',tx('Pista de competición'))+kv('Gradas',S.RACE.capacity(o)?num(S.RACE.capacity(o))+' '+tx('plazas'):tx('Sin espacio para gradas'))+kv('Estado',tx(o.ob?'En obras':S.RACE.mode(o)==='training'?'En entrenamiento':S.RACE.active(o)?'En competición':G.sum?'Fuera de temporada':!S.openP(o)?'Cerrada':S.RACE.ready(o)?'Preparada para competir':'Uso público'))+(err?'<p class="neg">'+tx(err)+'</p>':!S.linked(o)||!S.exits(o)?'<p class="note">'+tx('Necesita un remonte de acceso y una conexión al final.')+'</p>':!G.sum&&!S.RACE.ready(o)?'<p class="note">'+tx('Para celebrar una prueba necesita al menos 20 cm de nieve y un piso al 60 %.')+'</p>':'')+raceCrossNote(o)+campLink(o)+raceSessions(o);
  }
  if(o.ob||o.prox)return '';
  const err=S.RACE.inspect(o).err, j=err?null:S.RACE.job(o);
@@ -166,12 +215,13 @@ const mejora = (m, at) => `<div class="mej"><div class="mt"><b>${tx(m.n)}</b><sp
   + (!m.t ? '' : m.enc ? `<p>${tx(m.t)}: ${L10.low(tx('Encargada'))}.</p>` : m.abre === false ? '' : `<button class="card" ${at} ${G.money < m.c ? 'disabled' : ''}><b>${tx(m.t)}</b><em>${coste(m.c)}</em><span>${tx(m.d)}${S.libreObra() ? '' : ` ${wk(m.w)}.`}</span><dl>${m.cambia.map(([k, a, b, no]) => `<div><dt>${tx(k)}</dt><dd>${a} <u>→</u> <b${no ? ' class="no"' : ''}>${b}</b></dd></div>`).join('')}</dl></button>`) + '</div>';
 const mejoresDe = o => o.ob?.k == 'nueva' || o.prox?.k == 'del' ? '' : `<h3>${tx('Mejorarlo')}</h3>` + S.mejoras(o).map(m => mejora(m, `data-a="mej" data-k="${m.k}"`)).join('');
 const ups = o => o.ob || o.prox ? '' : Object.keys(LIFTS).filter(t => S.canUp(o, t)).map(t => { const c = S.upCost(o, t), L = LIFTS[t], late = !S.cabe(L.w, o); return `<button class="card" data-a="up" data-t="${t}" ${G.money < c ? 'disabled' : ''}><b>${L.n}</b><em>${coste(c)}</em><span>${tx`${num(S.rate(t, S.R.lift[o.id].L) * 98)} viajes al día`}.${S.libreObra() ? '' : ` ${wk(L.w)}.${late ? ' ' + tx('No llega a este invierno.') : ''}`}</span></button>`; }).join('');
-const FIN = { forfaits: 'Forfaits', servicios: 'Restauración y servicios', hotel: 'Hotel', noche: 'Ambiente nocturno', premios: 'Premios', remontes: 'Remontes', pistas: 'Cuidado de pistas', personal: 'Sueldos', edificios: 'Edificios', nieve: 'Agua y luz de los cañones', verano: 'Remontes en verano', otros: 'Intereses y otros', obras: 'Obras' };
+const FIN = { rent:'Alquiler de pistas', forfaits: 'Forfaits', servicios: 'Restauración y servicios', hotel: 'Hotel', noche: 'Ambiente nocturno', premios: 'Premios', remontes: 'Remontes', pistas: 'Cuidado de pistas', personal: 'Sueldos', edificios: 'Edificios', nieve: 'Agua y luz de los cañones', verano: 'Remontes en verano', otros: 'Intereses y otros', obras: 'Obras' };
 const grandes = () => (S.works().length ? '<h3>El pueblo y el agua</h3>' + S.works().map((w, i) => `<button class="card" data-a="big" data-i="${i}" ${G.money < w.c ? 'disabled' : ''}><b>${w.t}</b><em>${coste(w.c)}</em><span>${w.d}${S.libreObra() ? '' : ` ${wk(w.w)}.${S.cabe(w.w) ? '' : ' ' + tx('No llega a este invierno.')}`}</span></button>`).join('') : '');
 const P = {
+  camps:campPanel,
   lift: () => tabs('lift') + winter() + almacen() + shop(LIFTS, 'lift'), build: () => tabs('build') + winter() + shop(BLDS, 'build') + (G.sand ? grandes() : ''),
   acc: () => { const l = G.blds.filter(b => b.road); return tabs('acc') + winter() + '<p>Con otra entrada, la gente llega repartida y no tiene que cruzar toda la estación. La carretera busca sola el camino, rodeando las pistas. Si no hay otro, pasa por debajo en un túnel.</p>' + shop(BLDS, 'acc') + (l.length ? '<h3>Tus accesos</h3>' + l.map((b, i) => `<button class="line" data-a="go" data-k="blds" data-id="${b.id}"><span>${tx`Acceso ${i + 1}`}, ${num(S.metres(S.height(b.x, b.z)))} m</span><small>${b.ob ? tx(b.ob.plan ? 'Encargada' : 'En obras') : S.useful(b) ? tx('Abierto') : tx('Sin remontes cerca: no viene nadie')}</small></button>`).join('') : ''); },
-  piste: () => { return tabs('piste') + winter() + `<p>Marca por dónde baja, tocando la montaña. El color sale solo de la pendiente.</p><div class="row tight"><button class="go" data-a="tool" data-k="piste">Trazar una pista</button></div><button class="card" data-a="tool" data-k="piste" data-t="beginner"><b>${tx('Zona de debutantes')}</b><span>${tx('Pendiente suave para aprender y dar clases.')}</span></button><button class="card" data-a="tool" data-k="piste" data-t="sled"><b>${tx('Zona de trineos')}</b><span>${tx('Bajada independiente con llegada suave.')}</span></button>` + (G.pistes.length ? '<h3>Tus pistas</h3>' + G.pistes.map(p => `<button class="line" data-a="go" data-k="pistes" data-id="${p.id}"><span><span class="dot" style="background:${S.pisteColor(p)}"></span>${esc(p.name)}</span><small>${num(S.mt(p.len))} m, ${tx`${num(S.mt(p.drop))} m de desnivel`}${S.RACE.restricted(p)?' · '+tx('Cerrada por competición'):''}</small></button>`).join('') : ''); },
+  piste: () => { return tabs('piste') + campLink() + winter() + `<p>Marca por dónde baja, tocando la montaña. El color sale solo de la pendiente.</p><div class="row tight"><button class="go" data-a="tool" data-k="piste">Trazar una pista</button></div><button class="card" data-a="tool" data-k="piste" data-t="beginner"><b>${tx('Zona de debutantes')}</b><span>${tx('Pendiente suave para aprender y dar clases.')}</span></button><button class="card" data-a="tool" data-k="piste" data-t="sled"><b>${tx('Zona de trineos')}</b><span>${tx('Bajada independiente con llegada suave.')}</span></button>` + (G.pistes.length ? '<h3>Tus pistas</h3>' + G.pistes.map(p => `<button class="line" data-a="go" data-k="pistes" data-id="${p.id}"><span><span class="dot" style="background:${S.pisteColor(p)}"></span>${esc(p.name)}</span><small>${num(S.mt(p.len))} m, ${tx`${num(S.mt(p.drop))} m de desnivel`}${S.RACE.restricted(p)?' · '+tx('Cerrada por competición'):''}</small></button>`).join('') : ''); },
   works: () => {
     const row = (k, o, t) => `<button class="line" data-a="go" data-k="${k}" data-id="${o.id}"><span>${esc(S.nom(o))}</span><small>${t}</small></button>`, l = G.lifts.filter(o => !o.ob && !o.prox), q = G.pistes.filter(o => !o.ob && !o.prox && S.jobs(o).length), b = G.blds.filter(o => !o.ob && !o.prox && BLDS[o.t] && S.jobs(o).length);
     const cal = calendario();
@@ -193,7 +243,7 @@ const P = {
   staff: () => PU.panel(),
   money: () => {
     const f = G.fin, l = G.lastFin, h = G.hist.slice(-30), mx = Math.max(1, ...h.map(r => Math.abs(r.net))), w = 308 / Math.max(h.length, 12);
-    return head('Cuentas') + `<h3>${tx('Forfait de un día:')} <span id="pv">${G.price} €</span></h3><input type="range" id="price" min="5" max="90" value="${G.price}" aria-label="Precio del forfait"><p id="pd">${priceTxt()}</p>` + temporada()
+    return head('Cuentas') + campLink() + `<h3>${tx('Forfait de un día:')} <span id="pv">${G.price} €</span></h3><input type="range" id="price" min="5" max="90" value="${G.price}" aria-label="Precio del forfait"><p id="pd">${priceTxt()}</p>` + temporada()
       + (h.length ? `<h3>Resultado por mes</h3><svg class="chart" viewBox="0 0 308 92">${h.map((r, i) => { const y = Math.abs(r.net) / mx * 44; return `<rect x="${i * w + 1}" y="${r.net < 0 ? 46 : 46 - y}" width="${w - 2}" height="${Math.max(1, y)}" fill="${r.net < 0 ? '#f0716f' : '#79c69a'}"><title>${tx`Semana ${r.d + 1}`}: ${eur(r.net)}</title></rect>`; }).join('')}<path d="M0 46h308" stroke="#9aa0ae"/></svg><p>${tx`Barra más alta: ${eur(mx)}.`}</p>` : '')
       + (l ? '<h3>El mes pasado</h3>' + Object.keys(FIN).filter(k => l[k]).map(k => kv(FIN[k], sgn(l[k]))).join('') : '') + `<h3>Este mes, por ahora</h3>` + (Object.keys(FIN).filter(k => f[k]).map(k => kv(FIN[k], sgn(f[k]))).join('') || '<p>Sin movimientos.</p>')
       + '<h3>Publicidad</h3>' + (G.ad ? `<p>${tx`En marcha: ${tx(ADS[G.ad.k].n)}. Quedan ${plural(G.ad.left,'mes','meses')}.`}</p>` : Object.entries(ADS).map(([k, a]) => `<button class="card" data-a="ad" data-k="${k}" ${G.money < a.cost ? 'disabled' : ''}><b>${a.n}</b><em>${coste(a.cost)}</em><span>${tx`+${Math.round(a.f * 100 - 100)} % de demanda durante ${a.days} semanas.`}</span></button>`).join(''))
@@ -363,8 +413,15 @@ $('sheet').addEventListener('pointerdown', () => down = true); addEventListener(
   s.addEventListener('touchmove', e => { if (!t) return; if (e.cancelable) e.preventDefault(); t.d = Math.max(0, e.touches[0].clientY - t.y); s.style.transform = `translateY(${t.d}px)`; }, { passive: false }); s.addEventListener('touchend', fin); s.addEventListener('touchcancel', fin); }
 $('sheet').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset, o = sel?.o; sfx('tap');
+  if(a.a==='camps')return show('camps');
+  if(a.a==='camp-yes'||a.a==='camp-no'){
+    const err=camps.answer(+a.id,a.a==='camp-yes');
+    if(err)return raceNotice(err);
+    return show('camps');
+  }
+  if(a.a==='camp-cancel')return ask('Cancelar reserva','Si cancelas, no cobrarás el alquiler.','Volver','Cancelar reserva',()=>{camps.cancel(+a.id);show('camps');});
   if(a.a==='race-convert')return convertRaceCourse(sel?.kind==='pistes'?o:null);
-  if(a.a==='race-session'&&sel?.kind==='pistes'){const e=S.RACE.toggle(o,a.mode||'race');if(e)return raceNotice(e);V.sync();return show(panel,true);}
+  if(a.a==='race-session'&&sel?.kind==='pistes'){const e=S.RACE.toggle(o);if(e)return raceNotice(e);V.sync();return show(panel,true);}
   if (a.a == 'close') return show(null);
   if (a.a == 'tool') { const so = sel?.kind == 'solar' && o; show(null); setTool({ k: a.k, t: a.t }); const s = so && sols.find(s => s.i == so.i); if (s?.ok) { ponSol(s); refresh(); pins(true); framed(); } return; }
   if (a.a == 'contrata') { S.contrata(G.blds.find(b => b.id == a.id), +a.n); zonas(); } if (a.a == 'puesto') PU.k = a.k;
@@ -372,7 +429,7 @@ $('sheet').onclick = e => {
   if (a.a == 'ad') S.advert(a.k); if (a.a == 'loan') S.loan(+a.n); if (a.a == 'money') return show('money');
   if (a.a == 'save') { store(true); toast('Partida guardada.'); } if (a.a == 'mute') sonido(); if (a.a == 'quit') return portada(); if (a.a == 'tuto') { portada(); return TU.abre(); }
   if (a.a == 'night' && sel?.kind=='pistes') S.setNight(o);
-  if (a.a == 'toggle') { o.closed = !o.closed; S.rebuild(); V.paint(); } if (a.a == 'ride' && o.use!=='sled' && !S.RACE.reserved(o)) return ride(o);
+  if (a.a == 'toggle') { if(sel?.kind==='pistes'&&!o.closed&&G.camps.booking?.pisteId===o.id)return raceNotice(tx('Hay una reserva para estas fechas.')); o.closed = !o.closed; S.rebuild(); V.paint(); } if (a.a == 'ride' && o.use!=='sled' && !S.RACE.reserved(o)) return ride(o);
   if (a.a == 'elige') { S.elige(a.t); return show(G.elige > 0 ? 'nuevo' : null); } if (a.a == 'vende') S.vende(+a.i); if (a.a == 'anula') { const p = o.ob?.plan; S.cancela(sel.kind, o); if (p) return; }
   if(a.a==='widthedit'){show(null);setTool({k:'piste',resize:o});return;} if (a.a == 'mueve') { const r = o.a || 0; show(null); setTool({ k: 'build', t: o.t, mv: o, pts: [[o.x, o.z]] }); rot = r; refresh(); return framed(); } if (a.a == 'retraza') { const p = thin(o.pts, 1.2); show(null); setTool({ k: 'piste', re: o, pts: p, ini: String(p) }); return framed(); }
   if (a.a == 'plano') { b.disabled = true; setTimeout(() => MAPA.share().catch(() => { }).then(() => b.disabled = false), 30); return; }

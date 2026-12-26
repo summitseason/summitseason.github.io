@@ -261,11 +261,59 @@ function stand(parent,B,f,area,active,capacity,mode){
  B.put(at(back,z),h+.73,.07,.43,sw,ink,r);
  label(parent,at(back-.04,z),h+.73,sw*.97,.38,facing,mode==='race'?'LIVE':active?'TRAINING':'TIMING','',ink);
 }
+// Cada posición de paso sale de los dos palos interiores reales. Se añaden
+// puntos intermedios del eje para respetar los virajes de la propia pista.
+function teamPath(p,panels){
+ const end=p.pts.length-1,marks=[{i:1,x:0}];
+ for(let k=0;k<panels.length;k+=2){
+  const u=panels[k],f=C.frame(p,u.i),mid=mix(u.a,panels[k+1].a,.5);
+  marks.push({i:u.i,x:(mid[0]-f.q[0])*f.n[0]+(mid[1]-f.q[1])*f.n[1]});
+ }
+ marks.push({i:end-3,x:0},{i:end-.5,x:0});
+ const points=[];
+ for(let k=1;k<marks.length;k++){
+  const a=marks[k-1],b=marks[k],n=Math.max(1,Math.ceil(b.i-a.i));
+  for(let j=0;j<n;j++){
+   const t=j/n,q=C.frame(p,a.i+t*(b.i-a.i)).at(a.x+(b.x-a.x)*t*t*(3-2*t));
+   points.push(new T.Vector3(q[0],0,q[1]));
+  }
+ }
+ const last=C.frame(p,end-.5).q;points.push(new T.Vector3(last[0],0,last[1]));
+ const path=new T.CatmullRomCurve3(points);
+ path.arcLengthDivisions=Math.max(100,points.length*6);
+ return {path,length:path.getLength(),p};
+}
+V.raceRiders=put=>{
+ const G=S.G,r=G.camps?.booking;
+ if(!r?.started||!group||G.raceSession?.contract!==r.id)return;
+ const t=group.children.find(o=>o.userData.team?.p.id===r.pisteId)?.userData.team;
+ if(!t||!C.active(t.p))return;
+ const {path,length,p}=t,training=r.mode==='training';
+ for(let i=0;i<r.coaches;i++){
+  const f=C.frame(p,2+(p.pts.length-6)*(i+.5)/r.coaches),q=f.at((i%2?-1:1)*(f.w-.14));
+  put('paseo',q[0],y(q),q[1],towards(q,f.q),0,0,.4,4100+i,2);
+ }
+ const n=training?Math.min(r.athletes,Math.max(1,Math.floor(length/12))):1;
+ const lap=length+3;
+ for(let j=0;j<n;j++){
+  const s=((G.t-r.since)*(training?3.9:4.7)+lap*j/n)%lap;
+  if(s<0||s>length)continue;
+  const at=d=>path.getPointAt(S.clamp((s+d)/length,0,1));
+  const a=at(-.32),b=at(.32),q=at(0),d=Math.hypot(b.x-a.x,b.z-a.z);
+  const pitch=Math.atan2(S.height(a.x,a.z)-S.height(b.x,b.z),d||1);
+  const bend=(q.x-a.x)*(b.z-q.z)-(q.z-a.z)*(b.x-q.x),lean=S.clamp(-bend*18,-.34,.34);
+  put('ski',q.x,S.height(q.x,q.z),q.z,Math.atan2(b.x-a.x,b.z-a.z),lean,pitch,S.clamp(.5-lean*1.6,0,1),4200+j,3+r.tier);
+ }
+};
 function build(p,parent){
  const l=C.inspect(p).layout||C.layout(p),B=batch(parent),active=C.active(p);
  const others=S.G.pistes.filter(q=>q!==p);
  net(parent,B,p,l,active,others);gantry(parent,B,l.start,'START',false,active);gantry(parent,B,l.finish,'FINISH',true,active);
  hut(parent,B,l.start,l.hut);gates(parent,p,l,active);stand(parent,B,l.finish,l.stand,active,C.capacity(p),C.mode(p));
+ if(active&&S.G.raceSession?.contract){
+  const doors=parent.getObjectByName('race-slalom-gates');
+  if(doors)parent.userData.team=teamPath(p,doors.userData.panels);
+ }
  if(active)for(const q of C.crossings(p))for(const f of C.barriers(p,q))crossingBarrier(parent,B,f);
  B.out();
  return parent;
