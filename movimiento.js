@@ -17,6 +17,9 @@ function visitantes() {
   for (const [g, e] of K) { e.visto = 0; } for (const g of R.guests) { if (sinver(g)) continue; let e = K.get(g);
     if (!e) { const hx = g.bajo ? g.bajo[0] : 0, hz = g.bajo ? g.bajo[1] : 0; K.set(g, e = copia(g, { hx, hz, gx: g.x, gz: g.z, dir: g.dir })); }
     else { const x = g.x - e.gx, z = g.z - e.gz, d = Math.hypot(x, z); if (d > .35 + D * 42 && d < 45) { e.hx -= x; e.hz -= z; } } // un salto en las cuentas se ve como unos pasos
+    // En pista la simulación ya interpola el trazado. Un desplazamiento residual
+    // al bajar de la silla o cambiar de pista recortaría la curva en pantalla.
+    if (g.st == 'ski') e.hx = e.hz = 0;
     e.gx = g.x; e.gz = g.z; e.visto = 1; const h = Math.hypot(e.hx, e.hz), k = h > .02 ? Math.max(0, h - SALTO * D) / h : 0; e.hx *= k; e.hz *= k; let a = g.dir - e.dir; a = Math.atan2(Math.sin(a), Math.cos(a)); e.dir += a * Math.min(1, D * 9); e.x = g.x + e.hx; e.z = g.z + e.hz; }
   for (const [g, e] of K) if (!e.visto) K.delete(g);
 }
