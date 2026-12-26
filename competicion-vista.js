@@ -1,7 +1,7 @@
 // Equipamiento fijo de competición sobre el mismo relieve y anchura que la pista.
 (function(root){
 const T=root.THREE,S=root.SIM,C=S.RACE,V=root.VIEW;
-const colors={navy:0x263e57,white:0xf3f6f7,metal:0x8799aa,dark:0x333e48,orange:0xf36d35,red:0xd74743,blue:0x287ebc,wood:0x735b47,glass:0x64879a,seat:0x436d91};
+const colors={navy:0x34434c,white:0xe9ece9,metal:0x8e9697,dark:0x41494b,orange:0xd54d2e,red:0xbe3c37,blue:0x336ba2,wood:0x8a7863,glass:0x68828a,seat:0x48677a,deck:0x7d807d,stone:0x848582,roof:0x475354};
 const linear=c=>new T.Color(c).convertSRGBToLinear(),mat=c=>new T.MeshStandardMaterial({color:linear(c),roughness:.82});
 const y=q=>S.height(...q),v=(q,h)=>new T.Vector3(q[0],h,q[1]);
 const plus=(a,b,k)=>[a[0]+b[0]*k,a[1]+b[1]*k];
@@ -12,36 +12,104 @@ function batch(parent){
  const boxes=new Map(),tmp=new T.Object3D();
  const put=(q,h,w,z,d,color,rot=0)=>{if(!boxes.has(color))boxes.set(color,[]);tmp.position.set(q[0],h,q[1]);tmp.rotation.set(0,rot,0);tmp.scale.set(w,z,d);tmp.updateMatrix();boxes.get(color).push(tmp.matrix.clone());};
  const pole=(q,h,c,w=.065)=>put(q,y(q)+h/2,w,h,w,c);
- const out=()=>{for(const [c,a] of boxes){const m=new T.InstancedMesh(new T.BoxBufferGeometry(1,1,1),mat(c),a.length);a.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.frustumCulled=false;parent.add(m);}};
- return {put,pole,out};
+ const out=()=>{for(const [c,a] of boxes){const m=new T.InstancedMesh(new T.BoxBufferGeometry(1,1,1),mat(c),a.length);a.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;parent.add(m);}};
+ const beam=(a,b,w,c,d=w)=>{const dir=b.clone().sub(a);if(dir.length()<.001)return;if(!boxes.has(c))boxes.set(c,[]);tmp.position.copy(a).add(b).multiplyScalar(.5);tmp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.clone().normalize());tmp.scale.set(w,dir.length(),d);tmp.updateMatrix();boxes.get(c).push(tmp.matrix.clone());};
+ return {put,pole,beam,out};
 }
-function label(parent,q,h,w,high,rot,title,subtitle,background=colors.navy){
+function label(parent,q,h,w,high,rot,title,subtitle,background=colors.navy,kind='race-sign'){
  // No logos de federaciones; las mismas placas sirven en todos los idiomas.
  let material;
  if(typeof document!=='undefined'){
    const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');
-   if(g){g.fillStyle='#'+background.toString(16).padStart(6,'0');g.fillRect(0,0,512,128);g.fillStyle='#fbfcff';g.font='800 52px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(title,256,subtitle?45:64,482);if(subtitle){g.font='600 25px sans-serif';g.fillText(subtitle,256,98,480);}g.fillStyle='#ee7646';g.fillRect(0,121,512,7);const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;material=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});}
+   if(g){g.fillStyle='#'+background.toString(16).padStart(6,'0');g.fillRect(0,0,512,128);g.fillStyle='#fbfcff';g.font='bold 73px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(title,256,subtitle?45:64,482);if(subtitle){g.font='600 25px sans-serif';g.fillText(subtitle,256,98,480);}const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;material=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});}
  }
  if(!material)material=mat(background);
- const mesh=new T.Mesh(new T.PlaneBufferGeometry(w,high),material);mesh.position.copy(v(q,h));mesh.rotation.y=rot;parent.add(mesh);
+ const mesh=new T.Mesh(new T.PlaneBufferGeometry(w,high),material);mesh.position.copy(v(q,h));mesh.rotation.y=rot;mesh.name=kind;mesh.userData.label={title,subtitle,background};parent.add(mesh);
 }
-function net(parent, B,p,layout,active,others){
- const vs=[],uv=[],ix=[],n=layout.n;
+// Un metro de equipamiento usa la misma escala que las personas de view.js.
+const M=.24, red=0xd42537, blue=0x1856bd, ink=0x162f46, teal=0x137677;
+
+const towards=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1]);
+const mix=(a,b,u)=>a.map((x,j)=>x+(b[j]-x)*u);
+const cloth=(parent,name)=>{
+ const xyz=[],rgb=[],idx=[];
+ function quad(a,b,c,d,col){
+  const k=xyz.length/3,shade=linear(col);
+  for(const p of [a,b,c,d]){xyz.push(p.x,p.y,p.z);rgb.push(shade.r,shade.g,shade.b);}
+  idx.push(k,k+1,k+2,k,k+2,k+3);
+ }
+ function out(){
+  if(!idx.length)return;
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(idx);g.computeVertexNormals();
+  const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.89}));mesh.name=name;mesh.castShadow=true;parent.add(mesh);
+ }
+ return {quad,out};
+};
+function gates(parent,p,layout,active){
+ if(!active)return;
+ const group=new T.Group();group.name='race-slalom-gates';const B=batch(group),fabric=cloth(group,'gs-panels'),panels=[];
+ // Separa las puertas por distancia recorrida, independientemente de la densidad de puntos.
+ const last=layout.n-3,dist=[0];for(let j=1;j<=last;j++)dist.push(dist[j-1]+S.dist(...p.pts[j-1],...p.pts[j]));
+ const from=dist[1]+2.7,to=dist[last]-3.2,count=Math.max(2,Math.floor((to-from)/(M*20))+1);
+ let j=2;
+ for(let k=0;k<count;k++){
+   const u=k/(count-1),s=from+(to-from)*u;
+   while(j<last&&dist[j]<s)j++;
+   const i=j-1+(s-dist[j-1])/(dist[j]-dist[j-1]||1),f=C.frame(p,i);
+   const color=k%2?blue:red,width=.75*M,high=.50*M;
+   const gap=S.clamp(1.13+.14*Math.cos(k*1.6)+.14*(f.w-1.55),4*M,8*M);
+   const swing=Math.max(0,Math.min(f.w-gap/2-width-.17,.64));
+   const center=(k%2?1:-1)*swing*(k===count-1?.20:.93+.07*Math.sin(k*2));
+   for(const side of [-1,1]){
+     const x=center+side*gap/2,a=f.at(x),b=f.at(x+side*width);
+     for(const q of [a,b]){
+       B.pole(q,1.8*M,color,.008);B.put(q,y(q)+.025,.011,.05,.011,0xb6cf45);
+     }
+     // El paño se adapta al peralte y cede ligeramente entre los dos palos.
+     const edge=(u,z)=>{const q=f.at(x+side*width*u,.009*Math.sin(Math.PI*u));return v(q,y(a)*(1-u)+y(b)*u+M+z*high-.005*Math.sin(Math.PI*u));};
+     for(let j=0;j<4;j++){const u=j/4,t=u+.25;fabric.quad(edge(u,0),edge(t,0),edge(t,1),edge(u,1),color);}
+     panels.push({a,b,color,gap,index:k,i});
+   }
+ }
+ group.userData.panels=panels;B.out();fabric.out();parent.add(group);
+}
+// Tramos de red según el exterior de los virajes, los cruces y el recinto de llegada.
+function net(parent,B,p,layout,active,others){
+ const vs=[],uv=[],ix=[],n=layout.n,points=[],ads=[],finish=n-3;
+ const f=i=>C.frame(p,i);
  for(const side of [-1,1]){
-  let length=0,last=null,prev=-1;
-  // Fuera de una prueba se abren las redes donde pasa otra pista.
-  // El acceso y el espacio de frenado quedan libres en ambos modos.
-  for(let i=2;i<=n-3;i++){
-   const f=C.frame(p,i),q=f.at(side*(f.w+.28)),h=y(q)+.04;
-   if(!active&&C.netGap(p,i,side,others)){last=null;prev=-1;continue;}
-   if(last&&!active&&C.netGap(p,i-.5,side,others)){last=null;prev=-1;}
-   if(last)length+=S.dist(...last,...q);
-   const j=vs.length/3;
-   vs.push(q[0],h,q[1],q[0],h+.72,q[1]);uv.push(length/.56,0,length/.56,1);
-   if(prev>=0)ix.push(prev,prev+1,j,j,prev+1,j+1);
-   B.pole(q,.84,colors.orange,.08);last=q;prev=j;
+  const mask=new Set(),cross=new Set(),gaps=new Set();
+  for(let i=2;i<=n-2;i++){
+   const a=f(i-1),b=f(i+1),mid=f(i),turn=a.t[0]*b.t[1]-a.t[1]*b.t[0];
+   const q=mid.at(side*(mid.w+.28)),edge=mid.at(side*(mid.w+1.35));
+   if(C.netGap(p,i,side,others)||C.netGap(p,i-.5,side,others))cross.add(i);
+   const risk=side*turn<-.12||y(q)-y(edge)>.72;
+   if(risk)for(let k=i-1;k<=i+1;k++)mask.add(k);
+   if(i>=finish-(side===layout.stand?.side?3:2))mask.add(i);
+  }
+  for(const i of cross)for(let k=i-1;k<=i+1;k++){if(active)mask.add(k);else gaps.add(k);}
+  const end=n-2,edge=i=>{const a=f(i);return a.at(side*(a.w+.28));};
+  let prev=-1,len=0,run=0;
+  for(let i=2;i<end;i++){
+   if(!mask.has(i)||gaps.has(i)||gaps.has(i+1)){prev=-1;run=0;continue;}
+   const a=edge(i),b=edge(i+1),d=S.dist(...a,...b);
+   const post=q=>{const h=y(q)+.012,k=vs.length/3;vs.push(q[0],h,q[1],q[0],h+.40,q[1]);uv.push(len/.37,0,len/.37,1);B.pole(q,.445,colors.orange,.021);return k;};
+   if(prev<0)prev=post(a);const steps=Math.max(1,Math.ceil(d/1.26));
+   for(let j=1;j<=steps;j++){len+=d/steps;const q=mix(a,b,j/steps),k=post(q);ix.push(prev,prev+1,k,k,prev+1,k+1);prev=k;}
+   points.push({side,i});
+   if(C.mode(p)==='race'&&d>1.05&&(i===finish-1||i===finish||i<finish-3&&run===0&&ads.length<6)){
+     const q=mix(a,b,.5),r=towards(a,b)+side*Math.PI/2,along=towards(a,b),w=Math.min(1.6,d*.84);
+     const face=[Math.sin(r),Math.cos(r)],h=Math.max(y(q),y(mix(a,b,.18)),y(mix(a,b,.82)))+.17;
+     const center=plus(q,face,.046),idx=(ads.length+(side>0?1:0))%3;
+     const brand=['SUMMIT  SEASON','PIPPIN','BOX BOX'][idx],bg=[ink,teal,0xaf2636][idx];
+     B.put(center,h,w,.29,.032,bg,r);
+     for(const t of [-.42,.42]){const k=plus(center,[Math.sin(along),Math.cos(along)],w*t);B.beam(v(k,y(k)),v(k,h),.025,colors.dark);}
+     ads.push({q:plus(center,face,.019),h,w,r,brand,bg});
+   }
+   run++;
   }
  }
+ for(const a of ads)label(parent,a.q,a.h,a.w,.286,a.r,a.brand,'',a.bg,'sponsor');
  if(!ix.length)return;
  const count=64,data=new Uint8Array(count*count*4);
  for(let j=0;j<count;j++)for(let i=0;i<count;i++){
@@ -50,46 +118,57 @@ function net(parent, B,p,layout,active,others){
  }
  const tex=new T.DataTexture(data,count,count,T.RGBAFormat);tex.wrapS=T.RepeatWrapping;tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
- const m=new T.Mesh(g,new T.MeshStandardMaterial({color:linear(colors.orange),map:tex,side:T.DoubleSide,alphaTest:.42,roughness:.91}));parent.add(m);
+ const m=new T.Mesh(g,new T.MeshStandardMaterial({color:linear(colors.orange),map:tex,side:T.DoubleSide,alphaTest:.42,roughness:.91}));m.name='safety-nets';m.userData.sections=points;parent.add(m);
 }
-function gantry(parent,B,f,title,finish=false){
- const r=angle(f),w=f.w+.18,c=f.q,ground=y(c),h=Math.max(ground,y(f.at(-w)),y(f.at(w)))+(finish?1.48:1.26);
+function gantry(parent,B,f,title,finish=false,active=false){
+ const r=angle(f),w=f.w+.18,c=f.q;
+ const h=Math.max(...[-1,-.5,0,.5,1].map(x=>y(f.at(x*w))))+(finish?1.12:.94);
+ const half=.051;
  for(const side of [-1,1]){
-   const q=f.at(w*side),base=y(q);B.put(q,(base+h)/2,.18,h-base,.2,colors.navy,r);
-   B.put(q,base+.34,.31,.68,.33,colors.red,r);
-   B.put(q,base+.06,.57,.12,.49,colors.metal,r);
-   B.put(f.at(side*(w-.12),.20),base+.30,.12,.60,.13,colors.dark,r); // cellule de chronométrage
+  const q=f.at(side*w),g=y(q);
+  for(const d of [-half,half]){const a=f.at(side*w,d);B.beam(v(a,g),v(a,h+.08),.035,colors.metal);}
+  B.put(q,g+.035,.24,.07,.25,colors.stone,r);
+  B.put(q,g+.25,.17,.46,.17,active?red:ink,r);
+  B.put(q,g+.43,.174,.022,.174,colors.white,r);
+  const cell=f.at(side*(w-.12),.12);B.pole(cell,.26,colors.dark,.028);B.put(cell,y(cell)+.253,.057,.046,.048,ink,r);
+  if(active){B.put(q,(g+h)/2,.155,h-g,.145,ink,r);B.put(q,g+.29,.18,.52,.18,red,r);}
  }
- B.put(c,h,2*w+.2,.38,.16,colors.navy,r);
- B.put(c,h-.13,2*w+.2,.055,.18,colors.orange,r);
- label(parent,f.at(0,-.091),h,Math.min(w*1.95,4.2),.34,r+Math.PI,title,'');
- label(parent,f.at(0,.091),h,Math.min(w*1.95,4.2),.34,r,title,'');
- // Petit trait de chronométrage au sol, suit le relief sans barrer la piste.
- for(let i=0;i<18;i++){
-   const q=f.at((i/17-.5)*(2*w-.45));B.put(q,y(q)+.024,(2*w-.45)/18+.02,.035,.16,i%2?colors.white:finish?colors.dark:colors.red,r);
+ for(const dh of [-.08,.08])B.put(c,h+dh,2*w+.035,.029,.105,colors.metal,r);
+ const n=Math.ceil(w*6);for(let i=0;i<n;i++)B.beam(v(f.at(-w+i*2*w/n),h+(i%2?.08:-.08)),v(f.at(-w+(i+1)*2*w/n),h+(i%2?-.08:.08)),.021,colors.metal);
+ const width=active?2*w+.17:Math.min(w,1.6),size=active?.32:.20;
+ B.put(c,h,width,size,.14,ink,r);
+ for(const side of [-1,1]){
+   const face=side===1?r:r+Math.PI;
+   label(parent,f.at(0,side*.074),h,Math.min(1.23,width),size,face,title,'',ink);
+   if(active){
+    for(const dir of [-1,1]){
+     const span=(width-1.23)/2,offset=dir*(.615+span/2);
+     B.put(f.at(offset,side*.074),h,span,size,.014,red,r);
+     label(parent,f.at(offset,side*.084),h,Math.min(1.61,span-.02),size*.87,face,'SUMMIT SEASON','',red);
+    }
+   }
+ }
+ if(active&&finish){
+  // La línea teñida de azul sigue exactamente el relieve entre las células.
+  const stripe=cloth(parent,'finish-line'),pt=(x,z)=>{const q=f.at(x,z);return v(q,y(q)+.023);};
+  for(let i=0;i<42;i++){const a=(w-.12)*(2*i/42-1),b=a+2*(w-.12)/42;stripe.quad(pt(a,-.032),pt(a,.032),pt(b,.032),pt(b,-.032),0x488dc1);}
+  stripe.out();
  }
 }
 function hut(parent,B,f,area){
- if(!area)return;
- const q=area.q,r=angle(f),h=Math.max(y(q),y(plus(q,area.t,-.7)),y(plus(q,area.t,.7)))+.05;
- B.put(q,h+.46,1.42,.84,1.76,colors.wood,r);
- B.put(q,h+.94,1.61,.14,1.93,colors.navy,r);
- B.put(plus(q,area.n,-area.side*.73),h+.54,.045,.45,1.12,colors.glass,r);
- B.put(plus(q,area.t,.9),h+.46,.55,.72,.045,colors.dark,r);
- B.put(plus(q,area.t,-.92),h+.5,.66,.42,.045,colors.glass,r);
- B.put(q,h+.065,1.63,.13,1.98,colors.metal,r);
- const f1=plus(q,area.t,.99);label(parent,f1,h+.9,.94,.18,r,'START','');
-}
-function gates(B,p,layout,active,others){
- const n=layout.n;
- // Alternancia rojo/azul, parejas de postes y panel, nunca una barra rígida cruzando el carril.
- for(let i=3,k=0;i<n-4;i+=2,k++){
-   if(!active&&C.gateGap(p,i,others))continue;
-   const f=C.frame(p,i),side=k%2?-1:1,c=k%2?colors.blue:colors.red,center=side*Math.min(f.w*.45,.95),half=Math.min(.36,f.w*.20),a=f.at(center-half),b=f.at(center+half),q=f.at(center),h=Math.max(y(a),y(b));
-   B.pole(a,.72,c,.037);B.pole(b,.72,c,.037);
-   B.put(q,h+.49,half*2,.24,.036,c,angle(f));
-   B.put(q,h+.57,half*1.55,.032,.039,colors.white,angle(f));
- }
+ if(!area)return;const q=area.q,r=angle(area),h=Math.max(...[-.64,.64].flatMap(a=>[-.78,.78].map(b=>y(plus(plus(q,area.n,a),area.t,b)))))+.035;
+ const at=(a,b)=>plus(plus(q,area.n,a),area.t,b);
+ // Local timber chalet with a pitched sheet-metal roof and glazed timing window.
+ B.put(q,h+.43,1.32,.8,1.63,colors.wood,r);B.put(q,h+.06,1.46,.12,1.77,colors.stone,r);
+ for(const a of [-.64,.64])for(const b of [-.78,.78]){const pos=at(a,b),g=y(pos); B.put(pos,(g+h)/2,.14,Math.max(.06,h-g),.14,colors.stone,r);}
+ for(let j=0;j<7;j++)for(const a of [-.665,.665])B.put(at(a,0),h+.15+j*.10,.027,.014,1.63,colors.dark,r);
+ B.put(at(-area.side*.674,0),h+.53,.035,.43,.94,colors.dark,r);B.put(at(-area.side*.696,0),h+.53,.026,.35,.85,colors.glass,r);
+ B.put(at(0,.825),h+.42,.48,.67,.032,colors.dark,r); B.put(at(0,-.825),h+.53,.64,.34,.036,colors.glass,r);
+ const vs=[];function tri(a,b,c){vs.push(...a.toArray(),...b.toArray(),...c.toArray());}
+ const A=v(at(-.76,-.94),h+.83),B0=v(at(.76,-.94),h+.83),C0=v(at(0,-.94),h+1.15),D=v(at(-.76,.94),h+.83),E=v(at(.76,.94),h+.83),F=v(at(0,.94),h+1.15);
+ tri(A,C0,D);tri(D,C0,F);tri(C0,B0,E);tri(C0,E,F);tri(A,B0,C0);tri(D,F,E);
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vs,3));geo.computeVertexNormals();const roof=mat(colors.roof);roof.side=T.DoubleSide;parent.add(new T.Mesh(geo,roof));
+ for(let j=0;j<7;j++){const b=-.94+j*.31;for(const a of [-.76,.76])B.beam(v(at(a,b),h+.84),v(at(0,b),h+1.16),.018,colors.metal);}
 }
 function crossingBarrier(parent,B,f){
  const r=angle(f),w=f.w+.12,h=Math.max(y(f.at(-w)),y(f.at(0)),y(f.at(w)))+.5;
@@ -99,85 +178,94 @@ function crossingBarrier(parent,B,f){
  label(parent,f.at(0,.06),h+.22,Math.min(w*1.6,2.4),.23,r,'CLOSED','RACE',colors.red);
  label(parent,f.at(0,-.06),h+.22,Math.min(w*1.6,2.4),.23,r+Math.PI,'CLOSED','RACE',colors.red);
 }
-function compactStand(parent,B,area,active){
- const {q,t,n,side,w,l,variant}=area,r=angle(area),rows=variant==='terrace'?2:3;
- const at=(a,b)=>plus(plus(q,n,a*side),t,b);
- const h=Math.max(...[-w/2,w/2].flatMap(a=>[-l/2,0,l/2].map(b=>y(at(a,b)))))+.09;
- const depth=w/rows,step=.22,colorsSeats=[colors.blue,colors.navy,colors.red,colors.orange];
- for(let row=0;row<rows;row++){
-   const x=-w/2+(row+.5)*depth,base=h+.12+row*step;
-   B.put(at(x,0),base-.08,depth,.16,l,colors.metal,r);
-   for(const z of [-l*.36,l*.36]){
-     B.put(at(x,z),base+.12,depth*.62,.12,l*.24,colors.seat,r);
-     B.put(at(x+depth*.26,z),base+.25,.055,.28,l*.24,colors.navy,r);
-   }
-   for(const z of [-l*.43,0,l*.43]){
-     const pos=at(x,z),ground=y(pos);
-     B.put(pos,(ground+base)/2,.09,Math.max(.09,base-ground),.09,colors.dark,r);
-   }
-   B.put(at(x,0),base+.015,depth,.07,l*.20,colors.white,r);
-   for(const z of [-l*.49,l*.49]){
-     B.put(at(x,z),base+.28,.055,.52,.06,colors.dark,r);
-     B.put(at(x,z),base+.52,depth,.04,.05,colors.metal,r);
-   }
-   if(active)for(let k=0;k<Math.floor(l/.46);k++){
-     const z=-l*.44+k*.46;if(Math.abs(z)<l*.115)continue;
-     const pos=at(x-.05,z);B.put(pos,base+.29,.20,.27,.15,colorsSeats[(k+row)%4],r);
-     B.put(pos,base+.49,.14,.14,.13,0xe5c1a6,r);B.put(pos,base+.56,.15,.07,.15,colors.dark,r);
-   }
- }
- // Rear guardrail, visible entrance stair, elevated supports and race timing display.
- const back=at(w*.48,0);B.put(back,h+rows*step+.35,.065,.40,l,colors.navy,r);
- label(parent,at(w*.51,0),h+rows*step+.35,l*.86,.31,r-side*Math.PI/2,'SUMMIT SEASON','');
- const screen=at(w*.24,-l*.35);B.put(screen,h+rows*step+.82,.11,.62,l*.32,colors.dark,r);
- label(parent,at(w*.17,-l*.35),h+rows*step+.82,l*.29,.49,r+side*Math.PI/2,active?'RACE':'TIMING',active?'LIVE':'00:00.00');
- // Stairs on the approach side descend to terrain instead of leaving an elevated deck floating.
- const front=at(-w*.48,0),ground=y(front),rise=Math.max(0,h-ground);
- const steps=Math.max(1,Math.ceil(rise/.20));
- for(let k=0;k<Math.min(steps,10);k++){const d=(k+.5)*Math.min(.24,w*.38/steps),px=at(-w*.48+d,0);B.put(px,h-(k+.5)*rise/steps,.25,.13,l*.17,colors.metal,r);}
-}
-function stand(parent,B,f,area,active,capacity){
+function stand(parent,B,f,area,active,capacity,mode){
  if(!area)return;
- if(area.variant&&area.variant!=='full')return compactStand(parent,B,area,active);
- const q=area.q,side=area.side,t=area.t,n=area.n,r=angle(area),h=Math.max(y(q),...[-1.25,1.25].flatMap(a=>[-3.1,3.1].map(b=>y(plus(plus(q,n,a),t,b)))))+.06;
- const at=(a,b)=>plus(plus(q,n,a*side),t,b);
- // Grada modular metálica, cinco filas escalonadas, pasillo central y protección.
- for(let row=0;row<5;row++){
-   const x=-1.05+row*.48,base=h+.15+row*.22,center=at(x,0);
-   B.put(center,base-.12,.49,.20,6.52,colors.metal,r);
-   for(const z of [-1.77,1.77]){
-     const p=at(x,z);B.put(p,base+.11,.29,.12,2.95,colors.seat,r);
-     B.put(at(x+.16,z),base+.26,.065,.30,2.95,colors.navy,r);
-   }
-   for(const z of [-3.02,0,3.02]){
-     const p=at(x,z),g=y(p);B.put(p,(g+base)/2,.09,Math.max(.13,base-g),.09,colors.dark,r);
-   }
-   if(active){
-     for(let j=0;j<12;j++){
-       if(j===5||j===6)continue;
-       const p=at(x-.045,-2.86+j*.52),k=(j*17+row*13)%6,c=[colors.orange,colors.blue,colors.navy,colors.red,0x829c68,0xddd5bb][k];
-       if((j+row*3)%5===0)continue;
-       B.put(p,base+.34,.20,.27,.15,c,r);B.put(p,base+.54,.135,.14,.13,0xe5c1a6,r);B.put(p,base+.61,.15,.07,.15,colors.dark,r);
-     }
-   }
+ const {q,t,n,side,w,l,variant}=area,r=angle(area),at=(x,z)=>plus(plus(q,n,x*side),t,z);
+ const rows=variant==='terrace'?2:variant==='compact'?3:5;
+ const banks=variant==='full'?4:2,cols=capacity/(banks*rows),lane=variant==='full'?.34:.27;
+ const length=(l-lane*(banks-1)-.12)/banks,depth=(w-.08)/rows,step=.115;
+ const front=-w/2+.04,back=w/2-.04,bankHeights=[],crowd=[],flags=cloth(parent,'supporter-flags');
+ const facing=Math.atan2(-n[0]*side,-n[1]*side);
+ function flag(pos,h,k){
+  const angle=r+.36+.14*Math.sin(k),len=.235,up=h+.55+.055*Math.sin(k*2),origin=plus(pos,n,-side*.065);
+  B.beam(v(origin,h+.21),v(origin,up+.012),.008,colors.dark);
+  const stripes=[[0xc72538,0xf5c63c,0xc72538],[0x154486,0xffffff,0xdb3740],[0x168359,0xffffff,0xbf253b],[0xe43b39,0xffffff,0xe43b39],[0x22252c,0xd53535,0xf6bc42]][k%5];
+  const p=(u,a)=>{const a0=angle+.25*Math.sin(u*5+k),z=plus(origin,[Math.sin(a0),Math.cos(a0)],len*u);return v(z,up-.14*a-.027*u+.01*Math.sin(u*6));};
+  const vert=k%5===1||k%5===2;
+  for(let j=0;j<9;j++)for(let m=0;m<3;m++)flags.quad(p(j/9,m/3),p((j+1)/9,m/3),p((j+1)/9,(m+1)/3),p(j/9,(m+1)/3),stripes[vert?Math.floor(j/3):m]);
  }
- // Stairway, handrails and back fascia.
- for(let i=0;i<5;i++){
-   const c=at(-1.05+i*.48,0);B.put(c,h+.15+i*.22,.48,.12,.50,colors.white,r);
+ // Cada bancada se escalona por separado sobre una base de piedra con lamas de madera.
+ for(let b=0;b<banks;b++){
+  const z0=-l/2+.06+b*(length+lane),z1=z0+length,z=(z0+z1)/2;
+  let base=-Infinity;
+  for(let i=0;i<rows;i++)for(const dz of [z0,z,z1])for(const x of [front+i*depth,front+(i+1)*depth])base=Math.max(base,y(at(x,dz))-i*step);
+  base+=.065;bankHeights.push(base);
+  for(let i=0;i<rows;i++){
+   const x=front+(i+.5)*depth,h=base+i*step;
+   const bed=Math.min(...[z0,z,z1].flatMap(a=>[x-depth*.5,x+depth*.5].map(b=>y(at(b,a)))))-.045;
+   B.put(at(x,z),(h+bed)/2,depth,h-bed,length,colors.stone,r);
+   B.put(at(x,z),h,depth+.003,.038,length+.004,colors.deck,r);
+   B.put(at(x-depth*.46,z),h-.022,.04,.07,length,colors.wood,r);
+   for(const a of [z0,z1]){
+    B.put(at(x,a),h+.14,.018,.28,.018,colors.dark,r);
+    if(i)B.beam(v(at(x-depth,a),h+.28-step),v(at(x,a),h+.28),.018,colors.metal);
+    for(let j=0;j<3;j++){
+     const px=x+depth*(j-1)/3,ground=y(at(px,a));
+     if(h-ground>.10)B.put(at(px,a),(ground+h)/2,depth*.29,h-ground,.022,colors.wood,r);
+    }
+   }
+   for(let j=0;j<cols;j++){
+    const zz=z0+(j+.5)*length/cols,idx=(i*banks+b)*cols+j;
+    const seat=at(x+.026,zz),size=length/cols*.85;
+    B.put(seat,h+.067,.13,.033,size,colors.seat,r);
+    B.put(at(x+.09,zz),h+.12,.026,.13,size,ink,r);
+    B.put(seat,h+.036,.055,.07,.045,colors.dark,r);
+    if(mode==='race'&&(idx*37+13)%17>2){
+     const pos=at(x-.092,zz);
+     crowd.push([pos,h+.018,idx]);if((idx*13+1)%19<2)flag(pos,h+.018,idx);
+    }
+   }
+  }
+  const top=base+(rows-1)*step;
+  for(const a of [z0,z,z1])B.put(at(back,a),top+.14,.016,.28,.021,colors.dark,r);
+  B.put(at(back,z),top+.275,.026,.028,length,colors.metal,r);
+  B.put(at(back,z),top+.14,.022,.023,length,colors.metal,r);
+  if(b>0){
+   const path=z0-lane/2,prior=bankHeights[b-1];
+   for(let i=0;i<2*rows;i++){
+    const x=front+(i+.5)*depth/2,ground=y(at(x,path)),h=Math.max(ground+.025,(prior+base)/2+i*step/2);
+    B.put(at(x,path),(h+ground)/2,depth/2,h-ground+.02,lane-.014,colors.stone,r);
+    B.put(at(x,path),h,depth/2,.022,lane-.012,colors.metal,r);
+   }
+  }
  }
- for(const zz of [-3.3,3.3]){
-   for(let j=0;j<5;j++){const p=at(-1.05+j*.48,zz),base=h+.15+j*.22;B.put(p,base+.24,.055,.48,.055,colors.dark,r);B.put(p,base+.47,.50,.045,.05,colors.metal,r);}
+ flags.out();
+ if(crowd.length&&root.GENTE?.geo){
+  // Las zonas de color de GENTE son máscaras del shader, no colores RGB finales.
+  const coats=[0xae3132,0xd5a343,0x296984,0x23415a,0x1e544e,0x895369,0x425976,0xc3bca7,0x324454];
+  for(let k=0;k<3;k++){
+   const people=crowd.filter((a,i)=>i%3===k);if(!people.length)continue;
+   const geo=root.GENTE.geo('paseo',M,2),attr=geo.attributes.color;
+   for(let j=0;j<attr.count;j++){
+    const zone=geo.attributes.zone.getX(j);
+    if(zone>0&&zone<4){const c=linear([0,coats[k],0x293443,coats[7-k]][zone]).multiplyScalar(attr.getX(j));attr.setXYZ(j,c.r,c.g,c.b);}
+   }
+   const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.85}),people.length),obj=new T.Object3D();m.name='race-spectators';m.castShadow=true;
+   people.forEach(([pos,h,id],i)=>{obj.position.copy(v(pos,h));obj.rotation.y=facing+Math.sin(id*9)*.21;obj.scale.setScalar(.92+.08*Math.sin(id));obj.updateMatrix();m.setMatrixAt(i,obj.matrix);});
+   m.instanceMatrix.needsUpdate=true;m.frustumCulled=false;parent.add(m);
+  }
  }
- const back=at(1.34,0);B.put(back,h+1.40,.08,.51,6.55,colors.navy,r);label(parent,at(1.397,0),h+1.40,6.15,.42,r-side*Math.PI/2,'SUMMIT SEASON','');
- // Écran du chronométrage adjacent aux tribunes, visuel à hauteur de piste.
- const screen=at(.7,-2.75);B.put(screen,h+1.98,.16,.9,1.7,colors.dark,r);
- label(parent,at(.60,-2.75),h+1.98,1.55,.76,r+side*Math.PI/2,active?'RACE':'TIMING',active?'LIVE':'00:00.00',colors.navy);
+ // Pantalla de tiempos anclada a la bancada superior, tras el público.
+ const z=-l/2+.06+length/2,h=bankHeights[0]+(rows-1)*step,sw=Math.min(length*.9,1.22);
+ for(const a of [-1,1])B.put(at(back,z+a*sw*.36),h+.38,.036,.76,.036,colors.dark,r);
+ B.put(at(back,z),h+.73,.07,.43,sw,ink,r);
+ label(parent,at(back-.04,z),h+.73,sw*.97,.38,facing,mode==='race'?'LIVE':active?'TRAINING':'TIMING','',ink);
 }
 function build(p,parent){
  const l=C.inspect(p).layout||C.layout(p),B=batch(parent),active=C.active(p);
  const others=S.G.pistes.filter(q=>q!==p);
- net(parent,B,p,l,active,others);gantry(parent,B,l.start,'START');gantry(parent,B,l.finish,'FINISH',true);
- hut(parent,B,l.start,l.hut);gates(B,p,l,active,others);stand(parent,B,l.finish,l.stand,active,C.capacity(p));
+ net(parent,B,p,l,active,others);gantry(parent,B,l.start,'START',false,active);gantry(parent,B,l.finish,'FINISH',true,active);
+ hut(parent,B,l.start,l.hut);gates(parent,p,l,active);stand(parent,B,l.finish,l.stand,active,C.capacity(p),C.mode(p));
  if(active)for(const q of C.crossings(p))for(const f of C.barriers(p,q))crossingBarrier(parent,B,f);
  B.out();
  return parent;
@@ -191,9 +279,10 @@ V.raceBuild=p=>build(p,new T.Group()); // también para pruebas de geometría si
 V.raceSync=(force=false)=>{
  if(!V.scene||!S.G)return;
  const pistes=S.G.pistes.filter(p=>C.is(p)&&!p.ob?.plan&&p.ob?.k!=='nueva');
- const sig=JSON.stringify(pistes.map(p=>[p.id,p.pts.length,p.widths?.join(','),p.wide,p.race,C.active(p),S.R.graph]));
+ const sig=JSON.stringify(pistes.map(p=>[p.id,p.pts.length,p.widths?.join(','),p.wide,p.race,C.mode(p),S.R.graph]));
  if(!force&&lastG===S.G&&key===sig)return;lastG=S.G;key=sig;dispose(group);group=new T.Group();
  for(const p of pistes)group.add(V.raceBuild(p));V.scene.add(group);
 };
+
 
 })(typeof window!='undefined'?window:globalThis);

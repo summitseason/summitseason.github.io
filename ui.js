@@ -137,13 +137,19 @@ const nivel = o => { const n = o.lv || 1, q = S.amplia(o); if (!q && n < 3) retu
   return `<h3>${tx('Categoría')}</h3>` + mejora({ n: S.NIVEL[n], lv: n, max: 3, t: q?.t, d: q?.d, c: q?.c, w: q?.w, cambia: a.map((r, i) => [r[0], r[1], b[i]?.[1], r[2]]) }, 'data-a="job" data-i="0"') + (q ? `<i class="veras" data-f="${o.t}#${n + 1}" ${foto1(o.t + '#' + (n + 1))}></i>` : ''); };
 const raceCrossNote = o => {
  const q=S.RACE.crossings(o);
- return q.length?'<p class="note">'+tx('Pistas con cierre temporal durante la competición')+': '+q.map(p=>esc(p.name)).join(', ')+'.</p>':'';
+ return q.length?'<p class="note">'+tx('Pistas con cierre temporal durante entrenamientos y competiciones')+': '+q.map(p=>esc(p.name)).join(', ')+'.</p>':'';
+};
+const raceSessions=o=>{
+ const race=S.RACE,mode=race.mode(o);if(G.sum||G.h>=18)return '';
+ if(race.local(o))return '<div class="row tight"><button data-a="race-session" data-mode="'+mode+'">'+tx(mode==='training'?'Finalizar entrenamiento':'Finalizar competición')+'</button></div>';
+ if(mode!=='public'||!race.ready(o)||race.active(race.booked()))return '';
+ return '<div class="row tight"><button data-a="race-session" data-mode="training">'+tx('Iniciar entrenamiento')+'</button><button data-a="race-session" data-mode="race">'+tx('Iniciar competición')+'</button></div>';
 };
 const raceInfo = o => {
  if(S.family(o)||S.RACE.pending(o))return '';
  if(S.RACE.is(o)){
    const err=S.RACE.inspect(o).err;
-   return '<h3>'+tx('Competición')+'</h3>'+kv('Instalación',tx('Pista de competición'))+kv('Gradas',S.RACE.capacity(o)?num(S.RACE.capacity(o))+' '+tx('plazas'):tx('Sin espacio para gradas'))+kv('Estado',tx(o.ob?'En obras':S.RACE.active(o)?'En competición':G.sum?'Fuera de temporada':!S.openP(o)?'Cerrada':S.RACE.ready(o)?'Preparada para competir':'Uso público'))+(err?'<p class="neg">'+tx(err)+'</p>':!S.linked(o)||!S.exits(o)?'<p class="note">'+tx('Necesita un remonte de acceso y una conexión al final.')+'</p>':!G.sum&&!S.RACE.ready(o)?'<p class="note">'+tx('Para celebrar una prueba necesita al menos 20 cm de nieve y un piso al 60 %.')+'</p>':'')+raceCrossNote(o)+(!G.sum&&(S.RACE.active(o)||S.RACE.ready(o)&&G.h<18)?'<div class="row tight"><button data-a="race-session">'+tx(S.RACE.active(o)?'Finalizar competición':'Iniciar competición')+'</button></div>':'');
+   return '<h3>'+tx('Competición')+'</h3>'+kv('Instalación',tx('Pista de competición'))+kv('Gradas',S.RACE.capacity(o)?num(S.RACE.capacity(o))+' '+tx('plazas'):tx('Sin espacio para gradas'))+kv('Estado',tx(o.ob?'En obras':S.RACE.mode(o)==='training'?'En entrenamiento':S.RACE.active(o)?'En competición':G.sum?'Fuera de temporada':!S.openP(o)?'Cerrada':S.RACE.ready(o)?'Preparada para competir':'Uso público'))+(err?'<p class="neg">'+tx(err)+'</p>':!S.linked(o)||!S.exits(o)?'<p class="note">'+tx('Necesita un remonte de acceso y una conexión al final.')+'</p>':!G.sum&&!S.RACE.ready(o)?'<p class="note">'+tx('Para celebrar una prueba necesita al menos 20 cm de nieve y un piso al 60 %.')+'</p>':'')+raceCrossNote(o)+raceSessions(o);
  }
  if(o.ob||o.prox)return '';
  const err=S.RACE.inspect(o).err, j=err?null:S.RACE.job(o);
@@ -358,7 +364,7 @@ $('sheet').addEventListener('pointerdown', () => down = true); addEventListener(
 $('sheet').onclick = e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset, o = sel?.o; sfx('tap');
   if(a.a==='race-convert')return convertRaceCourse(sel?.kind==='pistes'?o:null);
-  if(a.a==='race-session'&&sel?.kind==='pistes'){const e=S.RACE.toggle(o);if(e)return raceNotice(e);V.sync();return show(panel,true);}
+  if(a.a==='race-session'&&sel?.kind==='pistes'){const e=S.RACE.toggle(o,a.mode||'race');if(e)return raceNotice(e);V.sync();return show(panel,true);}
   if (a.a == 'close') return show(null);
   if (a.a == 'tool') { const so = sel?.kind == 'solar' && o; show(null); setTool({ k: a.k, t: a.t }); const s = so && sols.find(s => s.i == so.i); if (s?.ok) { ponSol(s); refresh(); pins(true); framed(); } return; }
   if (a.a == 'contrata') { S.contrata(G.blds.find(b => b.id == a.id), +a.n); zonas(); } if (a.a == 'puesto') PU.k = a.k;

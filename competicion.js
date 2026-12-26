@@ -99,7 +99,22 @@ root.COMPETICION = (S,{tx}) => {
       const b=pad(f,old.side,old.offset,old.along,m.w,m.l);if(clear(b,p,old.grade))stand={...b,...old,variant:m.variant,capacity:m.capacity};}
     // Prefer a complete stand and resort to smaller stepped modules only as needed.
     for(const m of models){if(stand)break;for(let anchor=0;anchor<frames.length;anchor++){
-      const b=find(frames[anchor],null,cfg?.side,{grades:m.grades,along:[0,3,-3,6,-6,9,12,-9,15,18,-12],offset:m.offset},m.w,m.l);
+      // Priorizar una grada junto a la meta, con poca cimentación y vistas al giro final.
+      let b,score=Infinity;
+      const frame=frames[anchor],sides=cfg?.side?[cfg.side,-cfg.side]:[1,-1];
+      for(const along of [0,2,-2,3,-3,5,6,-6,9,12,-9,15,18,-12])for(const offset of m.offset){
+        if(offset+.55*Math.abs(along)>=score)continue;
+        for(const side of sides){
+          const a=pad(frame,side,offset,along,m.w,m.l),grade=m.grades.at(-1);
+          if(!clear(a,p,grade))continue;
+          const ground=(x,z)=>S.height(...plus(plus(a.q,a.n,x*side),a.t,z));
+          const profile=[-m.l*.5,0,m.l*.5].map(z=>ground(-m.w*.5,z));
+          const gradeCost=Math.max(...profile)-Math.min(...profile);
+          const outward=ground(m.w*.5,0)-profile[1];
+          const cost=offset+Math.abs(along)*.55+gradeCost*.91+Math.abs(outward-.32)*1.45;
+          if(cost<score){score=cost;b={...a,grade,along,offset};}
+        }
+      }
       if(b){stand={...b,anchor,variant:m.variant,capacity:m.capacity};break;}
     }}
     const hut=find(start,cfg?.hutSpec,cfg?.startSide||-1,{grades:[.65,.85],along:[-.25,2,-2,4,-4],offset:[1.3,2.7,4.4,6]},1.5,2);
@@ -137,9 +152,12 @@ root.COMPETICION = (S,{tx}) => {
   C.access=p=>C.is(p)&&!p.ob&&!p.closed&&!C.inspect(p).err&&S.linked(p)&&S.exits(p);
   C.candidates=()=>G().pistes.filter(C.access).sort((a,b)=>((b.sn>=20&&b.q>=60)-(a.sn>=20&&a.q>=60))||b.q-a.q||b.len-a.len||a.id-b.id);
   C.ready=p=>C.access(p)&&S.openP(p)&&p.sn>=20&&p.q>=60;
+  const current=b=>{const g=G();return !!(b&&g&&!g.sum&&b.season===g.season&&b.day===g.day&&g.h<18);};
   const booking=()=>G()?.raceSession||G()?.events?.booked;
+  C.local=p=>current(G()?.raceSession)&&G().raceSession.pisteId===p?.id;
+  C.mode=p=>{const b=booking();return p?.race&&current(b)&&b.pisteId===p.id&&!p.ob&&!p.closed?(b.mode==='training'?'training':'race'):'public';};
   C.booked=()=>{const b=booking();return b?.pisteId!=null?G().pistes.find(p=>p.id===b.pisteId):null;};
-  C.active=p=>{const g=G(),b=booking();return !!(p?.race&&b?.pisteId===p.id&&!g.sum&&b.season===g.season&&b.day===g.day&&g.h<18&&!p.ob&&!p.closed);};
+  C.active=p=>C.mode(p)!=='public';
   C.restricted=p=>{
     const g=G(),b=booking();
     if(!b||b.pisteId==null||p.id===b.pisteId||g.sum||g.day!==b.day||g.season!==b.season||g.h>=18)return false;
@@ -148,11 +166,11 @@ root.COMPETICION = (S,{tx}) => {
   C.reserved=p=>C.active(p)||C.restricted(p);
   C.capacity=p=>C.is(p)?C.inspect(p).layout?.stand?.capacity||0:0;
   // Competición local desde la propia ficha, sin activar el sistema de eventos.
-  C.toggle=p=>{
-    const g=G();if(C.active(p)&&g.raceSession?.pisteId===p.id){g.raceSession=null;S.rebuild();S.on('work');return;}
+  C.toggle=(p,mode='race')=>{
+    const g=G();if(C.local(p)){g.raceSession=null;S.rebuild();S.on('work');return;}
     if(g.sum||g.h>=18||!C.ready(p))return tx('La pista debe estar preparada para competir.');
     if(C.active(C.booked()))return tx('Ya hay una competición en marcha.');
-    g.raceSession={pisteId:p.id,season:g.season,day:g.day};S.rebuild();S.on('work');
+    g.raceSession={pisteId:p.id,season:g.season,day:g.day,mode:mode==='training'?'training':'race'};S.rebuild();S.on('work');
   };
   C.blockPoint=(x,z,r=0,except)=>(G()?.pistes||[]).some(p=>{
     if(p===except||(!C.is(p)&&!C.pending(p)))return false;

@@ -68,12 +68,32 @@ const savedCross=saved.pistes.find(p=>p.id===intersecting.id);
 assert.ok(C.restricted(savedCross),'crossing closure restored after loading the game');assert.ok(!savedCross.closed);
 assert.ok(C.ready(q));
 // Active geometry closes net openings and adds temporary signs to the crossing.
-global.THREE=require(path.resolve('lib/three.min.js'));global.SIM=S;global.VIEW={scene:new THREE.Scene()};vm.runInThisContext(fs.readFileSync('competicion-vista.js','utf8'));
+global.THREE=require(path.resolve('lib/three.min.js'));global.window=global;vm.runInThisContext(fs.readFileSync('gente.js','utf8'));global.SIM=S;global.VIEW={scene:new THREE.Scene()};vm.runInThisContext(fs.readFileSync('competicion-vista.js','utf8'));
 const activeModel=VIEW.raceBuild(q),netIndices=m=>m.children.find(o=>o.material?.alphaTest===.42)?.geometry.index.count||0;
 assert.ok(netIndices(activeModel)>0);saved.h=18;const publicModel=VIEW.raceBuild(q);
+assert.ok(activeModel.getObjectByName('race-slalom-gates'));assert.ok(!publicModel.getObjectByName('race-slalom-gates'));
+const panels=activeModel.getObjectByName('race-slalom-gates').userData.panels;
+assert.ok(panels.length>=4&&panels.length%2===0);
+for(let j=0;j<panels.length;j++){
+ const u=panels[j];
+ assert.ok(Math.abs(S.dist(...u.a,...u.b)-.75*.24)<1e-6);
+ assert.ok(u.gap>=4*.24&&u.gap<=8*.24);
+ if(j%2){assert.equal(u.color,panels[j-1].color);assert.ok(Math.abs(S.dist(...u.a,...panels[j-1].a)-u.gap)<1e-6);}
+ else if(j)assert.notEqual(u.color,panels[j-1].color);
+}
+const raceOnly=['supporter-flags','race-spectators','sponsor'];
+for(const name of [...raceOnly,'finish-line']){
+ assert.ok(activeModel.getObjectByName(name),name);
+ assert.ok(!publicModel.getObjectByName(name),name);
+}
 assert.ok(netIndices(activeModel)>netIndices(publicModel),'net openings close during the race');
 assert.ok(activeModel.children.filter(o=>o.geometry?.type==='PlaneGeometry'||o.geometry?.type==='PlaneBufferGeometry').length>publicModel.children.filter(o=>o.geometry?.type==='PlaneGeometry'||o.geometry?.type==='PlaneBufferGeometry').length,'temporary signs');
 saved.h=10;C.toggle(q);assert.equal(saved.raceSession,null);assert.ok(!C.active(q));assert.ok(!C.restricted(savedCross));assert.ok(S.openP(savedCross),'crossing reopens after completion');
+assert.ok(C.ready(q));assert.equal(C.toggle(q,'training'),undefined);assert.equal(C.mode(q),'training');const training=VIEW.raceBuild(q);
+assert.ok(training.getObjectByName('race-slalom-gates'));
+for(const name of raceOnly)assert.ok(!training.getObjectByName(name),name);
+assert.ok(C.restricted(savedCross));
+C.toggle(q,'training');assert.equal(C.mode(q),'public');assert.ok(!VIEW.raceBuild(q).getObjectByName('race-slalom-gates'));assert.ok(!C.restricted(savedCross));
 console.log('PASS race construction, cancellation, width and crossing checks, actual access, local race session, snow/piste quality, save migration and race completion');
 // Three geometry is generated from the real game objects, no browser or GL needed.
 
