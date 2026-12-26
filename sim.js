@@ -222,8 +222,11 @@ S.start = g => {
   if (G.h < 16) {
     const slots = S.lots().flatMap(p => Array.from({ length: S.plazas(p) }, (_, i) => [p, i])); let car = null;
     for (let i = 0; i < back; i++) { if (i % 3 == 0) { const q = slots.shift(); car = null; if (q) { const p = S.slot(...q); car = { lot: q[0], i: q[1], n: Math.min(3, back - i), back: 0, path: lane(p[0], p[1], q[0]), s: 0, st: 'park', x: p[0], z: p[1], dir: p[2] + Math.PI, end: p[2], col: i % 8 }; R.cars.push(car); } } spawn(true, null, car); }
+    IA.restore(R.guests,G.profiles);
+    for(const g of R.guests)decide(g);
     planArrivals(true);
   }
+  delete G.profiles;
 };
 function old(g) { // completa las partidas de versiones anteriores
   if (g.v < 3) { g.v = 3; g.day = Math.min(g.day, 20); g.fc = []; g.sum = null; Object.assign(g, { water: 400, res: 0, vil: 1, obg: [], guns: 1 }); g.mis = 0; for (const p of g.pistes) p.sec = null; for (const l of g.lifts) if (!LIFTS[l.t]) l.t = 'telesilla'; g.skip = 1; }
@@ -232,7 +235,11 @@ function old(g) { // completa las partidas de versiones anteriores
     for (const b of g.blds) if (b.z < 78 || Math.abs(b.x) > 56) [b.x, b.z] = esc(b.x, b.z); g.best = {}; }
   if (!g.snow) newSnow(); initWeather(g); for (const p of g.pistes) if (!p.sec) p.sec = secs(p).map(() => p.sn || 45); half = -1;
 }
-S.save = () => { G.present = R.guests.filter(g => g.st != 'out' && !g.leave).length; G.saved = Date.now(); return JSON.parse(JSON.stringify(G)); };
+S.save = () => {
+  const profiles=R.guests.filter(g=>g.st!=='out'&&!g.leave).map(IA.snapshot);
+  G.present=profiles.length;G.saved=Date.now();
+  return JSON.parse(JSON.stringify({...G,profiles}));
+};
 const fecha = (d = G.day) => G.sum ? new Date(2026 + G.season - 1, 4, 1 + Math.floor((G.sum.w+(G.sum.f||0))*7)) : new Date(2026 + G.season - 1, 11 + d, 1);
 S.date = d => { const t = fecha(d); return MAP.sur ? new Date(t.getFullYear(), t.getMonth() - 6, t.getDate()) : t; }; // en el hemisferio sur la temporada va de junio a octubre
 // En el modo sandbox nada cuesta dinero y todo está desbloqueado, pero las obras siguen el calendario normal.
@@ -528,6 +535,7 @@ function workWeeks(n) {
 }
 S.closeSeason = () => { // final del invierno
   if (G.sum) return; const days = G.hist.filter(r => r.s == G.season); S.on('season', { n: G.season, v: days.reduce((a, r) => a + r.v, 0), net: days.reduce((a, r) => a + r.net, 0) });
+  for(const g of R.guests)if(g.st!=='out')IA.remember(g);
   CAMPS.reset(); G.raceSession=null; T.temporada(); empieza(); G.sum = { w: 0 }; R.guns = {}; G.h = 12; G.today = 0; G.ev = null; Object.assign(R, { guests: [], cars: [], come: [], night: false, groom: [] }); for (const id in R.lift) { const q = R.lift[id]; q.q = []; q.car.forEach(c => c.length = 0); q.down = 0; } for (const b of G.blds) b.in = 0;
   for (const p of G.pistes) p.today = 0; S.rebuild(); S.on('summer');
 };
@@ -543,7 +551,7 @@ function summerWeek() {
   workWeeks(1); if (g.w == SUMMER - 5) for (const [o, w] of S.pending()) if (o && !w.av && S.prevision(o, w).tarde) { w.av = 1; say(tx`${nom(o)} no llegará a tiempo: quedará a medias hasta el próximo verano.`, 'bad', o.pts ? o.pts[0] : [o.x ?? o.ax, o.z ?? o.az]); }
   S.on('snow'); S.on('week');
   if (g.w >= SUMMER) { // empieza la temporada
-    G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; if (G.first == null) G.season = 1; G.day = 0; G.h = OPEN; G.evDay = 2; initWeather(G,true); CAMPS.reset();
+    G.lastFin = G.fin; G.fin = newFin(); G.sum = null; G.season++; IA.newSeason(); if (G.first == null) G.season = 1; G.day = 0; G.h = OPEN; G.evDay = 2; initWeather(G,true); CAMPS.reset();
     const ant = G.pistes.map(p => p.sec); R.guns = {}; newSnow(); G.pistes.forEach((p, i) => { const c = G.guns && !p.closed ? guns(p) : 0; p.sec = secs(p).map((y, k) => Math.max(S.depth(y) * .85, c && ant[i] ? Math.min(TARGET, ant[i][k] || 0) : 0)); p.sn = Math.min(...p.sec); p.gunDemand = p.sec.map(() => 0); p.q = 95; p.warn = +(p.sn < need(p)); });
     G.first ??= 1; { const n = G.pistes.filter(p => !p.ob && !p.closed), k = n.filter(p => !p.warn).length; if (k < n.length) say(k ? tx`Abren ${k} de ${n.length} pistas. Las demás esperan más nieve.` : tx('Todavía no hay nieve para abrir ninguna pista. Los cañones ayudan a empezar antes.'), k ? 'ok' : 'bad'); }
     G.water = S.WATER[G.res]; half = -1; S.rebuild(); R.planned = 0; planArrivals(); madruga(); S.on('newday'); S.on('winter');
@@ -813,6 +821,8 @@ S.nightLift=l=>!!R.nightLifts?.has(l.id);
 S.nightP=p=>!G.sum && G.h>=CLOSE && G.h<NIGHT_CLEAR && G.noc?.ski && S.nightEligible(p);
 S.setNight=p=>{if(!p.lit)return;p.nightOff=p.nightOff?0:1;refreshNight();S.on('work');};
 const skiable=(g,p)=>openP(p)&&!RACE.reserved(p)&&(G.h<CLOSE||!g.nightSki&&G.h<20||G.h<NIGHT_CLEAR&&S.nightEligible(p));
+if(!root.ESQUIADORES)require('./esquiadores.js');
+const IA=S.IA=root.ESQUIADORES(S,{skiable,SUIT,secs,need});
 const skiLift=l=>!off(l)&&(G.h<CLOSE||G.h<NIGHT_END&&G.noc?.ski&&S.nightLift(l));
 S.liftOperating=l=>!G.sum&&G.h>=OPEN&&skiLift(l);
 S.CERCA = 40 * ESC;
@@ -968,7 +978,7 @@ function planArrivals(late) {
 /* ---------- Coches y autobuses ---------- */
 function madruga() { while (R.come.length && R.come[R.come.length - 1].t <= OPEN) { const k = R.come.pop(), n = R.cars.length; arrive(k); const q = R.cars[n]; if (q) { let L = 0; q.path.forEach((p, i) => { if (i) L += dist(p[0], p[1], q.path[i - 1][0], q.path[i - 1][1]); }); q.s = L * clamp(.3 + (OPEN - k.t) * .75, 0, .97); along(q); } } } // al abrir ya hay coches llegando: la cola de primera hora
 function arrive(c) {
-  if (c.hotel) { const h = pick(G.blds.filter(b => BLDS[b.t]?.beds)); for (let i = 0; i < c.n; i++) spawn(false, h ? [h.x, h.z] : [STOP.x, STOP.z], null, h); return; }
+  if (c.hotel) { const h = pick(G.blds.filter(b => BLDS[b.t]?.beds)); IA.group(Array.from({length:c.n},()=>spawn(false,h?[h.x,h.z]:[STOP.x,STOP.z],null,h))); return; }
   const [lot, i] = c.slot || [], p = lot ? S.slot(lot, i) : [STOP.x - 3, STOP.z + .6, 0];
   R.cars.push({ bus: c.bus, lot, i, n: c.n, back: 0, path: lane(p[0], p[1], lot), s: 0, st: 'in', x: ROAD[0][0], z: ROAD[0][1], dir: Math.PI, end: p[2], col: Math.floor(Math.random() * 8) });
 }
@@ -990,12 +1000,16 @@ function stepCar(c, dt) {
   const plaza = c.st == 'in' ? c.L - c.s : c.s; c.v += ((c.esp < 0 ? 3 : de ? cerca < (c.bus || de.bus ? 2 : 1.25) ? 0 : (de.v || 0) * .85 : r ? clamp(9 + far * .25, 10, 36) : plaza < 4 ? 4.5 : 9.5) - c.v) * Math.min(1, dt * (de ? 9 : 2)); c.s += c.v * 1.4 * dt;
   if (along(c, dt)) return;
   if (c.st == 'out') { c.st = 'gone'; return; }
-  const s = Math.sin(c.dir), k = Math.cos(c.dir), sale = (i, u, v, car) => { const g = spawn(false, [c.x + k * u + s * v, c.z - s * u + k * v], car); g.dir = c.dir; g.baja = .15 + i * (c.bus ? .16 : .22) + Math.random() * .3; }; // bajan de uno en uno, cada cual por su puerta
-  if (c.bus) { c.st = 'stop'; c.t = 6 + c.n * .1; for (let i = 0; i < c.n; i++) sale(i >> 1, .55, i % 2 ? .8 : -.7); for (const g of R.guests) if (g.st == 'stop') if (dist(g.x, g.z, c.x, c.z) > 14) out(g); else goTo(g, c.x + k * .6 + s * (g.id % 2 ? .8 : -.7), c.z - s * .6 + k * (g.id % 2 ? .8 : -.7), 'sube'); return; }
+  const s = Math.sin(c.dir), k = Math.cos(c.dir), passengers=[];
+  const sale = (i, u, v, car) => { const g = spawn(false, [c.x + k * u + s * v, c.z - s * u + k * v], car); passengers.push(g); g.dir = c.dir; g.baja = .15 + i * (c.bus ? .16 : .22) + Math.random() * .3; }; // bajan de uno en uno, cada cual por su puerta
+  if (c.bus) { c.st = 'stop'; c.t = 6 + c.n * .1; for (let i = 0; i < c.n; i++) sale(i >> 1, .55, i % 2 ? .8 : -.7);
+    for(let i=0;i+1<passengers.length;i+=5)IA.group(passengers.slice(i,i+2));
+    for (const g of R.guests) if (g.st == 'stop') if (dist(g.x, g.z, c.x, c.z) > 14) out(g); else goTo(g, c.x + k * .6 + s * (g.id % 2 ? .8 : -.7), c.z - s * .6 + k * (g.id % 2 ? .8 : -.7), 'sube'); return; }
   c.st = 'park'; c.t = 0; c.lat = 0; [c.x, c.z] = S.slot(c.lot, c.i); c.dir = c.end + Math.PI; for (let i = 0; i < c.n; i++) sale(i, i % 2 ? .36 : -.36, i > 1 ? -.2 : .2, c);
+  IA.group(passengers);
 }
 function leaveCar(c) { if (c.lot && !c.lot.road) c.path = lane(...S.slot(c.lot, c.i).slice(0, 2), c.lot); const via = c.path.road || c.rl; c.L = 0; c.path = [...c.path].reverse(); c.path.road = via; c.s = 0; c.v = 1; c.lat = 0; c.sale = c.bus ? 0 : dist(...c.path[0], ...c.path[1]); c.st = 'out'; }
-const out = g => { clearFamily(g); g.st = 'out'; R.sats.push(g.sat); };
+const out = g => { IA.remember(g); clearFamily(g); g.st = 'out'; R.sats.push(g.sat); };
 
 /* ---------- Visitantes ---------- */
 let gid = 1;
@@ -1008,7 +1022,8 @@ function spawn(atHub, at, car, hotel) {
     hun: Math.random() * 35, wc: Math.random() * 35, tir: Math.random() * 15, gear: atHub || Math.random() > .4, learn: skill == 0 && Math.random() < .5, col: Math.floor(Math.random() * 10), board: Math.random() < .3,
     leaveH: S.hasNight() && Math.random() < .32 ? 20.6 + Math.random() * .7 : 14.8 + Math.random() * 1.6, runs: 0, did: {}, brio: .88 + Math.random() * .24, baja: 0, th: 'Acabo de llegar', w: Math.random() * 6, dir: Math.PI
   };
-  if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; decide(g); }
+  IA.init(g,atHub,familyOnly);
+  if (atHub) { g.x = HUB.x + Math.random() * 10 - 5; g.z = HUB.z + Math.random() * 6; g.car = car; }
   else { g.b = car?.lot?.road ? car.lot : G.blds.find(b => b.t == 'taquilla'); if (hotel || !g.b || Math.random() > .35) { g.b = null; g.then = 'ticket'; g.tx = g.x; g.tz = g.z; } else goTo(g, ...COLA.meta(g.b), 'taq', g.b); } // unos pasan por la taquilla y otros ya traen el forfait
   R.guests.push(g); return g;
 }
@@ -1023,10 +1038,11 @@ function goHome(g) { clearFamily(g); g.leave = true; let e = g.car && g.car.st =
 function findBld(g, r, noLesson=false) {
   const wants = [];
   if (!g.gear) wants.push('gear');
-  if (g.wc > 62) wants.push('wc'); if (g.hun > 58) wants.push('hun'); if (!noLesson && g.learn && g.skill == 0) wants.push('learn'); if (g.tir > 60) wants.push('tir');
+  if (g.wc > 62) wants.push('wc'); if (IA.meal(g)) wants.push('hun'); if (!noLesson && g.learn && g.skill == 0) wants.push('learn'); if (g.tir > 60) wants.push('tir');
   for (const w of wants) {
     let best, m = r;
-    for (const b of G.blds) { const T = BLDS[b.t]; if (T?.need == w && !b.ob && (b.in | 0) < capOf(b)) { const d = (dist(b.x, b.z, g.x, g.z) - T.joy) / lv(b).al; if (d < m && (!g.mountain || RED.local(g.x,g.z,b.x,b.z)) && CAM.sube(g.x, g.z, b.x, b.z) <= CAM.SUBE) { m = d; best = b; } } }
+    for (const b of G.blds) { const T = BLDS[b.t]; if (T?.need == w && !b.ob && (b.in | 0) < capOf(b)) { const crowd=(b.in|0)/capOf(b),lunch=w==='hun'&&G.h>=12&&G.h<15;
+      const d=(dist(b.x,b.z,g.x,g.z)-T.joy+(crowd*crowd)*9-(lunch&&b.t==='restaurante'?4:0))/lv(b).al; if (d < m && (!g.mountain || RED.local(g.x,g.z,b.x,b.z)) && CAM.sube(g.x, g.z, b.x, b.z) <= CAM.SUBE) { m = d; best = b; } } }
     if (best) { goTo(g, best.x, best.z, 'enter', best); return true; }
   }
   return false;
@@ -1059,10 +1075,10 @@ function familyFinish(g,p) {
   p.today=(p.today|0)+1;p.q=Math.max(0,p.q-10*ESC/(p.len*S.widthMean(p)));g.runs++;
   if(g.lesson&&G.blds.includes(g.lesson)&&!g.lesson.ob){
     const b=g.lesson,v=Math.round(BLDS.escuela.pay*lv(b).pay);b.use=(b.use|0)+1;b.earn=(b.earn|0)+v;
-    pay(v,'servicios');p.lessons=(p.lessons|0)+1;g.learn=false;if(Math.random()<.6)g.skill=1;mood(g,12,'La clase me ha venido genial');
+    pay(v,'servicios');p.lessons=(p.lessons|0)+1;IA.lesson(g);mood(g,12,'La clase me ha venido genial');
   }else if(p.use==='sled'){pay(4,'servicios');mood(g,8,'He disfrutado de los trineos');}
   else mood(g,7,'He practicado en la zona de debutantes');
-  clearFamily(g);
+  IA.practice(g,p);clearFamily(g);
 }
 function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
   g.trip=null;
@@ -1073,7 +1089,7 @@ function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
   const family=familyVisit(g);
   if(family){
     if(family.use==='beginner'&&!g.gear&&findBld(g,45,true))return;
-    if(g.hun>70||g.wc>70||g.tir>65)if(findBld(g,45,true))return;
+    if(IA.meal(g)||g.wc>70||g.tir>65)if(findBld(g,45,true))return;
     if(family.use==='beginner')g.gear=true;
     if(g.skill===0&&g.learn&&family.use==='beginner'){
       const b=S.familySchool(family).find(b=>(b.in|0)<capOf(b));
@@ -1093,13 +1109,13 @@ function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
     if (!skiLift(l) || G.h > ultima(l) || r.down > 6 || d > (hub ? 46 * ESC : REACH)) continue;
     const v = r.val[g.skill]; if (v <= 0) continue;
     const up = CAM.sube(g.x, g.z, l.ax, l.az); if (up > CAM.SUBE && r.llega) continue; // arriba se llega en remonte
-    const T = LIFTS[l.t], wait = r.q.length / S.rateDe(l, r.L);
-    c.push([l, (up > CAM.DURO ? .15 : up > CAM.SUBE ? .35 : 1) * (v + .02) / (1 + wait * .07) / (1 + d * .01) * (1 + (T.joy || 0) + .1 * (S.mjn(l, 'com') - 1) + .06 * (S.mjn(l, 'vel') - 1) + (T.warm && G.fc[0].t < -5 ? .3 * T.warm : 0)), up]);
+    const T = LIFTS[l.t], value=IA.lift(g,l);
+    c.push([l, (up > CAM.DURO ? .15 : up > CAM.SUBE ? .35 : 1) * value / (1 + d * .01) * (1 + (T.joy || 0) + .1 * (S.mjn(l, 'com') - 1) + .06 * (S.mjn(l, 'vel') - 1) + (T.warm && G.fc[0].t < -5 ? .3 * T.warm : 0)), up]);
   }
-  if (c.length && Math.max(...c.map(o => o[1])) > .008) {
-    const l = roll(c), r = R.lift[l.id]; if (c.find(o => o[0] == l)[2] > CAM.SUBE) { g.tir += 8; mood(g, -4, 'Hay que andar mucho entre pistas'); }
+  if (c.length) {
+    const l=IA.agree(g,'lift',g.runs,c,roll),r=R.lift[l.id]; if (c.find(o => o[0] == l)[2] > CAM.SUBE) { g.tir += 8; mood(g, -4, 'Hay que andar mucho entre pistas'); }
     if (r.val[g.skill] < .15) mood(g, -5, g.skill == 0 ? 'No hay pistas fáciles para mí' : 'Las pistas se me quedan cortas');
-    return goTo(g, ...COLA.final(l), 'queue', null), g.l = l;
+    g.wait=0;g.l=l;return goTo(g,...COLA.final(l),'queue');
   }
   if (G.pistes.some(p=>familyReady(g,p))&&Object.keys(g.did).some(k=>k.startsWith('family'))) return goHome(g);
   if(g.mountain)return assistedReturn(g);
@@ -1115,8 +1131,8 @@ function decide(g) { // está de pie en algún sitio: ¿qué hace ahora?
 }
 function roll(c) { let s = 0; for (const o of c) s += o[1]; let r = Math.random() * s; for (const o of c) if ((r -= o[1]) <= 0) return o[0]; return c[0][0]; }
 function startRun(g, p, i) {
-  g.st='ski';g.p=p;g.s=g.seg=i*2;g.v=3;g.lane=(Math.random()-.5)*1.1;
-  g.pose=0;g.bajo=null;g.mountain=true;
+  [g.x,g.z]=p.pts[i];g.st='ski';g.p=p;g.s=g.seg=i*2;g.v=3;g.lane=(Math.random()-.5)*1.1;
+  g.pace=IA.pace(g,p);g.pose=0;g.bajo=null;g.mountain=true;
 }
 // Último recurso si el cierre deja al visitante aislado. Como en la lanzadera
 // de accesos, el traslado asistido tarda tiempo y no se dibuja esquiando.
@@ -1129,7 +1145,7 @@ const canBoard = (g,l) => G.h<g.leaveH && R.lift[l.id] && skiLift(l) && G.h<=ult
   R.lift[l.id].down<=6 && R.lift[l.id].val[g.skill]>0;
 function itinerary(g,o) {
   const trip=RED.plan(o,p=>skiable(g,p)&&SUIT[g.skill][p.diff]>=.1,
-    l=>canBoard(g,l)?R.lift[l.id].val[g.skill]/(1+R.lift[l.id].q.length*.05):0);
+    l=>canBoard(g,l)?IA.lift(g,l):0);
   if(trip)trip.graph=R.graph;
   return trip;
 }
@@ -1138,23 +1154,25 @@ function atTop(g, l) {
   g.x = l.bx; g.z = l.bz; g.mountain=true;g.trip=null; if (S.mjn(l, 'vel') > 1 && !g.did.vel) { g.did.vel = 1; mood(g, S.mjn(l, 'vel'), 'Con este remonte se sube en nada'); }
   if(l.familyPisteId!=null){const p=g.family;if(p?.id===l.familyPisteId&&G.pistes.includes(p)&&skiable(g,p))return goTo(g,...p.pts[0],'familyRun');clearFamily(g);return decide(g);}
   if (G.h < g.leaveH && findBld(g, 44)) return;
+  if(IA.meet(g,l)){
+    g.st='regroup';g.pose='queue';g.regroup=1.5;g.l=l;return;
+  }
   leaveTop(g, r, l);
 }
 function leaveTop(g, r, l) {
   const options=r.out.filter(o=>skiable(g,o.p)).map(o=>{
     const p=o.p, trip=itinerary(g,o);
-    const weight=(SUIT[g.skill][p.diff]+.004+.35*paso(g.skill,p,l))*(.4+p.q/160)/
-      (1+.45*(g.did['p'+p.id]|0))/(1+R.pj[p.id].n*12*ESC/(p.len*S.widthMean(p)));
+    const weight=IA.piste(g,p)*(1+.35*paso(g.skill,p,l))*(trip?.l ? .35+.65*IA.waitFactor(g,trip.l) : 1);
     return [{...o,trip},weight];
   });
   const c=options.filter(([o])=>o.trip);
   // Solo se cambia andando entre terminales contiguas de la misma explanada.
   for(const m of r.links)if(canBoard(g,m)&&!c.some(([o])=>o.trip?.l===m))
-    c.push([{m},R.lift[m.id].val[g.skill]*.7/(1+R.lift[m.id].q.length*.05)]);
+    c.push([{m},IA.lift(g,m)*.7]);
   if(!c.length&&!options.length){
     mood(g,-18,'Subí y no había pista para bajar');return assistedReturn(g,l);
   }
-  const o=roll(c.length?c:options);
+  const o=IA.agree(g,'run',l.id,IA.suitable(g,c.length?c:options),roll);
   if(o.m){g.l=o.m;return goTo(g,...COLA.final(o.m),'queue');}
   aPista(g,o.trip||o);
 }
@@ -1173,7 +1191,20 @@ function endRun(g) {
   if (suit < .1 && p.diff < g.skill && paso(g.skill, p) > .2) ; else if (suit < .1) mood(g, -10 * frac, g.skill < 2 ? 'Esa pista me daba miedo' : 'Demasiado fácil para mí');
   else mood(g, 12 * suit * snow * nov * len * frac, snow > .85 && suit > .7 ? kq > 1.1 ? '¡Nieve polvo, qué maravilla!' : '¡Qué bajada más buena!' : null); if (kq < .68 && Math.random() < .3) mood(g, -3, 'Había placas de hielo'); else if (kq < .8 && Math.random() < .2) mood(g, -2, 'La nieve estaba muy húmeda');
   if (p.q < 32) mood(g, -4, 'Las pistas están muy pisadas'); else if (p.sn < need(p) + 6) mood(g, -4, 'Asoman piedras: falta nieve');
-  g.runs++;
+  g.runs++;IA.practice(g,p);
+  // Solo cuenta la experiencia compartida si han bajado juntos de verdad.
+  if(g.party&&frac>.45&&!g.did.groupRun){
+    const t=G.t,prev=g.party.finish;
+    if(prev&&prev.p===p&&prev.g!==g&&t-prev.t<1.6){
+      for(const a of [prev.g,g])if(!a.did.groupRun&&a.st!=='out'){
+        a.did.groupRun=1;mood(a,2,'Hemos podido esquiar juntos');
+      }
+    }
+    g.party.finish={t,p,g};
+  }
+  if(g.preference===2&&g.visited>=3&&!g.did.explored){
+    g.did.explored=1;mood(g,2,'He descubierto nuevas pistas');
+  }
 }
 function hurt(g) {
   g.st = 'hurt'; PER.herido(g); g.t *= .8;
@@ -1181,6 +1212,12 @@ function hurt(g) {
 const ultima = l => S.nightLift(l)&&S.hasNight() ? Math.min(21.3,NIGHT_END-R.lift[l.id].L*1.35/(LIFTS[l.t].sp*S.vel(l))/(DAY/(CLOSE-OPEN))) : Math.min(16.4, CLOSE - (R.lift[l.id].L * 1.6 / (LIFTS[l.t].sp * S.vel(l)) - NOC.seg(20)) / (DAY / (CLOSE - OPEN))); // última subida: la que deja bajar antes de que se haga de noche
 function stepGuest(g, dt) {
   g.hun += dt * 1.05; g.wc += dt * .78; g.tir += dt * .42;
+  if(g.st==='regroup'){
+    const r=R.lift[g.l.id];
+    if(!r)return freeGuest(g);
+    if((g.regroup-=dt)>0&&IA.meet(g,g.l))return;
+    g.pose=0;return leaveTop(g,r,g.l);
+  }
   if (g.st == 'walk') {
     if(g.then==='return'){
       if((g.oculto-=dt)>0)return;
@@ -1213,8 +1250,8 @@ function stepGuest(g, dt) {
     if ((g.t -= dt) > 0) return;
     const b = g.b, T = BLDS[b.t]; b.in--; b.use = (b.use | 0) + 1; g.b = null; [g.x, g.z] = CAM.sal(b.x, b.z);
     if (T.pay) { const v = Math.round(T.pay * lv(b).pay); pay(v, 'servicios'); b.earn = (b.earn | 0) + v; }
-    if (T.need == 'gear') g.gear = true; else if (T.need == 'learn') { g.learn = false; if (Math.random() < .6) { g.skill = 1; } } else g[T.need] = 0;
-    if (T.need == 'hun') g.wc += 15;
+    if (T.need == 'gear') g.gear = true; else if (T.need == 'learn') IA.lesson(g); else g[T.need] = 0;
+    if(T.need==='hun'){g.wc+=15;g.ate=true;}
     const view = T.need == 'hun' && alti(b.x, b.z) > 44;
     mood(g, T.joy * (lv(b).joy || 1) * (view ? 1.6 : S.enPueblo(b) ? 1 + VENTAJA.gusto * S.ambiente() : 1), T.need == 'learn' ? 'La clase me ha venido genial' : view ? 'Comer con estas vistas es otra cosa' : { hun: 'He comido bien', wc: 'Baños limpios, por fin', gear: 'Ya tengo mis esquís', tir: 'Esto sí que es descansar' }[T.need]);
     // si el edificio está arriba, junto a la salida de un remonte, puede volver a esquiar desde ahí
@@ -1228,7 +1265,7 @@ function stepGuest(g, dt) {
   } else if (g.st == 'ski') {
     if(!skiable(g,g.p))return assistedReturn(g);
     const p=g.p,pts=p.pts,last=pts.length-1, i0=Math.min(last-1,Math.floor(g.s/2)),a=pts[i0],b=pts[i0+1];
-    const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = (g.family===p ? (p.use==='sled'?8:6.5) : [11.2, 18.2, 23, 27][g.skill]) * clamp(.55 + s * 1.3, .45, 1.45);
+    const s = (height(a[0], a[1]) - height(b[0], b[1])) / 2, want = (g.family===p ? (p.use==='sled'?8:6.5) : [11.2, 18.2, 23, 27][g.pace??g.skill]) * clamp(.55 + s * 1.3, .45, 1.45);
     // Si cambia la red, aún se pueden tomar los desvíos que quedan por delante.
     if(g.trip&&(g.trip.graph!==R.graph||g.trip.next&&!skiable(g,g.trip.next.p)||g.trip.l&&!canBoard(g,g.trip.l)))
       g.trip=itinerary(g,{p,i:g.s/2});
@@ -1273,7 +1310,7 @@ function stepGuest(g, dt) {
 
 /* ---------- Remontes ---------- */
 function board(l, r, c, i) { if(!skiLift(l)||G.h>ultima(l))return; const T = LIFTS[l.t], sube = r.q.length ? COLA.sube(l, r, T.cap - c.length) : []; for (const g of sube) monta(l, r, c, i, g, T); }
-function monta(l, r, c, i, g, T) { r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.nightSki = G.h>=CLOSE && S.nightLift(l); g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); const co = S.mjn(l, 'com'); if (co > 1) { mood(g, CMX[co]); if (!g.did.com) { g.did.com = 1; mood(g, co + 1, 'Qué cómodo es este remonte'); } } else if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
+function monta(l, r, c, i, g, T) { r.wt = (r.wt || 0) + g.t; r.wn = (r.wn || 0) + 1; g.st = 'ride'; g.did['l'+l.id]=1; g.nightSki = G.h>=CLOSE && S.nightLift(l); g.ci = i; g.seat = c.length; c.push(g); r.today++; if (T.warm) mood(g, .8 * T.warm); const co = S.mjn(l, 'com'); if (co > 1) { mood(g, CMX[co]); if (!g.did.com) { g.did.com = 1; mood(g, co + 1, 'Qué cómodo es este remonte'); } } else if ((l.t == 'telesqui' || l.t == 'ancla') && g.skill == 0) mood(g, -.5); }
 function stepLift(l, dt) {
   const r = R.lift[l.id], T = LIFTS[l.t];
   if (r.down > 0) {
@@ -1306,6 +1343,7 @@ function closeDay() {
   let beds = 0; for (const b of G.blds) { const T = BLDS[b.t]; if (T && !b.ob) { pay(-Math.round(b.her ? 0 : T.up * (lv(b).up || 1)), 'edificios'); beds += (T.beds || 0) * (lv(b).cap || 1); } }
   if (G.loan) pay(-Math.round(G.loan * .006), 'otros');
   if (G.ad && --G.ad.left <= 0) { say(tx('Ha terminado tu campaña de publicidad.')); G.ad = null; }
+  for(const g of R.guests)if(g.st!=='out')IA.remember(g);
   const s = [...R.sats, ...R.guests.filter(g => g.st != 'out').map(g => g.sat)], avg = s.length ? s.reduce((a, b) => a + b, 0) / s.length : null;
   if (avg != null) G.rep = clamp(G.rep + (avg - G.rep) * .29, 5, 100);
   const inc = f.forfaits + f.rent + f.servicios + f.hotel + f.noche + f.premios, exp = f.remontes + f.pistas + f.personal + f.edificios + f.otros + f.nieve;
