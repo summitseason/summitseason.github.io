@@ -270,8 +270,9 @@ function teamPath(p,panels){
   marks.push({i:u.i,x:(mid[0]-f.q[0])*f.n[0]+(mid[1]-f.q[1])*f.n[1]});
  }
  marks.push({i:end-3,x:0},{i:end-.5,x:0});
- const points=[];
+ let finishIndex;const points=[];
  for(let k=1;k<marks.length;k++){
+  if(k===marks.length-1)finishIndex=points.length;
   const a=marks[k-1],b=marks[k],n=Math.max(1,Math.ceil(b.i-a.i));
   for(let j=0;j<n;j++){
    const t=j/n,q=C.frame(p,a.i+t*(b.i-a.i)).at(a.x+(b.x-a.x)*t*t*(3-2*t));
@@ -280,29 +281,41 @@ function teamPath(p,panels){
  }
  const last=C.frame(p,end-.5).q;points.push(new T.Vector3(last[0],0,last[1]));
  const path=new T.CatmullRomCurve3(points);
- path.arcLengthDivisions=Math.max(100,points.length*6);
- return {path,length:path.getLength(),p};
+ // La meta es un punto de la curva. El tramo posterior es de frenada.
+ const samples=Math.max(6,Math.ceil(100/(points.length-1)));
+ path.arcLengthDivisions=(points.length-1)*samples;
+ return {path,length:path.getLength(),finish:path.getLengths()[finishIndex*samples],p};
 }
 V.raceRiders=put=>{
- const G=S.G,r=G.camps?.booking;
- if(!r?.started||!group||G.raceSession?.contract!==r.id)return;
- const t=group.children.find(o=>o.userData.team?.p.id===r.pisteId)?.userData.team;
- if(!t||!C.active(t.p))return;
- const {path,length,p}=t,training=r.mode==='training';
- for(let i=0;i<r.coaches;i++){
-  const f=C.frame(p,2+(p.pts.length-6)*(i+.5)/r.coaches),q=f.at((i%2?-1:1)*(f.w-.14));
+ const G=S.G,p=C.booked();
+ if(!p||!group||!C.active(p))return;
+ const t=group.children.find(o=>o.userData.team?.p===p)?.userData.team;
+ if(!t||!(t.finish>0))return;
+ const session=G.raceSession,booking=G.camps?.booking;
+ const r=booking?.started&&booking.id===session?.contract&&booking.pisteId===p.id?booking:null;
+ const training=C.mode(p)==='training';
+ // Las carreras locales tienen participantes propios. Solo un equipo con
+ // reserva puede entrenar, y sus técnicos se sitúan al borde de la pista.
+ if((training||session?.contract)&&!r)return;
+ const {path,length,finish}=t,coaches=r?.coaches||0;
+ for(let i=0;i<coaches;i++){
+  const f=C.frame(p,2+(p.pts.length-6)*(i+.5)/coaches),q=f.at((i%2?-1:1)*(f.w-.14));
   put('paseo',q[0],y(q),q[1],towards(q,f.q),0,0,.4,4100+i,2);
  }
- const n=training?Math.min(r.athletes,Math.max(1,Math.floor(length/12))):1;
- const lap=length+3;
- for(let j=0;j<n;j++){
-  const s=((G.t-r.since)*(training?3.9:4.7)+lap*j/n)%lap;
-  if(s<0||s>length)continue;
+ // En carrera el siguiente sale al cruzar el anterior la meta. En entreno
+ // se reparten varias salidas a lo largo del trazado, sin adelantar al resto.
+ const count=training?Math.min(r.athletes,Math.max(2,Math.floor(finish/12))):1;
+ const spacing=finish/count,elapsed=Math.max(0,G.t-(r?.since??session?.since??0));
+ const distance=elapsed*(training?3.9:4.7),starts=Math.floor(distance/spacing);
+ for(let j=0;j<=count;j++){
+  const s=distance%spacing+j*spacing;
+  if(s>length||(!training&&j>starts))break;
+  const roster=r?.athletes||24,person=((starts-j)%roster+roster)%roster;
   const at=d=>path.getPointAt(S.clamp((s+d)/length,0,1));
   const a=at(-.32),b=at(.32),q=at(0),d=Math.hypot(b.x-a.x,b.z-a.z);
   const pitch=Math.atan2(S.height(a.x,a.z)-S.height(b.x,b.z),d||1);
   const bend=(q.x-a.x)*(b.z-q.z)-(q.z-a.z)*(b.x-q.x),lean=S.clamp(-bend*18,-.34,.34);
-  put('ski',q.x,S.height(q.x,q.z),q.z,Math.atan2(b.x-a.x,b.z-a.z),lean,pitch,S.clamp(.5-lean*1.6,0,1),4200+j,3+r.tier);
+  put('ski',q.x,S.height(q.x,q.z),q.z,Math.atan2(b.x-a.x,b.z-a.z),lean,pitch,S.clamp(.5-lean*1.6,0,1),4200+person,3+(r?.tier??0));
  }
 };
 function build(p,parent){
@@ -310,7 +323,7 @@ function build(p,parent){
  const others=S.G.pistes.filter(q=>q!==p);
  net(parent,B,p,l,active,others);gantry(parent,B,l.start,'START',false,active);gantry(parent,B,l.finish,'FINISH',true,active);
  hut(parent,B,l.start,l.hut);gates(parent,p,l,active);stand(parent,B,l.finish,l.stand,active,C.capacity(p),C.mode(p));
- if(active&&S.G.raceSession?.contract){
+ if(active){
   const doors=parent.getObjectByName('race-slalom-gates');
   if(doors)parent.userData.team=teamPath(p,doors.userData.panels);
  }

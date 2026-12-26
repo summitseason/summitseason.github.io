@@ -69,8 +69,46 @@ assert.ok(C.restricted(savedCross),'crossing closure restored after loading the 
 assert.ok(C.ready(q));
 // Active geometry closes net openings and adds temporary signs to the crossing.
 global.THREE=require(path.resolve('lib/three.min.js'));global.window=global;vm.runInThisContext(fs.readFileSync('gente.js','utf8'));global.SIM=S;global.VIEW={scene:new THREE.Scene()};vm.runInThisContext(fs.readFileSync('competicion-vista.js','utf8'));
+const draw=()=>{const out=[];VIEW.raceRiders((...args)=>{assert.ok(args.slice(1).every(Number.isFinite));out.push(args)});return out;};
+// La competición que se inicia desde la ficha no tiene contrato de equipo.
+const downhill=()=>draw().filter(x=>x[0]==='ski');
+function checkField(lane,training){
+ const game=S.G,clock=game.t,people=game.present,runs=lane.today;
+ VIEW.raceSync(true);
+ const skiers=downhill();
+ assert.ok(skiers.length>=(training?2:1),'active course is empty');
+ assert.deepEqual(downhill(),skiers,'movement stops while paused');
+ game.t+=.10;
+ assert.notDeepEqual(downhill()[0].slice(1,4),skiers[0].slice(1,4),'movement down the course');
+ const ids=new Set();
+ const gates=VIEW.scene.getObjectByName('race-slalom-gates').userData.panels;
+ const passed=new Set();
+ let finish=false;
+ for(let i=0;i<650;i++){
+   game.t=clock+i*.035;
+   const field=downhill();
+   assert.ok(field.length>=(training?2:1),'gap between starts');
+   const xy=field.map(a=>[a[1],a[3]]);
+   field.forEach((v,j)=>{
+     ids.add(v[8]);const q=xy[j];
+     assert.ok(Math.abs(S.height(...q)-v[2])<.1);
+     if(S.dist(...q,...C.base(lane).finish.q)<.2)finish=true;
+     for(let k=0;k<gates.length;k+=2){
+       if(S.segDist(...q,...gates[k].a,...gates[k+1].a)<.15)passed.add(k);
+     }
+     for(const other of xy.slice(j+1))assert.ok(S.dist(...q,...other)>2,'riders overlap');
+   });
+ }
+ assert.equal(passed.size,gates.length/2,'riders pass through every gate');assert.ok(finish);
+ assert.ok(ids.size>1,'successive racers');
+ game.t=clock;
+ assert.deepEqual(downhill(),skiers);
+ assert.equal(people,game.present);assert.equal(runs,lane.today);
+}
+checkField(q,false);
+console.log('PASS local competition with no team booking, gates, finish and consecutive starts');
 const activeModel=VIEW.raceBuild(q),netIndices=m=>m.children.find(o=>o.material?.alphaTest===.42)?.geometry.index.count||0;
-assert.ok(netIndices(activeModel)>0);saved.h=18;const publicModel=VIEW.raceBuild(q);
+assert.ok(netIndices(activeModel)>0);saved.h=18;assert.deepEqual(draw(),[]);const publicModel=VIEW.raceBuild(q);
 assert.ok(activeModel.getObjectByName('race-slalom-gates'));assert.ok(!publicModel.getObjectByName('race-slalom-gates'));
 const panels=activeModel.getObjectByName('race-slalom-gates').userData.panels;
 assert.ok(panels.length>=4&&panels.length%2===0);
@@ -88,12 +126,12 @@ for(const name of [...raceOnly,'finish-line']){
 }
 assert.ok(netIndices(activeModel)>netIndices(publicModel),'net openings close during the race');
 assert.ok(activeModel.children.filter(o=>o.geometry?.type==='PlaneGeometry'||o.geometry?.type==='PlaneBufferGeometry').length>publicModel.children.filter(o=>o.geometry?.type==='PlaneGeometry'||o.geometry?.type==='PlaneBufferGeometry').length,'temporary signs');
-saved.h=10;C.toggle(q);assert.equal(saved.raceSession,null);assert.ok(!C.active(q));assert.ok(!C.restricted(savedCross));assert.ok(S.openP(savedCross),'crossing reopens after completion');
+saved.h=10;C.toggle(q);assert.equal(saved.raceSession,null);assert.deepEqual(draw(),[]);assert.ok(!C.active(q));assert.ok(!C.restricted(savedCross));assert.ok(S.openP(savedCross),'crossing reopens after completion');
 assert.ok(C.ready(q));assert.ok(C.toggle(q,'training'));assert.equal(C.mode(q),'public');
 const A=S.CAMPS;A.tick();const offer=saved.camps.offer;
 assert.equal(offer.fee,2500);assert.equal(A.answer(offer.id,true),undefined);
 assert.equal(C.mode(q),'public');assert.ok(C.toggle(q),'cannot overlap a booking');
-saved.wxIndex=offer.start;A.tick();assert.equal(C.mode(q),'training');const training=VIEW.raceBuild(q);
+saved.wxIndex=offer.start;A.tick();assert.equal(C.mode(q),'training');checkField(q,true);const training=VIEW.raceBuild(q);
 assert.ok(training.getObjectByName('race-slalom-gates'));
 for(const name of raceOnly)assert.ok(!training.getObjectByName(name),name);
 assert.ok(C.restricted(savedCross));
@@ -120,12 +158,11 @@ function waitFor(done){
  for(let i=0;i<6000;i++){if(done())return;S.tick(.06);}
  assert.fail('Deadline missed '+JSON.stringify(S.G.camps));
 }
-const draw=()=>{const out=[];VIEW.raceRiders((...args)=>{assert.ok(args.slice(1).every(Number.isFinite));out.push(args)});return out;};
 let old=structuredClone(fixture);
 old.raceSession={day:old.day,pisteId:p.id,season:old.season,mode:'training'};
 S.start(old);assert.equal(old.raceSession,null);assert.equal(old.fin.rent,0);
 old.raceSession={day:old.day,pisteId:p.id,season:old.season,mode:'race'};
-S.start(old);assert.ok(C.active(A.course(old.raceSession)));
+S.start(old);assert.ok(C.active(A.course(old.raceSession)));VIEW.raceSync(true);assert.ok(downhill().length);
 let live=setup();S.tick(.06);let r=live.camps.offer;
 assert.equal(r.start,1);assert.equal(r.weeks,1);assert.equal(r.fee,2500);
 assert.ok(A.answer(r.id+1,true));A.answer(r.id,false);assert.ok(A.answer(r.id,true));
@@ -142,7 +179,7 @@ for(const [points,visits,tier,weeks,fee] of [[0,0,0,1,2500],[1,1,1,1,6000],[3,4,
  S.start(S.save());waitFor(()=>S.G.camps.booking?.started);
  S.start(S.save());live=S.G;
  assert.equal(C.mode(A.course(r)),r.mode);assert.ok(C.restricted(live.pistes.find(t=>t.id===intersecting.id)));
- VIEW.raceSync(true);const people=draw();assert.equal(people.filter(v=>v[0]==='paseo').length,r.coaches);
+ checkField(A.course(r),r.mode==='training');VIEW.raceSync(true);const people=draw();assert.equal(people.filter(v=>v[0]==='paseo').length,r.coaches);
  const first=people.find(v=>v[0]==='ski');assert.ok(first);S.tick(.06);assert.notDeepEqual(draw().find(v=>v[0]==='ski').slice(1,4),first.slice(1,4));
  if(weeks===2){waitFor(()=>S.G.camps.booking?.done===1);assert.equal(live.fin.rent,0);S.start(S.save());}
  waitFor(()=>!S.G.camps.booking);live=S.G;

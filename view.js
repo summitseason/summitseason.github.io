@@ -501,6 +501,8 @@ function sombra(q, m) { // proyección plana según el sol sobre el plano de la 
 } let parked = []; const GENTE_W = .53 * KC;
 function drawPeople() {
   const G = S.G, R = S.R; SOMBRAS.empieza(SD, cam.position, small); nAll = 0; for (const k in PM) for (const m of PM[k]) { m.count = 0; if (m.gl) m.geometry = V.cam.d > 75 && !V.ride ? m.gl : m.gc; } MOV.sigue(cam, small ? 95 : 140);
+  // Los participantes tienen sitio incluso si el público agota el límite de personajes.
+  V.raceRiders?.(put);
   for (const l of G.lifts) {
     const v = liftV[l.id], r = R.lift[l.id]; if (!v) continue; for (const e of v.ends) if (e.far) { const n = dist(e.position.x, e.position.z, cam.position.x, cam.position.z) + Math.abs(e.position.y - cam.position.y) < (small ? 42 : 85); if (e.near.visible != n || e.far.visible == n) { e.near.visible = n; e.far.visible = !n; } } const eo = obras().enObra(l); if (v.car) v.car.visible = !eo; if (v.car2) v.car2.visible = !eo; if (v.bub) v.bub.visible = !eo; if (eo) { if (v.far) v.far.visible = false; if (v.tower) towers(v.tower, v.a); continue; } if (v.far) v.far.visible = true; const L2 = r.L * 2, sp = L2 / r.n, sub = SUB[l.t], lodC = small ? 26 : 60, K = S.LIFTS[l.t], floor = K.cls == 'suelo', inside = K.dwell || K.cls == 'cabina'; let nc1 = 0, nc2 = 0; if (v.tower) towers(v.tower, v.a);
     for (let i = 0; i < r.n; i++) for (let k = 0; k < sub; k++) {
@@ -517,7 +519,6 @@ function drawPeople() {
     if (w) put(g.family?.use==='sled'?'andaTrineo':!g.gear ? 'paseo' : tab(g) ? 'andaT' : 'andaS', g.x, y + Math.abs(Math.sin(clock * 5.5 + g.id)) * .008, g.z, g.dir, 0, 0, .5 + .5 * Math.sin(clock * 5.5 + g.id), g.id, g.col);
     else if (st == 'ski') { const c = Math.cos(g.w), sn = Math.sin(g.dir), cs = Math.cos(g.dir), sl = Math.atan((height(g.x - sn * .3, g.z - cs * .3) - height(g.x + sn * .3, g.z + cs * .3)) / .6); put(g.family?.use==='sled'?'trineo':tab(g) ? 'tabla' : 'ski', g.x, y, g.z, g.dir, -Math.sin(g.w) * .0 + c * .2, sl, clamp(.5 - c * .62, 0, 1), g.id, g.col); }
     else put(st == 'queue' && S.snowAt(g.x,g.z)<5 ? (tab(g)?'andaT':'andaS') : tab(g) && st != 'queue' ? 'tabla' : 'cola', g.x, y, g.z, g.dir, g.st == 'hurt' ? 1.35 : 0, 0, .5 + .5 * Math.sin(clock * .4 + g.id * 2), g.id, g.col); }
-  V.raceRiders?.(put);
   NOCHE.gente(put, clock); if (!V.ride) obras().gente(put, clock);
   for (const k in PM) for (const m of PM[k]) if (m.count) m.instanceMatrix.needsUpdate = m.geometry.attributes.look.needsUpdate = true;
   let c = 0, b = 0; nCar = 0; carB.count = 0; for (const t in carP) carP[t].count = 0; for (const q of MOV.coches) { if (S.VIA.dentro(q.x, q.z)) continue; const e = [Math.sin(q.dir), Math.cos(q.dir)], y = height(q.x, q.z), t = -Math.atan2(height(q.x + e[0] * .5, q.z + e[1] * .5) - height(q.x - e[0] * .5, q.z - e[1] * .5), 1); E.set(t, q.dir, 0, 'YXZ'); Q.setFromEuler(E); E.order = 'XYZ'; const side = q.st == 'park' || q.bus && q.st == 'stop' ? 0 : -q.lat, m = M4.compose(P3.set(q.x + e[1] * side, y + .05, q.z - e[0] * side), Q, S3.set(1, 1, 1)); SOMBRAS.vehiculo(m.elements[12], y, m.elements[14], q.dir, (q.bus ? 11 : 4.4) * KP, (q.bus ? 2.5 : 1.9) * KP, (q.bus ? 3 : 1.6) * KP); if (q.bus) { if (b < 8) buses.setMatrixAt(b++, m); } else if (c < MAXC) { c++; coche(m, q.col % 8, q.col, q.st == 'park'); } }

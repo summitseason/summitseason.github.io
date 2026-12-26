@@ -173,7 +173,7 @@ root.COMPETICION = (S,{tx}) => {
     if(S.CAMPS?.conflict())return tx('Hay una reserva para estas fechas.');
     if(g.sum||g.h>=18||!C.ready(p))return tx('La pista debe estar preparada para competir.');
     if(C.active(C.booked()))return tx('Ya hay una competición en marcha.');
-    g.raceSession={pisteId:p.id,season:g.season,day:g.day,mode:'race'};S.rebuild();S.on('work');
+    g.raceSession={pisteId:p.id,season:g.season,day:g.day,mode:'race',since:g.t};S.rebuild();S.on('work');
   };
   C.blockPoint=(x,z,r=0,except)=>(G()?.pistes||[]).some(p=>{
     if(p===except||(!C.is(p)&&!C.pending(p)))return false;
